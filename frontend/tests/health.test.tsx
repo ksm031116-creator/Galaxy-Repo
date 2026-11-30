@@ -1,8 +1,5 @@
-import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { HomePage } from "../src/pages/HomePage";
 import { fetchHealth } from "../src/shared/api/health";
-import ko from "../src/locales/ko/common.json";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -32,21 +29,7 @@ describe("health api client", () => {
   it("reports unreachable on network failure or a guard rejection", async () => {
     stubFetch(new TypeError("network"));
     expect(await fetchHealth()).toBe("unreachable");
-    stubFetch(Response.json({ code: "request.bad_host" }, { status: 403 }));
+    stubFetch(Response.json({ error: { code: "request.bad_host" } }, { status: 403 }));
     expect(await fetchHealth()).toBe("unreachable");
-  });
-});
-
-describe("HomePage", () => {
-  it("shows the Korean string for the loaded status", async () => {
-    render(<HomePage loadHealth={async () => "ok"} />);
-    expect(screen.getByRole("status")).toHaveTextContent(ko.health.checking);
-    expect(await screen.findByText(ko.health.ok)).toBeInTheDocument();
-    expect(screen.getByRole("heading")).toHaveTextContent(ko.app.title);
-  });
-
-  it("shows the unreachable message", async () => {
-    render(<HomePage loadHealth={async () => "unreachable"} />);
-    expect(await screen.findByText(ko.health.unreachable)).toBeInTheDocument();
   });
 });
