@@ -30,7 +30,7 @@
 
 | 번호 | 확인할 것 | 상태 |
 |---|---|---|
-| S0 | Docker가 이 PC에서 돈다. 한글·OneDrive 경로의 폴더를 컨테이너가 읽는다. pgvector가 켜진다 | **통과** (2026-11-30): Docker 29.9.3, 읽기 전용 연결 성공, PostgreSQL 17.12 + pgvector 0.8.7, 한글 두 글자 묶음 겹침 검사 동작. 도커가 쓸 수 있는 메모리는 8GB. Compose 이름과 이미지 빌드는 단계 0에서 확인 |
+| S0 | Docker가 이 PC에서 돈다. 한글·OneDrive 경로의 폴더를 컨테이너가 읽는다. pgvector가 켜진다 | **통과** (2026-11-30): Docker 29.9.3, 읽기 전용 연결 성공, PostgreSQL 17.12 + pgvector 0.8.7, 한글 두 글자 묶음 겹침 검사 동작. 도커가 쓸 수 있는 메모리는 8GB. Compose 이름과 이미지 빌드는 단계 0에서 확인 -> **단계 0에서 통과**(2026-11-30): `name: galaxy-archive`로 한글 폴더에서 `docker compose up -d --build` 성공(db·api·worker healthy), app 이미지 약 2.0GB(Python 3.13 + Node 22 + Claude Code 2.1.229 + kordoc 4.25.34 + 화면 빌드), 기반 이미지를 받는 첫 빌드는 몇 분, 캐시가 있으면 20초 안팎, 컨테이너 메모리 합계 약 0.15GB(대기 중) |
 | S1 | 컨테이너 안에서 구독 Claude가 불리고 정해진 틀로 답한다 | 대기. 소유자가 `claude setup-token`으로 토큰을 `.env`에 넣어야 한다 |
 | S2 | 컨테이너 안 kordoc으로 HWP·HWPX가 변환된다 | 대기. `samples/`에 실제 문서가 필요하다 |
 | S3 | PDF·Word·기사 변환의 한국어 품질 | 단계 2에서 |

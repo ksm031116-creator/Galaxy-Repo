@@ -1,0 +1,52 @@
+# 은하 보관함
+
+자료를 끌어다 놓으면 AI가 요약·분류해 저장하고, 문장으로 물으면 원문과 함께 찾아 주는 개인용 웹서비스입니다.
+내 컴퓨터의 도커 컨테이너에서 돌아갑니다. (지금은 뼈대 단계라 빈 화면과 상태 확인만 됩니다.)
+
+## 실행
+
+필요한 것: Docker Desktop. 명령은 Git Bash에서 이 폴더로 들어가 실행합니다.
+
+```bash
+export PATH="/c/Program Files/Docker/Docker/resources/bin:$PATH" MSYS_NO_PATHCONV=1
+docker compose up -d --build     # 켜기 (처음에는 이미지를 만드느라 몇 분 걸립니다)
+```
+
+- 브라우저에서 <http://127.0.0.1:8000> 을 엽니다. 이 컴퓨터에서만 열립니다.
+- "서버가 정상으로 켜져 있습니다"가 보이면 됩니다. 상태 확인 주소는 `http://127.0.0.1:8000/api/health` 입니다.
+- 끄기: `docker compose down` (자료는 도커 볼륨에 남습니다). 자료까지 지우려면 `docker compose down -v`.
+- 포트를 바꾸려면 `.env`에 `API_PUBLIC_PORT=8123` 처럼 적습니다.
+- `.env` 파일이 없어도 켜집니다. 다만 Claude 로그인 토큰(`CLAUDE_CODE_OAUTH_TOKEN`)이 없으면 AI 일은 기다리기만 합니다. `.env.example`을 복사해 `.env`로 만들고 토큰을 채우세요. `.env`는 Git에 올라가지 않습니다.
+- 처음에 정한 소유자 ID(`OWNER_LOGIN_ID`, 기본 `owner`)는 나중에 바꿀 수 없습니다.
+
+## 개발
+
+빌드와 테스트는 모두 컨테이너 안에서 돌립니다. 이 폴더에 `node_modules`나 `.venv`를 만들지 않습니다(OneDrive 동기화 문제). 테스트는 소스 폴더를 읽기 전용으로 연결해 돌리므로 코드를 고친 뒤 이미지를 다시 만들 필요가 없습니다.
+
+```bash
+export PATH="/c/Program Files/Docker/Docker/resources/bin:$PATH" MSYS_NO_PATHCONV=1
+scripts/test.sh unit          # 서버 단위 테스트 (데이터베이스 필요 없음)
+scripts/test.sh integration   # 서버 통합 테스트 (db 컨테이너를 켜고, 시험용 데이터베이스를 만들었다 지움)
+scripts/test.sh lint          # 폴더 의존 방향 검사 (import-linter, 설정은 .importlinter)
+scripts/test.sh frontend      # 화면 테스트 (vitest)
+scripts/test.sh all           # 위 넷을 차례로
+scripts/test.sh build-test    # requirements.txt / package.json 이 바뀐 뒤 테스트용 이미지를 다시 만들 때
+```
+
+처음 한 번은 테스트용 이미지를 만드느라 몇 분 걸립니다. 전체 서비스는 `docker compose up -d --build`로 켭니다.
+
+### 기능을 더하는 방법 (공유 파일을 고치지 않고 한 줄만 더합니다)
+
+| 더할 것 | 새 파일 | 한 줄 더할 곳 |
+|---|---|---|
+| HTTP 주소 묶음 | `backend/app/adapters/inbound/http/<기능>.py` (`build_router(container)` 가 `APIRouter` 반환) | `adapters/inbound/http/registry.py` 의 `ROUTER_MODULES` |
+| 작업 처리기 | `backend/app/adapters/inbound/worker/<기능>_jobs.py` (`register(registry, container)` 에서 `registry.handler(종류, "ingest"/"ai", 함수)`, 예약 일은 `registry.schedule(이름, 함수)`) | `adapters/inbound/worker/registry.py` 의 `HANDLER_MODULES` |
+| 저장소 | `backend/app/adapters/outbound/postgres/<이름>.py` (연결을 받아 저장소를 돌려주는 클래스) | `adapters/outbound/postgres/repositories.py` 의 `REPOSITORY_FACTORIES` (`"documents": PgDocumentRepository`). 쓸 때는 `with uow: uow.documents` |
+| 조립 | `backend/app/bootstrap/features/<기능>.py` (`wire(container)`; `container.provide("이름", 객체)`) | `bootstrap/feature_registry.py` 의 `FEATURE_MODULES` |
+| 표 | `backend/migrations/versions/` 에 새 순서 파일 (`down_revision` 은 직전 것) | 없음 |
+
+작업 줄의 진짜 구현(작업 표)을 붙이려면 `JobQueue` 포트(`application/ports/jobs.py`)를 구현해 `container.provide("job_queue", ...)` 합니다.
+
+### 폴더 규칙
+
+`domain`은 바깥 라이브러리를 쓰지 않고, `application`은 포트만 쓰고, 프레임워크·데이터베이스는 `adapters`에만 둡니다. 조립은 `bootstrap` 한 곳입니다. `scripts/test.sh lint` 가 이를 검사합니다.
