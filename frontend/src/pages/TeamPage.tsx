@@ -12,6 +12,7 @@ import { codeOf, errorKey } from "../shared/api/errors";
 import { useLoad } from "../shared/hooks";
 import { OwnerUsage } from "../features/usage/OwnerUsage";
 import { SettingsForm } from "../features/usage/SettingsForm";
+import { BackupSection } from "../features/backups/BackupSection";
 import type { AccountItem, AccountStatus } from "../shared/api/types";
 
 const STATUS_STYLE: Record<AccountStatus, { icon: LucideIcon; cls: string }> = {
@@ -150,6 +151,7 @@ export function TeamPage() {
 
           <OwnerUsage />
           <SettingsForm />
+          <BackupSection />
         </>
       )}
     </div>

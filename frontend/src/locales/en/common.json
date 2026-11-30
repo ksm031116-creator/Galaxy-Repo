@@ -704,5 +704,14 @@
     "similarity": "Similarity",
     "similarityHelp": "The closer to 100%, the more similar the content",
     "percent": "{{value}}% similar"
+  },
+  "backups": {
+    "title": "Backups",
+    "now": "Back up now",
+    "running": "Backing up…",
+    "done": "Backup created",
+    "failed": "The backup failed",
+    "empty": "No backups yet",
+    "restoreNote": "Restoring is not done on this screen. Documents added after the backup would disappear, so use the command described in the README."
   }
 }
