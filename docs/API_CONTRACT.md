@@ -115,7 +115,7 @@
 
 | 요청 | 설명 | 응답 |
 |---|---|---|
-| `GET /api/search?q=...` | 문장 검색. 쿼리 `limit`(기본 20), `category_id`, `kind` | 200 SearchResponse |
+| `GET /api/search?q=...` | 문장 검색. 쿼리 `limit`(기본 20, 최대 50 — 넘으면 50으로 자른다), `category_id`, `kind` | 200 SearchResponse |
 | `POST /api/answers` | AI 답변 요청. `{ "question": "..." }` | 202 `{ "job_id": 90 }` / 503 `ai.unavailable` |
 | `GET /api/jobs/{id}` | 작업 상태 보기(답변, 다시 정리 등) | 200 Job |
 
@@ -281,10 +281,10 @@
 ```
 
 ```json
-{ "id": 41, "kind": "analyze", "at": "2026-11-30T12:03:00Z", "actor": { "kind": "ai", "login_id": "owner", "on_behalf_of": "owner" }, "summary": "자료 1건 정리", "item_count": 4, "reverted_at": null }
+{ "id": 41, "kind": "analyze", "at": "2026-11-30T12:03:00Z", "actor": { "kind": "ai", "login_id": "owner", "on_behalf_of": "owner" }, "summary": "document.analyzed", "item_count": 4, "reverted_at": null }
 ```
 
-- `ChangeSet.kind`: `analyze` | `category_review` | `reanalyze`
+- `ChangeSet.kind`: `analyze`(다시 정리도 여기) | `category_review` | `revert`. `summary`는 문장이 아니라 코드(`document.analyzed`, `category.reviewed`, `change_set.reverted`)이고 화면이 문장으로 바꾼다.
 
 ### 토큰 한도와 사용량 (AI03~AI07)
 
@@ -348,3 +348,60 @@
 | `relayout` | ingest | 다시 배치를 누를 때 | 모든 별과 카테고리 자리를 새로 계산 |
 | `paper_fetch` | ingest | 논문 주소를 넣을 때 | 논문 정보 찾기 → 무료 공개본 PDF 내려받기 → `convert` 넣기 |
 | `backup` | ingest | 백업을 누를 때 | 데이터베이스와 원본 파일을 묶어 저장 |
+
+## 화면과 서버를 맞춰 보며 확정한 것 (fix/contract-alignment)
+
+서버가 실제로 주는 응답을 `frontend/tests/fixtures/server/*.json`으로 기록해 화면 형식과 견줬다(`scripts/test.sh record-fixtures`, README "개발" 절).
+두 쪽이 이미 같게 하고 있는데 위 문서에 없던 것을 여기에 적는다.
+
+### 버전
+- **`version_no` N은 N번째 변경이 일어나기 "전"의 모습이다.** 지금 모습은 목록에 없다. 첫 변경 전에는 버전이 없다.
+  목록 맨 위(가장 큰 번호)가 "바로 전 모습"이고, 어느 버전으로든 되돌릴 수 있다(되돌리기도 새 변경이라 그 전 모습이 새 버전이 된다).
+- `Version.fields`는 **그 버전의 모습과 그다음 모습(다음 버전 또는 지금)이 다른 항목**이다. 이름은 `title`, `summary`, `keywords`, `category`, `body_markdown`이다(`body`가 아니다).
+- `snapshot`은 `title`, `summary`, `keywords`, `category`(CategoryRef 또는 null)에 더해 `category_id`, `category_reason`, `locks`가 오고,
+  **`body_markdown`은 AI 정리가 남긴 버전에는 없다**(본문을 모르는 쪽이 만든 스냅샷). 화면은 없는 본문을 "달라짐"으로 보이지 않는다.
+- `POST .../versions/{n}/restore`의 응답은 DocumentDetail에 `restore_notes`(알림 코드 목록, 없으면 `[]`)를 더한 것이다.
+  코드는 `version.category_missing`(그 버전의 카테고리가 없어져 "미분류"로 되돌림). 바뀐 것이 없으면 새 버전을 만들지 않는다.
+- `POST /api/change-sets/{id}/revert`의 새 묶음은 `kind: "revert"`, `summary: "change_set.reverted"`다.
+
+### 휴지통
+- `POST /api/trash/{id}/restore`의 응답은 DocumentDetail에 `restore_detail`을 더한 것이다:
+  `{ "category_changed": bool, "reason": null | "merged" | "ancestor" | "uncategorized", "original_category_id": int | null }`.
+  원래 카테고리가 없어졌거나 합쳐졌으면 `category_changed`가 `true`이고 화면이 알림을 보인다.
+
+### 논문
+- 무료 공개본이 없으면 `status`는 `convert_failed`, `status_detail`은 `paper.no_open_access`, `has_original`은 `false`이고 `paper` 정보 블록은 채워진다.
+  논문 정보를 못 찾으면 `status_detail`이 `paper.not_found`이고 `paper`는 `null`이다.
+  그 밖의 이유 코드: `paper.pdf_too_large`, `paper.source_unavailable`, `paper.rate_limited`.
+- 사람이 직접 올린 PDF는 그 논문 자료에 붙지 않고 **일반 파일처럼 새 자료가 된다**(내용이 같은 PDF가 이미 있으면 기존 자료가 쓰이고 논문 정보만 합쳐진다). 화면 안내에도 그렇게 적는다.
+
+### 계정과 로그인
+- 계정 `role`은 `owner` | `member`, `status`는 `setup_pending` | `pending` | `approved` | `rejected` | `suspended` | `deleted`다. 세션의 `user.role`도 같은 `role` 값이다.
+- 팀원은 연속 5번 틀리면 5분, 소유자는 틀릴 때마다 기다리는 시간(2·4·8…초, 최대 30초)이 늘어난다. 둘 다 HTTP 401 `auth.locked`이고
+  `detail`은 `{ "retry_after_seconds": 초, "delay": true | false }`다(소유자 지연은 `delay: true`). 화면은 남은 초를 보여 준다.
+- `request.missing_header`(상태 변경 요청에 `X-Requested-With`가 없음), `request.bad_host`, `request.bad_origin`은 403이다.
+  `auth.mode_disabled`(계정 없이 쓰는 모드에서 가입·로그인)는 404, `account.invalid_state`는 409다.
+
+### 자료와 검색
+- `GET /api/documents?category_id=&include_descendants=true`: 그 카테고리와 아래 카테고리의 자료(`total`도 같은 범위).
+- `GET /api/audit?actor=user|ai|system&login_id=&action=&document_id=`: `actor`는 행위자 종류, 로그인 ID는 `login_id`. 잘못된 `actor`는 400 `audit.invalid`.
+- 변경 로그 `action` 전체: `document.created|updated|deleted|restored|purged|converted|analyzed|retried|reanalyze_requested|version_restored`,
+  `category.created|merged|renamed|reviewed`, `account.requested|approved|rejected|setup_completed|login_locked`,
+  `change_set.reverted`, `paper.fetched|merged|metadata_only`, `backup.requested|created|restored`, `galaxy.relayout`, `settings.changed`.
+- `GET /api/documents/{id}`의 `quality_note`는 이유 코드(예: `convert.short`)일 수 있고 화면이 문장으로 바꾼다.
+
+### 상태와 전체 구조
+- `GET /api/status`의 `ai.reason`: `null` | `ai.no_token` | `ai.quota` | `ai.login_failed` | `ai.member_disabled`. 토큰이 없으면 항상 `ai.no_token`이 먼저다.
+- 화면은 이 주소를 **한 곳에서만** 4초마다 묻고(여러 화면이 구독해도 요청은 하나), 탭이 숨겨져 있으면 쉰다.
+- `GET /api/galaxy`: `layout_version`은 별 자리 중 가장 큰 값(없으면 1, 다시 배치하면 올라간다). 아직 자리가 없는 별은 `pending: true`이고
+  분류된 별에서 아주 먼 고리(반지름 약 1000)에 자료 번호로 정한 자리에 놓인다. `color_index`는 0~9(팔레트 10색)이다.
+- `Category.color_index`와 `CategoryRef.color_index`도 0~9다.
+
+### 서버가 돌려줄 수 있는 오류 코드 전체
+`upload.empty|too_large`, `url.invalid|blocked`, `memo.empty`, `document.not_found|duplicate|in_trash|conflict|busy|invalid`, `job.not_found`,
+`category.not_found`, `version.not_found`, `change_set.not_found|already_reverted`, `cursor.invalid`, `search.invalid`, `question.invalid`,
+`request.invalid|bad_host|bad_origin|missing_header|not_found|method_not_allowed`, `auth.required|forbidden|bad_credentials|pending|rejected|locked|id_taken|too_many_requests|login_id_invalid|mode_disabled`,
+`password.too_short|too_long`, `setup.bad_code`, `account.not_found|invalid_state`, `audit.invalid`, `backup.dump_failed|invalid|not_found|restore_failed`, `ai.unavailable|quota_exceeded|member_disabled`.
+문서의 `status_detail` 이유 코드: `ai.no_token|quota|login_failed|member_disabled`, `convert.unsupported|timeout|failed|encrypted|corrupt|encoding|error|memory|scanned|short|hwp_failed|hwpx_failed|archive_too_large`,
+`fetch.failed|blocked|empty|timeout|too_large`, `paper.no_open_access|not_found|pdf_too_large|source_unavailable|rate_limited`. 화면은 모두 문장으로 바꾼다(한국어·영어).
+
