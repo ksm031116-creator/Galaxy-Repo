@@ -117,7 +117,8 @@
       "no_token": "No Claude login token",
       "quota": "AI usage limit reached",
       "login_failed": "Claude login failed",
-      "member_disabled": "AI is turned off for this account"
+      "member_disabled": "AI is turned off for this account",
+      "quota_exceeded": "You have used today's AI allowance. You can use it again tomorrow."
     },
     "convert": {
       "unsupported": "Unsupported format; only the original was kept",
@@ -136,6 +137,17 @@
     },
     "account": {
       "not_found": "Account not found."
+    },
+    "change_set": {
+      "already_reverted": "This change was already undone.",
+      "not_found": "That change set was not found."
+    },
+    "version": {
+      "not_found": "That version was not found."
+    },
+    "paper": {
+      "no_open_access": "No free PDF is available, so only the paper details were saved",
+      "not_found": "The paper details could not be found"
     }
   },
   "home": {

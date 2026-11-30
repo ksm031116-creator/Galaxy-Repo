@@ -1,4 +1,5 @@
 import { ApiError } from "./client";
+import { validateSettings } from "../settings";
 import type {
   AccountItem,
   AccountStatus,
@@ -8,7 +9,18 @@ import type {
   AuditEntry,
   AuditList,
   AuditQuery,
+  AdminSettings,
+  BackupItem,
+  ChangeSet,
+  ChangeSetKind,
+  ChangeSetList,
   Credentials,
+  PaperInfo,
+  RelatedItem,
+  UsageResponse,
+  Version,
+  VersionDetail,
+  VersionSnapshot,
   TrashItem,
   Category,
   CategoryRef,
@@ -52,6 +64,23 @@ interface FakeAccount extends AccountItem {
   password: string;
 }
 
+interface VersionRecord {
+  version: Version;
+  snapshot: VersionSnapshot;
+}
+
+interface FakeChangeSet extends ChangeSet {
+  /** 되돌릴 때 쓰는 이전 모습(자료 번호 -> 바꾸기 전 내용) */
+  before: Map<number, VersionSnapshot>;
+}
+
+export interface FakeUsage {
+  today: number;
+  week: number;
+}
+
+type Who = { kind: ActorKind; login_id: string | null };
+
 /** 로그인 없이도 부를 수 있는 요청(health 는 Api 에 없다) */
 const OPEN_METHODS = new Set(["getSession", "setup", "register", "login", "logout"]);
 
@@ -71,6 +100,14 @@ export class FakeApi implements Api {
   /** 이 가짜 서버가 한 일의 기록(오래된 것부터 쌓고, 읽을 때 최근 것부터 돌려준다) */
   audit: AuditEntry[] = [];
   purgeAt = new Map<number, string>();
+  /** 자료별 버전 기록(오래된 것부터) */
+  versionLog = new Map<number, VersionRecord[]>();
+  changeSets: FakeChangeSet[] = [];
+  settings: AdminSettings = { member_ai_enabled: true, member_daily_tokens: 150_000, team_daily_tokens: 400_000, per_request_tokens: 40_000 };
+  /** 로그인 아이디별 토큰 사용량(시험이 값을 넣는다) */
+  usage: Record<string, FakeUsage> = {};
+  backups: BackupItem[] = [];
+  private nextChangeSetId = 41;
   private nextAuditId = 500;
   private nextAccountId = 1;
   private badLogins = new Map<string, number>();
@@ -157,9 +194,11 @@ export class FakeApi implements Api {
       has_original: true,
       converter: "pymupdf",
       quality_note: null,
+      paper: null,
       ...rest,
     };
     this.documents.unshift(doc);
+    this.recordVersion(doc, ["title", "summary", "keywords", "category", "body"], { kind: "user", login_id: doc.uploaded_by?.login_id ?? null }, null);
     return doc;
   }
 
@@ -207,6 +246,97 @@ export class FakeApi implements Api {
     return entry;
   }
 
+  private snapshotOf(d: DocumentDetail): VersionSnapshot {
+    return structuredClone({ title: d.title, summary: d.summary, keywords: d.keywords, category: d.category, body_markdown: d.body_markdown });
+  }
+
+  /** 지금 내용을 새 버전으로 남긴다(버전 번호는 1부터, 그 버전을 만든 직후의 모습) */
+  private recordVersion(d: DocumentDetail, fields: string[], by: Who, changeSetId: number | null): Version {
+    const list = this.versionLog.get(d.id) ?? [];
+    const version: Version = { version_no: list.length + 1, at: new Date().toISOString(), changed_by: by, fields, change_set_id: changeSetId };
+    list.push({ version, snapshot: this.snapshotOf(d) });
+    this.versionLog.set(d.id, list);
+    return version;
+  }
+
+  private changedFields(before: VersionSnapshot, d: DocumentDetail): string[] {
+    const out: string[] = [];
+    if (before.title !== d.title) out.push("title");
+    if (before.summary !== d.summary) out.push("summary");
+    if (JSON.stringify(before.keywords) !== JSON.stringify(d.keywords)) out.push("keywords");
+    if (before.category?.id !== d.category?.id) out.push("category");
+    if (before.body_markdown !== d.body_markdown) out.push("body");
+    return out;
+  }
+
+  private me(): Who {
+    return { kind: "user", login_id: this.options.session.user?.login_id ?? "owner" };
+  }
+
+  private applySnapshot(d: DocumentDetail, s: VersionSnapshot): void {
+    d.title = s.title;
+    d.summary = s.summary;
+    d.keywords = [...s.keywords];
+    d.category = s.category ? this.refOf(s.category.id) : this.refOf(1);
+    d.body_markdown = s.body_markdown;
+    d.row_version += 1;
+    d.updated_at = new Date().toISOString();
+  }
+
+  /** 시험·시연용: AI 가 한 번에 여러 자료를 바꾼 것처럼 변경 묶음을 만든다 */
+  seedChangeSet(kind: ChangeSetKind, docIds: number[], mutate: (d: DocumentDetail) => void, opts: { summary?: string; at?: string } = {}): ChangeSet {
+    const id = this.nextChangeSetId++;
+    const login = this.options.session.user?.login_id ?? "owner";
+    const before = new Map<number, VersionSnapshot>();
+    for (const docId of docIds) {
+      const d = this.mustFind(docId);
+      const snap = this.snapshotOf(d);
+      before.set(docId, snap);
+      mutate(d);
+      d.row_version += 1;
+      d.updated_at = new Date().toISOString();
+      this.recordVersion(d, this.changedFields(snap, d), { kind: "ai", login_id: login }, id);
+    }
+    const cs: FakeChangeSet = {
+      id,
+      kind,
+      at: opts.at ?? new Date().toISOString(),
+      actor: { kind: "ai", login_id: login, on_behalf_of: login },
+      summary: opts.summary ?? `자료 ${docIds.length}건 정리`,
+      item_count: docIds.length,
+      reverted_at: null,
+      before,
+    };
+    this.changeSets.push(cs);
+    return this.publicChangeSet(cs);
+  }
+
+  private publicChangeSet(cs: FakeChangeSet): ChangeSet {
+    const { before, ...pub } = cs;
+    void before;
+    return structuredClone(pub);
+  }
+
+  setUsage(loginId: string, today: number, week: number = today): void {
+    this.usage[loginId] = { today, week };
+  }
+
+  /** 이 사용자의 AI 가 막혀 있다면 그 이유 코드 */
+  private aiBlock(loginId: string | null | undefined): "ai.member_disabled" | "ai.quota" | null {
+    const role = loginId ? this.accountRole(loginId) : null;
+    if (role !== "member") return null;
+    if (!this.settings.member_ai_enabled) return "ai.member_disabled";
+    if ((this.usage[loginId!]?.today ?? 0) >= this.settings.member_daily_tokens) return "ai.quota";
+    return null;
+  }
+
+  private accountRole(loginId: string): "owner" | "member" | null {
+    const acc = this.accounts.find((a) => a.login_id === loginId);
+    if (acc) return acc.role;
+    const u = this.options.session.user;
+    return u && u.login_id === loginId ? (u.role as "owner" | "member") : null;
+  }
+
   private docTarget(d: { id: number; title: string }): AuditEntry["target"] {
     return { type: "document", id: d.id, title: d.title };
   }
@@ -241,7 +371,7 @@ export class FakeApi implements Api {
 
   private step(d: DocumentDetail): void {
     if (d.deleted_at) return;
-    if (d.status === "waiting_ai" && this.options.aiAvailable) d.status = "analyzing";
+    if (d.status === "waiting_ai" && this.options.aiAvailable && !this.aiBlock(d.uploaded_by?.login_id)) d.status = "analyzing";
     const i = PROCESSING_ORDER.indexOf(d.status);
     if (i < 0 || d.status === "done") return;
     const next = PROCESSING_ORDER[i + 1];
@@ -251,10 +381,11 @@ export class FakeApi implements Api {
     } else if (next === "done") {
       d.status = "done";
       d.summary = `${d.title} 요약`;
-      d.status_detail = null;
-    } else if (next === "analyzing" && !this.options.aiAvailable) {
+      // 무료 공개본이 없는 논문은 PDF 없이 정보만 저장되고, 이유 코드가 남는다
+      d.status_detail = d.paper && !d.paper.open_access ? "paper.no_open_access" : null;
+    } else if (next === "analyzing" && (!this.options.aiAvailable || this.aiBlock(d.uploaded_by?.login_id))) {
       d.status = "waiting_ai";
-      d.status_detail = this.options.aiReason ?? "ai.no_token";
+      d.status_detail = this.aiBlock(d.uploaded_by?.login_id) ?? this.options.aiReason ?? "ai.no_token";
     } else {
       d.status = next;
     }
@@ -272,8 +403,8 @@ export class FakeApi implements Api {
   }
 
   private summaryOf(d: DocumentDetail): DocumentSummary {
-    const { body_markdown, source_url, category_reason, category_by, locks, row_version, has_original, converter, quality_note, ...s } = d;
-    void body_markdown; void source_url; void category_reason; void category_by; void locks; void row_version; void has_original; void converter; void quality_note;
+    const { body_markdown, source_url, category_reason, category_by, locks, row_version, has_original, converter, quality_note, paper, ...s } = d;
+    void body_markdown; void source_url; void category_reason; void category_by; void locks; void row_version; void has_original; void converter; void quality_note; void paper;
     return structuredClone(s);
   }
 
@@ -412,6 +543,8 @@ export class FakeApi implements Api {
     if (patch.locks) Object.assign(d.locks, patch.locks);
     d.row_version += 1;
     d.updated_at = new Date().toISOString();
+    const changed = this.changedFields(this.versionLog.get(d.id)?.at(-1)?.snapshot ?? this.snapshotOf(d), d);
+    if (changed.length > 0) this.recordVersion(d, changed, this.me(), null);
     this.logAudit("document.updated", this.docTarget(d));
     return structuredClone(d);
   }
@@ -473,6 +606,9 @@ export class FakeApi implements Api {
 
   async requestAnswer(question: string): Promise<{ job_id: number }> {
     this.record("requestAnswer", question);
+    const block = this.aiBlock(this.options.session.user?.login_id);
+    if (block === "ai.member_disabled") throw new ApiError(403, "ai.member_disabled");
+    if (block === "ai.quota") throw new ApiError(429, "ai.quota_exceeded");
     if (!this.options.aiAvailable) throw new ApiError(503, "ai.unavailable");
     return this.newJob("answer", { question });
   }
@@ -487,6 +623,14 @@ export class FakeApi implements Api {
       else if (job.polls >= 2) {
         job.status = "done";
         job.result = this.answerFor(job.question ?? "");
+      }
+    } else if (job.kind === "backup") {
+      if (job.polls === 1) job.status = "running";
+      else if (job.status !== "done") {
+        job.status = "done";
+        const now = new Date();
+        const stamp = now.toISOString().replace(/[-:T]/g, "").slice(0, 12);
+        this.backups.unshift({ name: `backup-${stamp.slice(0, 8)}-${stamp.slice(8)}.tar.gz`, size_bytes: 1_234_567, created_at: now.toISOString() });
       }
     } else {
       if (job.status !== "done" && job.kind === "analyze" && job.docId !== undefined) {
@@ -640,6 +784,163 @@ export class FakeApi implements Api {
     this.documents = this.documents.filter((x) => x.id !== id);
     this.purgeAt.delete(id);
     this.logAudit("document.purged", this.docTarget(d));
+  }
+
+  // ---- 순서 3: 버전과 AI 작업 되돌리기 ----
+  async listVersions(id: number): Promise<{ items: Version[] }> {
+    this.record("listVersions", id);
+    this.mustFind(id);
+    return { items: structuredClone([...(this.versionLog.get(id) ?? [])].reverse().map((r) => r.version)) };
+  }
+
+  async getVersion(id: number, versionNo: number): Promise<VersionDetail> {
+    this.record("getVersion", id, versionNo);
+    this.mustFind(id);
+    const rec = this.versionLog.get(id)?.find((r) => r.version.version_no === versionNo);
+    if (!rec) throw new ApiError(404, "version.not_found");
+    return structuredClone(rec);
+  }
+
+  async restoreVersion(id: number, versionNo: number): Promise<DocumentDetail> {
+    this.record("restoreVersion", id, versionNo);
+    const d = this.mustFind(id);
+    const rec = this.versionLog.get(id)?.find((r) => r.version.version_no === versionNo);
+    if (!rec) throw new ApiError(404, "version.not_found");
+    const before = this.snapshotOf(d);
+    this.applySnapshot(d, rec.snapshot);
+    this.recordVersion(d, this.changedFields(before, d), this.me(), null);
+    this.logAudit("document.updated", this.docTarget(d));
+    return structuredClone(d);
+  }
+
+  async listChangeSets(query: { limit?: number; cursor?: string } = {}): Promise<ChangeSetList> {
+    this.record("listChangeSets", query);
+    const rows = [...this.changeSets].sort((a, b) => b.at.localeCompare(a.at) || b.id - a.id);
+    const start = query.cursor ? Number(query.cursor) : 0;
+    const end = start + Math.min(query.limit ?? 50, 200);
+    return { items: rows.slice(start, end).map((c) => this.publicChangeSet(c)), next_cursor: end < rows.length ? String(end) : null };
+  }
+
+  async revertChangeSet(id: number): Promise<void> {
+    this.record("revertChangeSet", id);
+    const cs = this.changeSets.find((c) => c.id === id);
+    if (!cs) throw new ApiError(404, "change_set.not_found");
+    if (cs.reverted_at) throw new ApiError(409, "change_set.already_reverted");
+    for (const [docId, snap] of cs.before) {
+      const d = this.documents.find((x) => x.id === docId && !x.deleted_at);
+      if (!d) continue;
+      const before = this.snapshotOf(d);
+      this.applySnapshot(d, snap);
+      this.recordVersion(d, this.changedFields(before, d), this.me(), null);
+    }
+    cs.reverted_at = new Date().toISOString();
+    this.logAudit("document.updated", null);
+  }
+
+  // ---- 순서 3: 토큰 한도와 사용량 ----
+  async getUsage(): Promise<UsageResponse> {
+    this.record("getUsage");
+    const user = this.options.session.user;
+    const login = user?.login_id ?? "owner";
+    const used = this.usage[login]?.today ?? 0;
+    if (!user || user.role === "owner") {
+      const people = this.accounts.length > 0 ? this.accounts.filter((a) => a.status === "approved") : [{ id: user?.id ?? 1, login_id: login, role: "owner" as const }];
+      return {
+        me: { used_today: used, limit_per_day: null, remaining: null, unlimited: true },
+        team: { used_today: Object.values(this.usage).reduce((n, u) => n + u.today, 0), limit_per_day: this.settings.team_daily_tokens },
+        by_account: people.map((a) => ({ account: { id: a.id, login_id: a.login_id, role: a.role }, used_today: this.usage[a.login_id]?.today ?? 0, used_week: this.usage[a.login_id]?.week ?? 0 })),
+      };
+    }
+    const limit = this.settings.member_daily_tokens;
+    return { me: { used_today: used, limit_per_day: limit, remaining: Math.max(0, limit - used), unlimited: false }, team: null, by_account: null };
+  }
+
+  async getSettings(): Promise<AdminSettings> {
+    this.record("getSettings");
+    this.requireOwner();
+    return { ...this.settings };
+  }
+
+  async updateSettings(patch: Partial<AdminSettings>): Promise<AdminSettings> {
+    this.record("updateSettings", patch);
+    this.requireOwner();
+    const next = { ...this.settings, ...patch };
+    if (Object.keys(validateSettings(next)).length > 0 || typeof next.member_ai_enabled !== "boolean") throw new ApiError(400, "input.invalid");
+    this.settings = next;
+    this.logAudit("settings.changed", { type: "settings", id: null, title: null });
+    return { ...this.settings };
+  }
+
+  // ---- 순서 3: 논문 ----
+  async addPaper(url: string): Promise<{ document: DocumentSummary }> {
+    this.record("addPaper", url);
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+      if (!/^https?:$/.test(parsed.protocol)) throw new Error("scheme");
+    } catch {
+      throw new ApiError(400, "url.invalid");
+    }
+    if (["localhost", "127.0.0.1"].includes(parsed.hostname)) throw new ApiError(400, "url.blocked");
+    // 시험·시연용 약속: 주소에 notfound 가 있으면 논문 정보를 못 찾고, closed 가 있으면 무료 공개본이 없다
+    if (/notfound/i.test(url)) {
+      const d = this.newDoc("paper", parsed.hostname, { source_url: url, original_name: null, mime: null, size_bytes: null, has_original: false, status: "convert_failed", status_detail: "paper.not_found" });
+      return { document: this.summaryOf(d) };
+    }
+    const arxiv = /arxiv\.org\/(?:abs|pdf)\/([\w.]+)/.exec(url)?.[1] ?? null;
+    const openAccess = !/closed/i.test(url);
+    const paper: PaperInfo = {
+      title: arxiv ? `Paper ${arxiv}` : `Paper from ${parsed.hostname}`,
+      authors: ["Kim", "Lee"],
+      year: 2024,
+      venue: arxiv ? "arXiv" : parsed.hostname,
+      doi: arxiv ? `10.48550/arXiv.${arxiv}` : null,
+      arxiv_id: arxiv,
+      landing_url: url,
+      pdf_url: openAccess ? (arxiv ? `https://arxiv.org/pdf/${arxiv}` : `${url}.pdf`) : null,
+      open_access: openAccess,
+      license: openAccess ? "CC BY 4.0" : null,
+    };
+    const d = this.newDoc("paper", paper.title, {
+      source_url: url,
+      paper,
+      has_original: openAccess,
+      original_name: openAccess ? `${arxiv ?? "paper"}.pdf` : null,
+      mime: openAccess ? "application/pdf" : null,
+      size_bytes: null,
+    });
+    return { document: this.summaryOf(d) };
+  }
+
+  // ---- 순서 3: 관련 자료 ----
+  async listRelated(id: number, limit = 5): Promise<{ items: RelatedItem[] }> {
+    this.record("listRelated", id, limit);
+    const base = this.mustFind(id);
+    const items = this.documents
+      .filter((d) => !d.deleted_at && d.id !== base.id)
+      .map((d) => {
+        const shared = d.keywords.filter((k) => base.keywords.includes(k)).length;
+        const sameCategory = d.category !== null && d.category.id === base.category?.id && !base.category?.name.includes("미분류");
+        // 양쪽에서 같은 값이 나오는 대칭 점수(계약: A 의 관련 자료에 B 가 있으면 B 에도 A 가 있다)
+        return { document: this.summaryOf(d), score: Math.min(0.95, (sameCategory ? 0.3 : 0) + shared * 0.2) };
+      })
+      .filter((r) => r.score >= 0.3)
+      .sort((a, b) => b.score - a.score || b.document.id - a.document.id)
+      .slice(0, limit);
+    return { items };
+  }
+
+  // ---- 순서 3: 백업 ----
+  async listBackups(): Promise<{ items: BackupItem[] }> {
+    this.record("listBackups");
+    this.requireOwner();
+    return { items: structuredClone(this.backups) };
+  }
+
+  async createBackup(): Promise<{ job_id: number }> {
+    this.record("createBackup");
+    this.requireOwner();
+    return this.newJob("backup");
   }
 }
 
