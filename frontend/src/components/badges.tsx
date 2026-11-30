@@ -33,6 +33,12 @@ const STATUS_STYLE: Record<DocumentStatus, { icon: LucideIcon; cls: string; spin
   ai_failed: { icon: AlertTriangle, cls: "text-danger bg-danger-soft" },
 };
 
+/** `마케팅 > 브랜드` 형태의 경로 글자. 목록, 검색 결과, 자료 보기가 같은 모양을 쓴다. */
+export function categoryPathText(category: CategoryRef | null): string {
+  if (!category) return "";
+  return (category.path.length ? category.path.map((p) => p.name) : [category.name]).join(" > ");
+}
+
 /** 처리 상태: 색만이 아니라 모양과 글자로 구분한다. */
 export function StatusBadge({ status, className }: { status: DocumentStatus; className?: string }) {
   const { t } = useTranslation();
@@ -62,7 +68,7 @@ export function CategoryBadge({ category, className }: { category: CategoryRef |
   const { t } = useTranslation();
   const name = category?.name ?? t("common.uncategorized");
   return (
-    <span className={cn("inline-flex h-5 max-w-[180px] items-center gap-1 rounded-[var(--radius-xs)] bg-bg3 px-1.5 text-[11px] font-medium text-t2", className)}>
+    <span title={categoryPathText(category) || undefined} className={cn("inline-flex h-5 max-w-[180px] items-center gap-1 rounded-[var(--radius-xs)] bg-bg3 px-1.5 text-[11px] font-medium text-t2", className)}>
       {category && <CategoryMarker colorIndex={category.color_index} />}
       <span className="truncate">{name}</span>
     </span>
@@ -80,7 +86,7 @@ export function CategoryPath({ category }: { category: CategoryRef | null }) {
       {path.map((p, i) => (
         <span key={p.id} className="inline-flex items-center gap-1">
           {i > 0 && <span className="text-t3" aria-hidden>{">"}</span>}
-          <Link to={`/?category=${p.id}`} className="rounded-[var(--radius-xs)] text-t2 hover:text-t1 hover:underline">
+          <Link to={`/categories?selected=${p.id}`} className="rounded-[var(--radius-xs)] text-t2 hover:text-t1 hover:underline">
             {p.name}
           </Link>
         </span>

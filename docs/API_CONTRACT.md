@@ -254,3 +254,97 @@
 | `analyze` | ai | 색인이 끝났을 때, 다시 정리를 누를 때 | 요약·분류, 별 자리 정하기, `reindex`(meta) 넣기 |
 | `answer` | ai (맨 앞) | AI 답변을 요청할 때 | 검색 → Claude → 근거 확인 → `result` 저장 |
 | `category_review` | ai | 예약 고리(정리 10건마다) | 카테고리 합치기·이름 고치기 |
+
+## 계정에 대한 보충 (순서 2)
+
+- 계정 `role`은 `owner` | `member`, `status`는 `setup_pending` | `pending` | `approved` | `rejected` | `suspended` | `deleted` 가운데 하나다(설계서 §4.1). 화면은 `approved`를 "사용 중", `suspended`를 "정지됨"으로 보여 준다.
+- 최초 설정(`POST /api/setup`)이 끝나면 서버가 바로 로그인시킨다(세션 쿠키를 준다). 소유자 ID는 `GET /api/session`의 `setup_owner_login_id`로 알려 준다(설정이 필요할 때만 있다).
+- `GET /api/audit`의 `actor`는 행위자 종류(`user` | `ai` | `system`)다. 로그인 ID로 거르려면 `login_id` 쿼리를 쓴다.
+- `GET /api/documents?category_id=`는 그 카테고리에 바로 든 자료만 준다. `include_descendants=true`를 주면 아래 카테고리의 자료도 함께 준다.
+- 휴지통의 자료는 `GET /api/documents/{id}`로 열리지 않는다(404). 휴지통 목록의 내용만 본다.
+- 로그인이 필요한데 없으면 모든 `/api` 요청이 401 `auth.required`를 준다(`/api/health`, `/api/session`, `/api/setup`, `/api/auth/*` 제외).
+
+## 순서 3의 약속
+
+### 버전과 AI 작업 되돌리기 (FR71, FR72)
+
+| 요청 | 설명 | 응답 |
+|---|---|---|
+| `GET /api/documents/{id}/versions` | 이전 버전 목록(최근 것부터) | 200 `{ "items": [Version] }` |
+| `GET /api/documents/{id}/versions/{version_no}` | 그 버전의 내용 | 200 `{ "version": Version, "snapshot": { "title": "...", "summary": "...", "keywords": [], "category": { }, "body_markdown": "..." } }` |
+| `POST /api/documents/{id}/versions/{version_no}/restore` | 그 버전으로 되돌리기(새 버전으로 기록된다) | 200 DocumentDetail |
+| `GET /api/change-sets` | AI가 한 번에 한 변경 묶음(최근 것부터). 쿼리 `limit`, `cursor` | 200 `{ "items": [ChangeSet], "next_cursor": null }` |
+| `POST /api/change-sets/{id}/revert` | 묶음을 통째로 되돌리기 | 204 / 409 `change_set.already_reverted` |
+
+```json
+{ "version_no": 3, "at": "2026-11-30T12:03:00Z", "changed_by": { "kind": "ai", "login_id": "owner" }, "fields": ["title", "summary", "category"], "change_set_id": 41 }
+```
+
+```json
+{ "id": 41, "kind": "analyze", "at": "2026-11-30T12:03:00Z", "actor": { "kind": "ai", "login_id": "owner", "on_behalf_of": "owner" }, "summary": "자료 1건 정리", "item_count": 4, "reverted_at": null }
+```
+
+- `ChangeSet.kind`: `analyze` | `category_review` | `reanalyze`
+
+### 토큰 한도와 사용량 (AI03~AI07)
+
+| 요청 | 설명 | 응답 |
+|---|---|---|
+| `GET /api/usage` | 내 사용량. 소유자에게는 팀 전체와 사람별 값도 준다 | 200 아래 모양 |
+| `GET /api/admin/settings` | 한도 설정 보기(소유자) | 200 Settings |
+| `PATCH /api/admin/settings` | 한도 설정 바꾸기(소유자). 바꿀 것만 보낸다 | 200 Settings |
+
+```json
+{
+  "me": { "used_today": 42000, "limit_per_day": 150000, "remaining": 108000, "unlimited": false },
+  "team": { "used_today": 90000, "limit_per_day": 400000 },
+  "by_account": [ { "account": { "id": 2, "login_id": "kim", "role": "member" }, "used_today": 42000, "used_week": 180000 } ]
+}
+```
+
+```json
+{ "member_ai_enabled": true, "member_daily_tokens": 150000, "team_daily_tokens": 400000, "per_request_tokens": 40000 }
+```
+
+- 소유자는 `me.unlimited`가 `true`이고 `limit_per_day`와 `remaining`은 `null`이다. 팀원에게는 `team`과 `by_account`가 `null`이다.
+- 한도를 넘은 팀원이 AI 답변을 요청하면 429 `ai.quota_exceeded`, 팀원 AI가 꺼져 있으면 403 `ai.member_disabled`를 준다. 올린 자료는 받고 상태가 `waiting_ai` + `status_detail` `ai.quota` 또는 `ai.member_disabled`가 된다.
+
+### 논문 URL → PDF (FR80~FR82)
+
+| 요청 | 설명 | 응답 |
+|---|---|---|
+| `POST /api/papers` | 논문 주소 넣기. `{ "url": "https://arxiv.org/abs/2401.00001" }` | 201 `{ "document": DocumentSummary }` (`kind`는 `paper`) / 400 `url.invalid`, `url.blocked` |
+
+- 서버가 뒤에서 무료 공개본 PDF를 찾아 내려받고(작업 종류 `paper_fetch`, 변환 줄), 그 뒤는 일반 파일과 같이 처리한다.
+- 무료 공개본이 없으면 PDF 없이 정보만 저장한다. 이때 `status_detail`은 `paper.no_open_access`이고 `has_original`은 `false`다. 화면은 "PDF를 직접 올려 주세요" 안내를 보여 준다.
+- 논문 정보를 못 찾으면 `status`가 `convert_failed`, `status_detail`이 `paper.not_found`다.
+- DocumentDetail에 `paper`가 더해진다(논문이 아니면 `null`).
+
+```json
+{ "title": "논문 제목", "authors": ["Kim", "Lee"], "year": 2024, "venue": "arXiv", "doi": "10.48550/arXiv.2401.00001", "arxiv_id": "2401.00001", "landing_url": "https://arxiv.org/abs/2401.00001", "pdf_url": "https://arxiv.org/pdf/2401.00001", "open_access": true, "license": null }
+```
+
+### 관련 자료 (FR33)
+
+| 요청 | 설명 | 응답 |
+|---|---|---|
+| `GET /api/documents/{id}/related` | 내용이 비슷한 자료. 쿼리 `limit`(기본 5) | 200 `{ "items": [ { "document": DocumentSummary, "score": 0.71 } ] }` |
+
+- A의 관련 자료에 B가 있으면 B의 관련 자료에도 A가 있다(서로 가장 가까운 것끼리가 아니라, 기준 점수 이상인 쌍을 양쪽에 모두 보여 준다).
+
+### 백업 (FR73)
+
+| 요청 | 설명 | 응답 |
+|---|---|---|
+| `GET /api/admin/backups` | 백업 목록(소유자) | 200 `{ "items": [ { "name": "backup-20261201-0130.tar.gz", "size_bytes": 1234567, "created_at": "..." } ] }` |
+| `POST /api/admin/backups` | 지금 백업 만들기(소유자) | 202 `{ "job_id": 95 }` |
+
+- 복원은 화면에서 하지 않는다. README에 적은 명령으로 한다(백업 뒤에 생긴 자료가 사라지므로 실수로 누르지 않게).
+
+## 작업 종류 보충
+
+| 종류 | 줄 | 누가 넣는가 | 하는 일 |
+|---|---|---|---|
+| `relayout` | ingest | 다시 배치를 누를 때 | 모든 별과 카테고리 자리를 새로 계산 |
+| `paper_fetch` | ingest | 논문 주소를 넣을 때 | 논문 정보 찾기 → 무료 공개본 PDF 내려받기 → `convert` 넣기 |
+| `backup` | ingest | 백업을 누를 때 | 데이터베이스와 원본 파일을 묶어 저장 |

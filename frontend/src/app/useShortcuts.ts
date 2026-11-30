@@ -23,7 +23,7 @@ export function useShortcuts(openPalette: () => void) {
       const key = e.key.toLowerCase();
       if (Date.now() - gAt < 1000) {
         gAt = 0;
-        const to = { h: "/", s: "/search", g: "/galaxy" }[key];
+        const to = { h: "/", s: "/search", g: "/galaxy", c: "/categories" }[key];
         if (to) {
           e.preventDefault();
           navigate(to);

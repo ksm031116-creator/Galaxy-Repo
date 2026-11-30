@@ -4,7 +4,7 @@ import { ExternalLink, FileText, GraduationCap, Link2, Pencil, StickyNote, type 
 import type { DocumentKind, DocumentSummary } from "../shared/api/types";
 import { errorKey } from "../shared/api/errors";
 import { formatDate } from "../lib/format";
-import { CategoryBadge, StatusBadge } from "./badges";
+import { CategoryBadge, StatusBadge, categoryPathText } from "./badges";
 import { Tip } from "./ui/tooltip";
 
 const KIND_ICON: Record<DocumentKind, LucideIcon> = { file: FileText, url: Link2, memo: StickyNote, paper: GraduationCap };
@@ -24,6 +24,11 @@ export function DocRow({ doc }: { doc: DocumentSummary }) {
         <Link to={`/documents/${doc.id}`} className="block truncate text-sm font-medium leading-5 text-t1 hover:underline">
           {doc.title}
         </Link>
+        {doc.category && doc.category.path.length > 1 && (
+          <p className="truncate text-xs leading-4 text-t3" data-testid="category-path">
+            {categoryPathText(doc.category)}
+          </p>
+        )}
         {failed && doc.status_detail && (
           <p className="truncate text-xs leading-4 text-t3">{t("row.failureReason", { reason: t(errorKey(doc.status_detail)) })}</p>
         )}

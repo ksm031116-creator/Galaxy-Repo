@@ -1,7 +1,15 @@
 import { ApiError } from "./client";
 import type {
+  AccountItem,
+  AccountStatus,
+  ActorKind,
   AnswerResult,
   Api,
+  AuditEntry,
+  AuditList,
+  AuditQuery,
+  Credentials,
+  TrashItem,
   Category,
   CategoryRef,
   DocumentDetail,
@@ -30,12 +38,24 @@ export interface FakeOptions {
   aiReason?: string | null;
   semanticAvailable?: boolean;
   session?: SessionResponse;
+  /** 최초 설정에서 맞아야 하는 코드 */
+  setupCode?: string;
 }
 
 interface FakeJob extends Job {
   question?: string;
+  docId?: number;
   polls: number;
 }
+
+interface FakeAccount extends AccountItem {
+  password: string;
+}
+
+const TRASH_DAYS = 30;
+const MAX_BAD_LOGINS = 5;
+const MAX_REGISTERS = 5;
+const MIN_PASSWORD = 8;
 
 /**
  * 계약(docs/API_CONTRACT.md)을 그대로 따르는 메모리 속 가짜 서버.
@@ -44,6 +64,14 @@ interface FakeJob extends Job {
 export class FakeApi implements Api {
   documents: DocumentDetail[] = [];
   categories: Category[] = [];
+  accounts: FakeAccount[] = [];
+  /** 이 가짜 서버가 한 일의 기록(오래된 것부터 쌓고, 읽을 때 최근 것부터 돌려준다) */
+  audit: AuditEntry[] = [];
+  purgeAt = new Map<number, string>();
+  private nextAuditId = 500;
+  private nextAccountId = 1;
+  private badLogins = new Map<string, number>();
+  private registerCount = 0;
   private jobs: FakeJob[] = [];
   private nextDocId = 1;
   private nextJobId = 100;
@@ -60,9 +88,11 @@ export class FakeApi implements Api {
       aiAvailable: true,
       aiReason: null,
       semanticAvailable: true,
+      setupCode: "SETUP-CODE",
       session: { mode: "single_owner", setup_required: false, user: { id: 1, login_id: "owner", role: "owner" } },
       ...options,
     };
+    this.options.session = structuredClone(this.options.session);
     this.categories.push({
       id: 1,
       parent_id: null,
@@ -79,11 +109,12 @@ export class FakeApi implements Api {
   // ---- 시험용 도우미 ----
   addCategory(c: Partial<Category> & { name: string }): Category {
     const id = this.categories.reduce((m, x) => Math.max(m, x.id), 0) + 1;
+    const parent = c.parent_id ? this.categories.find((x) => x.id === c.parent_id) : undefined;
     const cat: Category = {
       id,
       parent_id: null,
       description: null,
-      depth: 1,
+      depth: parent ? parent.depth + 1 : 1,
       color_index: id % 10,
       document_count: 0,
       is_new: false,
@@ -138,6 +169,47 @@ export class FakeApi implements Api {
   bumpServerSide(id: number, change: Partial<DocumentDetail>): void {
     const d = this.mustFind(id);
     Object.assign(d, change, { row_version: d.row_version + 1, updated_at: new Date().toISOString() });
+  }
+
+  addAccount(a: { login_id: string; password?: string; role?: "owner" | "member"; status?: AccountStatus; created_at?: string }): FakeAccount {
+    const acc: FakeAccount = {
+      id: this.nextAccountId++,
+      login_id: a.login_id,
+      password: a.password ?? "password-1",
+      role: a.role ?? "member",
+      status: a.status ?? "active",
+      created_at: a.created_at ?? new Date().toISOString(),
+    };
+    this.accounts.push(acc);
+    return acc;
+  }
+
+  /** 변경 로그에 한 줄을 남긴다. 행위자를 안 주면 지금 로그인한 계정(사람)이다. */
+  logAudit(
+    action: string,
+    target: AuditEntry["target"],
+    actor?: { kind: ActorKind; login_id?: string | null; on_behalf_of?: string | null },
+    at: string = new Date().toISOString(),
+  ): AuditEntry {
+    const who = this.options.session.user?.login_id ?? "owner";
+    const entry: AuditEntry = {
+      id: this.nextAuditId++,
+      at,
+      actor: actor ? { kind: actor.kind, login_id: actor.login_id ?? null, ...(actor.on_behalf_of ? { on_behalf_of: actor.on_behalf_of } : {}) } : { kind: "user", login_id: who },
+      action,
+      target,
+      detail: {},
+    };
+    this.audit.push(entry);
+    return entry;
+  }
+
+  private docTarget(d: { id: number; title: string }): AuditEntry["target"] {
+    return { type: "document", id: d.id, title: d.title };
+  }
+
+  private requireOwner() {
+    if (this.options.session.user?.role !== "owner") throw new ApiError(403, "auth.forbidden");
   }
 
   // ---- 내부 ----
@@ -210,6 +282,7 @@ export class FakeApi implements Api {
       converter: null,
       ...extra,
     });
+    this.logAudit("document.created", this.docTarget(d));
     return d;
   }
 
@@ -315,12 +388,17 @@ export class FakeApi implements Api {
     if (patch.locks) Object.assign(d.locks, patch.locks);
     d.row_version += 1;
     d.updated_at = new Date().toISOString();
+    this.logAudit("document.updated", this.docTarget(d));
     return structuredClone(d);
   }
 
   async deleteDocument(id: number): Promise<void> {
     this.record("deleteDocument", id);
-    this.mustFind(id).deleted_at = new Date().toISOString();
+    const d = this.mustFind(id);
+    const now = new Date();
+    d.deleted_at = now.toISOString();
+    this.purgeAt.set(id, new Date(now.getTime() + TRASH_DAYS * 86_400_000).toISOString());
+    this.logAudit("document.deleted", this.docTarget(d));
   }
 
   private newJob(kind: string, extra: Partial<FakeJob> = {}): { job_id: number } {
@@ -333,7 +411,7 @@ export class FakeApi implements Api {
     this.record("reanalyze", id);
     const d = this.mustFind(id);
     d.status = this.options.aiAvailable ? "analyzing" : "waiting_ai";
-    return this.newJob("analyze");
+    return this.newJob("analyze", { docId: id });
   }
 
   async retry(id: number): Promise<{ job_id: number }> {
@@ -387,10 +465,15 @@ export class FakeApi implements Api {
         job.result = this.answerFor(job.question ?? "");
       }
     } else {
+      if (job.status !== "done" && job.kind === "analyze" && job.docId !== undefined) {
+        const d = this.documents.find((x) => x.id === job.docId);
+        // AI 가 한 일은 요청한 사람 이름과 함께 남는다(FR60)
+        if (d) this.logAudit("document.analyzed", this.docTarget(d), { kind: "ai", login_id: this.options.session.user?.login_id ?? "owner", on_behalf_of: this.options.session.user?.login_id ?? "owner" });
+      }
       job.status = "done";
     }
-    const { question, polls, ...pub } = job;
-    void question; void polls;
+    const { question, polls, docId, ...pub } = job;
+    void question; void polls; void docId;
     return structuredClone(pub);
   }
 
@@ -418,6 +501,117 @@ export class FakeApi implements Api {
     }));
     return { items };
   }
+
+  // ---- 계정 ----
+  async setup(input: { setup_code: string; password: string }): Promise<void> {
+    this.record("setup", input);
+    if (!this.options.session.setup_required) throw new ApiError(400, "setup.bad_code");
+    if (input.setup_code !== this.options.setupCode) throw new ApiError(400, "setup.bad_code");
+    if (input.password.length < MIN_PASSWORD) throw new ApiError(400, "password.too_short");
+    this.addAccount({ login_id: "owner", password: input.password, role: "owner", status: "active" });
+    this.options.session.setup_required = false;
+  }
+
+  async register(input: Credentials): Promise<void> {
+    this.record("register", input);
+    if (this.registerCount >= MAX_REGISTERS) throw new ApiError(429, "auth.too_many_requests");
+    this.registerCount += 1;
+    if (this.accounts.some((a) => a.login_id === input.login_id)) throw new ApiError(409, "auth.id_taken");
+    const acc = this.addAccount({ login_id: input.login_id, password: input.password, role: "member", status: "pending" });
+    this.logAudit("account.requested", { type: "account", id: acc.id, title: acc.login_id }, { kind: "system", login_id: null });
+  }
+
+  async login(input: Credentials): Promise<void> {
+    this.record("login", input);
+    const acc = this.accounts.find((a) => a.login_id === input.login_id);
+    if (!acc) throw new ApiError(401, "auth.bad_credentials");
+    if (acc.status === "locked") throw new ApiError(401, "auth.locked");
+    if (acc.password !== input.password) {
+      const n = (this.badLogins.get(acc.login_id) ?? 0) + 1;
+      this.badLogins.set(acc.login_id, n);
+      if (n >= MAX_BAD_LOGINS) acc.status = "locked";
+      throw new ApiError(401, "auth.bad_credentials");
+    }
+    if (acc.status === "pending") throw new ApiError(401, "auth.pending");
+    if (acc.status === "rejected") throw new ApiError(401, "auth.rejected");
+    this.badLogins.delete(acc.login_id);
+    this.options.session.user = { id: acc.id, login_id: acc.login_id, role: acc.role };
+  }
+
+  async logout(): Promise<void> {
+    this.record("logout");
+    this.options.session.user = null;
+  }
+
+  async listAccounts(): Promise<{ items: AccountItem[] }> {
+    this.record("listAccounts");
+    this.requireOwner();
+    return { items: this.accounts.map(({ password, ...a }) => { void password; return { ...a }; }) };
+  }
+
+  private decide(id: number, to: "active" | "rejected"): void {
+    this.requireOwner();
+    const acc = this.accounts.find((a) => a.id === id);
+    if (!acc) throw new ApiError(404, "account.not_found");
+    acc.status = to;
+    this.logAudit(to === "active" ? "account.approved" : "account.rejected", { type: "account", id: acc.id, title: acc.login_id });
+  }
+
+  async approveAccount(id: number): Promise<void> {
+    this.record("approveAccount", id);
+    this.decide(id, "active");
+  }
+
+  async rejectAccount(id: number): Promise<void> {
+    this.record("rejectAccount", id);
+    this.decide(id, "rejected");
+  }
+
+  // ---- 변경 로그와 휴지통 ----
+  async listAudit(query: AuditQuery = {}): Promise<AuditList> {
+    this.record("listAudit", query);
+    let rows = [...this.audit].sort((a, b) => b.at.localeCompare(a.at) || b.id - a.id);
+    if (query.actor) rows = rows.filter((r) => r.actor.kind === query.actor);
+    if (query.action) rows = rows.filter((r) => r.action === query.action);
+    if (query.document_id !== undefined) rows = rows.filter((r) => r.target?.type === "document" && r.target.id === query.document_id);
+    const start = query.cursor ? Number(query.cursor) : 0;
+    const limit = Math.min(query.limit ?? 50, 200);
+    const end = start + limit;
+    return { items: structuredClone(rows.slice(start, end)), next_cursor: end < rows.length ? String(end) : null };
+  }
+
+  async listTrash(): Promise<{ items: TrashItem[] }> {
+    this.record("listTrash");
+    const items = this.documents
+      .filter((d) => d.deleted_at)
+      .sort((a, b) => b.deleted_at!.localeCompare(a.deleted_at!))
+      .map((d) => ({ ...this.summaryOf(d), purge_at: this.purgeAt.get(d.id) ?? d.deleted_at! }));
+    return { items };
+  }
+
+  private mustFindInTrash(id: number): DocumentDetail {
+    const d = this.documents.find((x) => x.id === id && x.deleted_at);
+    if (!d) throw new ApiError(404, "document.not_found");
+    return d;
+  }
+
+  async restoreTrash(id: number): Promise<DocumentDetail> {
+    this.record("restoreTrash", id);
+    const d = this.mustFindInTrash(id);
+    d.deleted_at = null;
+    this.purgeAt.delete(id);
+    this.logAudit("document.restored", this.docTarget(d));
+    return structuredClone(d);
+  }
+
+  async purgeTrash(id: number): Promise<void> {
+    this.record("purgeTrash", id);
+    this.requireOwner();
+    const d = this.mustFindInTrash(id);
+    this.documents = this.documents.filter((x) => x.id !== id);
+    this.purgeAt.delete(id);
+    this.logAudit("document.purged", this.docTarget(d));
+  }
 }
 
 /** 서버 없이 화면을 둘러볼 때(`VITE_FAKE_API=1`) 쓰는 예시 자료 */
@@ -429,5 +623,12 @@ export function createDemoFake(): FakeApi {
   fake.seedDocument({ title: "브랜드 리뉴얼 사례 모음", category_id: brand.id, keywords: ["브랜드", "리뉴얼"], category_reason: "브랜드 리뉴얼 사례를 다뤄 브랜드로 분류" });
   fake.seedDocument({ title: "은하 형성 이론", category_id: sci.id, keywords: ["은하"] });
   fake.seedDocument({ title: "회의 메모", kind: "memo", category_id: 1, original_name: null });
+  // 카테고리와 변경 로그, 휴지통 화면을 둘러볼 수 있게 4단계 나무와 기록을 넣어 둔다
+  const cases = fake.addCategory({ name: "사례", parent_id: brand.id, is_new: true });
+  const abroad = fake.addCategory({ name: "해외", parent_id: cases.id });
+  fake.seedDocument({ title: "해외 리뉴얼 사례", category_id: abroad.id, category_reason: "해외 사례를 다뤄 분류" });
+  const old = fake.seedDocument({ title: "오래된 초안", category_id: sci.id });
+  void fake.deleteDocument(old.id);
+  fake.logAudit("document.analyzed", { type: "document", id: 1, title: "브랜드 리뉴얼 사례 모음" }, { kind: "ai", login_id: "owner", on_behalf_of: "owner" });
   return fake;
 }
