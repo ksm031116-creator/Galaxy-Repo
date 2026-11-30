@@ -9,7 +9,7 @@ const cats: GalaxyCategory[] = [
 ];
 const view = { width: 1000, height: 600 };
 const catScreen = new Float32Array([200, 200, 1, 210, 205, 1, 700, 300, 1]);
-const starScreen = new Float32Array([500, 300, 1, 505, 302, 1, 900, 500, 1]);
+const starScreen = new Float32Array([500, 300, 1, 520, 400, 1, 900, 500, 1]);
 const stars = [
   { document_id: 1, title: "첫째 별" },
   { document_id: 2, title: "둘째 별" },
@@ -41,7 +41,8 @@ describe("selectLabels", () => {
   });
 
   it("mid: sub-category names appear", () => {
-    const l = selectLabels({ level: "mid", categories: cats, catScreen, stars, starScreen, view, selected: -1 });
+    const apart = new Float32Array([200, 200, 1, 200, 400, 1, 700, 300, 1]);
+    const l = selectLabels({ level: "mid", categories: cats, catScreen: apart, stars, starScreen, view, selected: -1 });
     expect(l.some((x) => x.text.startsWith("브랜드"))).toBe(true);
   });
 
