@@ -47,7 +47,12 @@ case "${1:-}" in
   fr20)
     ensure_image "$TEST_IMAGE" test
     docker compose up -d --wait db
-    docker run --rm --network "$NETWORK" -v "$ROOT:/repo:ro" -w /repo/backend \
+    # 진짜 뜻 검색 모델 볼륨(서비스가 내려받아 둔 것)이 있으면 읽기 전용으로 붙여 "뜻 검색 포함" 결과도 잰다
+    MODEL_ARGS=()
+    if docker volume inspect "${GA_MODELS_VOLUME:-galaxy-archive_models}" >/dev/null 2>&1; then
+      MODEL_ARGS=(-v "${GA_MODELS_VOLUME:-galaxy-archive_models}:/models:ro" -e GA_EVAL_MODELS_DIR=/models)
+    fi
+    docker run --rm --network "$NETWORK" -v "$ROOT:/repo:ro" -w /repo/backend "${MODEL_ARGS[@]}" \
       -e TEST_ADMIN_DATABASE_URL="postgresql://${POSTGRES_USER:-galaxy}:${POSTGRES_PASSWORD:-galaxy-local}@db:5432/postgres" \
       "$TEST_IMAGE" python -m tests.eval.run_eval ;;
   frontend)

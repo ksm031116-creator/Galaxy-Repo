@@ -18,7 +18,7 @@ from psycopg import sql
 from app.adapters.outbound.postgres.migrate import upgrade_to_head
 from app.adapters.outbound.postgres.search_index import PgSearchIndex
 from app.application.search.search_documents import DEFAULT_MIN_SIMILARITY, SearchDocuments
-from tests.eval.corpus import DOCUMENTS, PARAPHRASES, QUESTIONS, SHORT_QUERIES
+from tests.eval.corpus import DOCUMENTS, NOISE_QUERIES, PARAPHRASES, QUESTIONS, SHORT_QUERIES
 from tests.eval.seed import insert_document
 
 TOP = 5
@@ -71,14 +71,23 @@ def _rank_rows(svc, names, items, top_only=True):
     return rows, hits
 
 
-def evaluate(conn, keys, embedder=None, min_similarity=DEFAULT_MIN_SIMILARITY, uow=_Uow) -> dict:
+# 뜻 검색 규칙을 모두 끈 값(= 규칙을 더하기 전의 동작, 또는 "뜻만" 재기)
+NO_EXTRA_RULES = dict(semantic_only_min=0.0, semantic_margin=9.0, min_semantic_chars=0, no_semantic_max_query_chars=0)
+
+
+def evaluate(conn, keys, embedder=None, min_similarity=DEFAULT_MIN_SIMILARITY, uow=_Uow, **tuning) -> dict:
     names = {v: k for k, v in keys.items()}
-    svc = SearchDocuments(lambda: uow(conn), lambda: embedder, min_similarity=min_similarity)
+    svc = SearchDocuments(lambda: uow(conn), lambda: embedder, min_similarity=min_similarity, **tuning)
     rows, hits = _rank_rows(svc, names, QUESTIONS)
     short_rows, short_hits = _rank_rows(svc, names, SHORT_QUERIES, top_only=False)
     para_rows, para_hits = _rank_rows(svc, names, PARAPHRASES)
+    noise_rows = []
+    for query in NOISE_QUERIES:
+        found = [names[r.document["id"]] for r in svc.search(query, limit=20).results]
+        noise_rows.append((query, len(found), found[:3]))
     return {"documents": len(keys), "rows": rows, "hits": hits, "short_rows": short_rows, "short_hits": short_hits,
-            "para_rows": para_rows, "para_hits": para_hits}
+            "para_rows": para_rows, "para_hits": para_hits, "noise_rows": noise_rows,
+            "noise_results": sum(n for _, n, _ in noise_rows)}
 
 
 def to_markdown(result: dict, mode: str) -> str:
@@ -89,6 +98,7 @@ def to_markdown(result: dict, mode: str) -> str:
         f"- **hit@{TOP}: {result['hits']} / {len(result['rows'])}** (통과 기준 {PASS_QUESTIONS})",
         f"- **짧은 검색어: {result['short_hits']} / {len(result['short_rows'])}** 결과에 나옴",
         f"- 참고(점수 밖) 바꿔 말한 질문: {result['para_hits']} / {len(result['para_rows'])} 위 {TOP} 안",
+        f"- **관계없는 검색어 {len(result['noise_rows'])}개에 붙은 결과: {result['noise_results']}건** (적을수록 좋다)",
         "",
         "| 질문 | 정답 | 등수 | 위 5 | 위 3개 결과 |",
         "|---|---|---|---|---|",
@@ -101,6 +111,9 @@ def to_markdown(result: dict, mode: str) -> str:
     lines += ["", "| 참고: 바꿔 말한 질문 | 정답 | 등수 | 위 5 | 위 3개 결과 |", "|---|---|---|---|---|"]
     for q, exp, rank, ok, top3 in result["para_rows"]:
         lines.append(f"| {q} | {exp} | {rank or '-'} | {'O' if ok else 'X'} | {', '.join(top3)} |")
+    lines += ["", "| 관계없는 검색어 | 결과 수 | 위 3개 |", "|---|---|---|"]
+    for q, n, top3 in result["noise_rows"]:
+        lines.append(f"| {q} | {n} | {', '.join(top3)} |")
     return "\n".join(lines)
 
 
@@ -128,13 +141,26 @@ def main() -> int:
             print(to_markdown(keyword, "키워드만"))
             ok = _passes(keyword)
             if embedder is not None:
-                semantic = evaluate(conn, keys, embedder, min_similarity=0.0, uow=_SemanticOnly)
+                semantic = evaluate(conn, keys, embedder, min_similarity=0.0, uow=_SemanticOnly, **NO_EXTRA_RULES)
                 print("\n" + to_markdown(semantic, f"뜻만 ({embedder.model_name}, 기준값 없음)"))
-                for t in THRESHOLDS:
-                    hybrid = evaluate(conn, keys, embedder, min_similarity=t)
-                    print("\n" + to_markdown(hybrid, f"합친 것 (기준값 {t})"))
-                    if t == DEFAULT_MIN_SIMILARITY:
-                        ok = ok and _passes(hybrid)
+                for t in THRESHOLDS:  # 추가 규칙 없이 기준값만 바꾼 것(이전 동작)
+                    hybrid = evaluate(conn, keys, embedder, min_similarity=t, **NO_EXTRA_RULES)
+                    print("\n" + to_markdown(hybrid, f"합친 것, 추가 규칙 없음 (기준값 {t})"))
+                final = evaluate(conn, keys, embedder)  # 서비스 기본값(추가 규칙 포함)
+                print("\n" + to_markdown(final, f"합친 것, 서비스 기본값 (기준값 {DEFAULT_MIN_SIMILARITY} + 추가 규칙)"))
+                ok = ok and _passes(final)
+                print("\n\n## 추가 규칙 값을 바꿔 본 것\n")
+                print("| 바꾼 값 | hit@5 | 짧은 검색어 | 바꿔 말한 질문 | 관계없는 결과 |\n|---|---|---|---|---|")
+                variants = [
+                    ("뜻만 단독 기준값 0.45", dict(semantic_only_min=0.45)), ("뜻만 단독 기준값 0.55", dict(semantic_only_min=0.55)),
+                    ("1등과의 차이 0.08", dict(semantic_margin=0.08)), ("1등과의 차이 0.16", dict(semantic_margin=0.16)),
+                    ("짧은 조각 거르기 끔", dict(min_semantic_chars=0)),
+                    ("두 글자 이하도 뜻 검색", dict(no_semantic_max_query_chars=0)),
+                ]
+                for label, tune in variants:
+                    r = evaluate(conn, keys, embedder, **tune)
+                    print(f"| {label} | {r['hits']}/{len(r['rows'])} | {r['short_hits']}/{len(r['short_rows'])} | "
+                          f"{r['para_hits']}/{len(r['para_rows'])} | {r['noise_results']} |")
             conn.rollback()
         return 0 if ok else 1
     finally:
