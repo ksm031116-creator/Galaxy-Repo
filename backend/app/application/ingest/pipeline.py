@@ -90,6 +90,10 @@ class IngestPipeline:
             record(uow, SYSTEM_ACTOR, "document.converted", doc, {"failure": failure})
 
     def _finish_failed(self, doc_id: int, code: str) -> None:
+        try:  # 포기하기 전에 메타 조각(파일 이름)을 만들어 이름으로는 찾히게 한다(FR03)
+            self._indexer.index(doc_id, SCOPE_ALL)
+        except Exception:
+            log.exception("indexing before convert_failed failed: document %s", doc_id)
         with self._uow() as uow:
             if uow.documents.get(doc_id) is not None:
                 uow.documents.update(doc_id, {"status": S.CONVERT_FAILED.value, "status_detail": code})

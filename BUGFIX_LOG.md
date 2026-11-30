@@ -13,6 +13,42 @@
 
 ---
 
+### 2026-11-30 표 규칙 빈틈: 자리 번호 겹침, 미분류 보호, 파일 지문, 로그인 ID 대소문자 (코드 리뷰)
+
+- **증상**: 두 정리 작업이 동시에 같은 카테고리 자리 번호를 받을 수 있었다. "미분류"를 지우거나 휴지통에 넣거나 합칠 수 있었고, 시스템 카테고리를 하나 더 만들 수 있었다. 지문 없는 파일 자료를 넣을 수 있었다. `Kim`과 `kim`이 다른 계정이 될 수 있었다.
+- **원인**: 0001 표 정의에 이 규칙들이 없었다. 앱 코드의 확인(잠금)만 믿었다.
+- **수정**: 새 순서 파일 `0002_integrity_rules.py`. `categories(slot_index)` 부분 유일 색인, 시스템 카테고리 하나만(부분 유일 색인), 미분류를 지우기·휴지통·합치기·표시 떼기에서 막는 트리거, `documents`에 `CHECK (kind <> 'file' OR content_hash IS NOT NULL)`, `accounts(lower(login_id))` 유일 색인. 카테고리 만들기는 자리 번호가 겹치면(`ON CONFLICT DO NOTHING`) 다음 번호로 다시 한다(최대 5번).
+- **검증**: `tests/integration/test_migration_0002.py` 5개(고치기 전 실패), `test_analyze_document.py::test_slot_collision_retries_with_the_next_slot`. `scripts/test.sh integration` 통과.
+
+---
+
+### 2026-11-30 데이터베이스 주소에 비밀번호를 그대로 넣음, 연결 시간 제한 없음 (코드 리뷰)
+
+- **증상**: `POSTGRES_PASSWORD`에 `@`나 `/`가 있으면 다른 호스트로 연결하려 했다. 데이터베이스가 응답하지 않으면 `/api/health`가 오래 멈춰 있었다.
+- **원인**: `settings.py`가 사용자·비밀번호를 퍼센트 인코딩하지 않고 주소에 끼웠다. 연결에 `connect_timeout`이 없었다.
+- **수정**: `urllib.parse.quote(..., safe="")`로 인코딩. 조립 상자와 표 만들기의 연결에 `connect_timeout=5`.
+- **검증**: `tests/unit/bootstrap/test_settings_database_url.py` 3개(고치기 전 실패). `scripts/test.sh unit` 통과.
+
+---
+
+### 2026-11-30 worker가 예외 하나에 통째로 멈추고, 멈출 때 작업 시도 횟수를 헛되이 씀 (코드 리뷰)
+
+- **증상**: (1) 데이터베이스 연결이 끊겨 `claim_next`·`complete`·`fail`이 예외를 내면 그 줄의 고리가 끝나고 `asyncio.gather`가 worker 전체를 끝냈다. 예약 고리의 heartbeat 파일 쓰기 실패도 같았다. 실패한 작업의 `last_error`에는 예외 종류가 없어 `KeyError('x')`가 그냥 `'x'`로 남았다. (2) `docker compose stop`이 보내는 SIGTERM을 처리하지 않아 실행 중인 작업이 강제로 끊기고, 다시 켤 때 그 작업의 시도 횟수가 하나 늘어 있었다(3번이면 포기).
+- **원인**: 줄 고리와 예약 고리에 예외 처리가 없었다. 신호 처리기가 없었고, compose에 init 과정과 기다리는 시간이 없었다.
+- **수정**: `LaneRunner.run_once`가 줄 읽기·끝내기 실패를 기록하고 넘어간다. 줄 고리는 예상 못 한 오류에 늘어나는 간격(최대 30초)으로 쉬었다 다시 하고, 예약 고리도 오류를 기록하고 계속한다. 실패 글은 `예외종류: 내용`. SIGTERM·SIGINT가 오면 새 작업을 꺼내지 않고 지금 작업을 끝낸 뒤 멈춘다. `docker-compose.yml`에 `init: true`(api, worker)와 worker `stop_grace_period: 135s`.
+- **검증**: `tests/unit/worker/test_worker_resilience.py` 6개(고치기 전 실패), `test_runner.py`의 실패 글 기대값을 바꿨다. `scripts/test.sh unit` 통과.
+
+---
+
+### 2026-11-30 변환을 끝내 포기한 자료가 파일 이름으로도 찾히지 않음 (도메인 리뷰 반영 중 발견)
+
+- **증상**: 변환기가 세 번 모두 예상 못 한 오류로 죽으면 자료는 `convert_failed`가 되지만 조각이 하나도 없어 파일 이름으로 검색되지 않았다(FR03 위반).
+- **원인**: `IngestPipeline._finish_failed`가 상태만 바꾸고 색인(메타 조각)을 만들지 않았다.
+- **수정**: 포기하기 전에 색인을 한 번 돌려 메타 조각(파일 이름)을 만든다. 색인이 실패해도 상태는 바꾼다.
+- **검증**: `tests/unit/application/test_pipeline_merge.py::test_giving_up_after_a_crash_still_leaves_the_meta_chunk`(고치기 전 실패).
+
+---
+
 ### 2026-11-30 경로에 NUL 바이트가 있으면 500 (코드 리뷰, 검색·AI 줄이 합치며 수정)
 
 - **증상**: `GET /%00`이 500 Internal Server Error였다. 경로 넘어가기 시험은 "비밀 글이 안 보인다"만 확인해서 500이어도 통과했다.
