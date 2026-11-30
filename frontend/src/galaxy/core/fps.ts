@@ -9,6 +9,10 @@ export class FpsStats {
     if (this.samples.length > this.windowSize) this.samples.shift();
   }
 
+  size(): number {
+    return this.samples.length;
+  }
+
   average(): number {
     if (this.samples.length === 0) return 0;
     return this.samples.reduce((a, b) => a + b, 0) / this.samples.length;
