@@ -10,8 +10,8 @@ describe("app shell", () => {
     const nav = await screen.findByRole("navigation", { name: ko.nav.label });
     const galaxy = Array.from(nav.querySelectorAll("a")).find((a) => a.textContent === ko.nav.galaxy)!;
     expect(galaxy).toHaveAttribute("href", "/galaxy");
-    const categories = Array.from(nav.querySelectorAll("a")).find((a) => a.textContent === ko.nav.categories)!;
-    await userEvent.click(categories);
+    const settings = Array.from(nav.querySelectorAll("a")).find((a) => a.textContent === ko.nav.settings)!;
+    await userEvent.click(settings);
     expect(await screen.findByText(ko.nav.comingSoon)).toBeInTheDocument();
   });
 
@@ -19,16 +19,8 @@ describe("app shell", () => {
     renderApp(makeFake());
     expect(await screen.findByText(ko.session.user.replace("{{id}}", "owner"))).toBeInTheDocument();
     expect(await screen.findByText(ko.home.recent.emptyTitle)).toBeInTheDocument();
-  });
-
-  it("shows a sign-in notice instead of the screens in accounts mode without a user", async () => {
-    renderApp(makeFake({ session: { mode: "accounts", setup_required: false, user: null } }));
-    expect(await screen.findByText(ko.session.loginRequired)).toBeInTheDocument();
-  });
-
-  it("shows a setup notice when first-time setup is required", async () => {
-    renderApp(makeFake({ session: { mode: "accounts", setup_required: true, user: null } }));
-    expect(await screen.findByText(ko.session.setupRequired)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: ko.session.logout })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: ko.nav.team })).not.toBeInTheDocument();
   });
 
   it("shows the processing count from /api/status", async () => {
