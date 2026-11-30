@@ -2,6 +2,6 @@
 각 모듈은 `wire(container)` 를 둔다. 서비스는 container.provide("이름", 객체) 로 내놓는다.
 예: from app.bootstrap.features import ingest
 """
-from app.bootstrap.features import search_ai
+from app.bootstrap.features import ingest, search_ai
 
-FEATURE_MODULES: list = [search_ai]
+FEATURE_MODULES: list = [ingest, search_ai]

@@ -39,6 +39,72 @@
 - 두 작업 줄을 합친 뒤 연결할 것: `job_queue`의 claim이 `priority` 큰 것부터·`run_after`가 지난 것만 꺼내는지, `complete`가 `jobs.result`를 지우지 않는지, `embedder`의 모델 이름 칸, 문서 상태 흐름(`analyzing`으로 analyze를 넣는지).
 - 문서 화면용 DocumentSummary 만들기가 이 줄(`adapters/inbound/http/search.py`)과 문서 주소 묶음에 따로 있다. 합친 뒤 하나로 정리한다.
 
+## 은하 화면 (단계 8·10, 브랜치 feature/galaxy-view, 2026-11-30)
+
+### 한 것
+
+- `frontend/src/galaxy/` 아래에 은하 화면 전부. `core/`는 three.js 와 DOM 을 쓰지 않는 계산(팔레트·최신성 밝기, 별 버퍼, 호버·검색·범례 강조, 카메라 맞춤, 화면 좌표와 가까운 별 고르기, 줌 단계별 이름표, 범례, 프레임 통계, 주소 인자, 결정적인 가짜 자료). `three/`는 `THREE.Points` 하나로 모든 별을 그리는 엔진, `ui/`와 `GalaxyPage.tsx`는 React 껍데기.
+- 별 위치는 서버 값을 그대로 복사한다(클라이언트 배치 없음). 다시 받아 와도 카메라와 별이 움직이지 않는다. "다시 배치"는 확인 뒤 `POST /api/galaxy/relayout`, 작업이 끝나면 다시 받고 전체 화면으로 맞춘다.
+- 검색: 입력창과 `?q=`. `GET /api/search` 결과 문서의 별만 밝히고(크기 1.4배, 흰 링) 나머지는 25%. Enter 나 `?q=` 로 열면 일치한 별이 다 보이게 카메라를 맞춘다.
+- `?demo=1000`, `?demo=5000`: 서버 없이 가짜 별로 돌고 초당 프레임 측정판(지금, 30초 평균, 최저, NFR04 기준 충족 여부, 그래픽 이름)을 보인다.
+- WebGL 이 없으면 항목 목록 보기로 바꾼다(키보드·스크린 리더용 대체 보기로도 쓴다). 움직임 줄이기 설정이면 맥박·감쇠·카메라 이동 애니메이션을 끈다. 빛 번짐은 기본 꺼짐, 켤 때만 불러온다.
+
+### 확인한 것 (컨테이너, 2026-11-30)
+
+| 명령 | 결과 |
+|---|---|
+| `GA_LANE=galaxy scripts/test.sh frontend` | Test Files 11 passed, Tests 77 passed |
+| 컨테이너 안 `npm run build` (tsc + vite build) | 통과. three 엔진은 별도 조각(557kB), 빛 번짐은 더 별도 조각(16kB) |
+| 빌드한 화면을 컨테이너에서 띄워 앱 안 브라우저로 열기 | 1,000개 평균 약 60fps, 5,000개 평균 약 56~60fps(Intel Iris Xe, 이 브라우저의 화면 주사율 한도 안). 별 고르기·검색·패널·문서 열기 버튼 동작을 눈으로 확인 |
+
+### 남은 것 / 알아 둘 것
+
+- 30초 평균 측정과 NFR04 기록은 소유자 노트북의 평소 브라우저에서 `/galaxy?demo=5000`을 30초 열어 측정판의 평균을 README 에 적는다. 위 수치는 화면 주사율(약 60Hz) 한도에 걸려 있어 여유를 말해 주지는 않는다.
+- 실제 서버가 없어서 `GET /api/galaxy`, `/api/search`, `/api/documents/{id}`, `/api/jobs/{id}` 와의 연결은 계약 문서 기준으로만 만들었다(합칠 때 확인).
+- `color_index` 는 0부터 시작하는 것으로 정했다(10 이상이면 돌려 씀). 서버가 1부터 주면 맞춰야 한다.
+- 관련 항목 선, 별 사이 이동(Tab), 편집 버튼, 2D 보기는 만들지 않았다(이번 범위 밖).
+
+## 단계 1 (자료 넣기·문서 레인) — `feature/ingest-documents` (2026-11-30)
+
+### 한 것
+
+- 작업 줄(`jobs` 표): 줄별 `FOR UPDATE SKIP LOCKED` 꺼내기(우선순위 → 먼저 들어온 순), 꺼낼 때 횟수 +1(3 초과는 실행 없이 failed), 변환 줄 실패 재시도(30초·120초 뒤, 세 번째는 포기), `waiting_quota` 대기(횟수에 안 셈), 켜질 때 자기 이름의 `running` 되살리기, 하루 한 번 `purge`.
+- 올리기: 파일(`files` 필드, 임시 파일로 받으며 SHA-256, 100MB, 중복·휴지통 판별, 지문 이름으로 저장), 기사 주소, 메모. 자료 줄·변경 로그·첫 작업을 한 묶음으로 만든다.
+- 변환(자식 프로그램, 60초, 1GB, 압축 폭탄 검사): PDF, DOCX, MD/TXT(UTF-8→CP949), HWPX/HWP(kordoc, HWPX는 작은 XML 리더로 되돌림). 지원하지 않는 형식과 변환 실패는 `convert_failed` + 이유 코드, 파일 이름으로 찾을 수 있다.
+- 기사 가져오기(trafilatura + 주소 검사, 넘겨주기 직접 3번), 조각내기·색인(메타 조각 ord 0, 두 글자 묶음, 임베딩, 지우고 다시 넣기), `reindex`(all/meta), 색인 뒤 `analyze` 넣기(토큰 없으면 `waiting_ai` + `ai.no_token`).
+- 자료 API(목록·보기·수정·삭제·재시도·재정리·원본), 카테고리·별·상태 읽기, `purge` 작업.
+
+### 확인한 것 (컨테이너 안, `GA_LANE=ingest`)
+
+| 명령 | 결과 |
+|---|---|
+| `scripts/test.sh unit` | 276 passed |
+| `scripts/test.sh lint` | Contracts: 4 kept, 0 broken |
+| `scripts/test.sh integration` | 68 passed (진짜 db 컨테이너, 변환기·kordoc 포함) |
+
+### 관찰 S3 (변환)
+
+- PDF: `pymupdf4llm` 2.x는 기본으로 레이아웃 분석(onnxruntime)을 켜서 1GB 제한 안에서 뜨지 않고 느리다. `use_layout(False)`로 끄면 한 쪽짜리 한국어 PDF가 약 0.2초(`BUGFIX_LOG.md`). 글자가 20자 미만이면 `convert.scanned`(글자 없음)로 표시하고 파일 이름만 색인한다.
+- HWPX: 직접 만든 HWPX(문단 2개와 표 1개)를 kordoc이 약 1.8초에 문단·표(마크다운 표)로 정확히 변환했다. kordoc이 없을 때는 작은 XML 리더가 같은 글을 꺼낸다(표 칸 글자가 중복되지 않음).
+- HWP 5.x: **실제 HWP 5.x 파일로는 확인하지 못했다.** 열 수 없는 가짜 OLE 파일을 주면 kordoc이 실패하고 `convert.hwp_failed`로 끝나며 파일 이름 검색은 된다는 것까지만 확인했다.
+- DOCX는 `markitdown` 대신 `python-docx`로 제목·목록·표를 마크다운으로 만든다(의존 패키지를 줄이려고).
+- 압축 폭탄: 풀면 210MB가 되는 DOCX는 풀기 전에 `convert.archive_too_large`로 거절한다. 시간 제한과 메모리 제한은 자식 프로그램을 죽이는 것으로 확인했다.
+
+### 관찰 S4 (임베딩 모델, 16코어 개발 컴퓨터의 컨테이너)
+
+- 모델 `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`(fastembed), 숫자 384개.
+- 처음 쓸 때 내려받기+읽기 26초, 캐시(models 폴더) 약 756MB(onnx 여러 파일), 캐시에서 다시 읽기 약 3초.
+- 메모리: 모델 둘을 연이어 읽은 프로세스의 최대 상주 메모리가 약 1.2GB, 200개 조각 처리 뒤 약 1.3GB(모델 하나는 대략 0.6~0.7GB로 추정).
+- 속도: 평균 155자 조각 200개를 20초에 처리, 초당 약 10개. 자료 하나(조각 수십 개)는 몇 초, 100건 이상을 한꺼번에 올리면 분 단위가 걸린다.
+- 모델은 한 번에 128토큰까지만 읽는다고 알려져 있어 300자 조각의 뒷부분은 뜻 검색에서 잘릴 수 있다(설계 §8.1-5에서 예고한 문제). 조각 크기 조정은 S5에서 한다.
+- 진짜 모델로 올리기→색인 흐름(`test_ingest_e2e.py`의 두 시험)을 한 번 돌려 통과했다.
+
+### 남은 것 / 알아 둘 것
+
+- AI 줄(`analyze`·`answer`·`category_review`)과 검색, 카테고리 만들기, 별 자리 정하기, `POST /api/galaxy/relayout`은 다른 레인이다. 이 레인은 `analyze` 작업을 AI 줄에 넣기만 한다.
+- 변환 줄 작업이 마지막 시도에서도 예상 밖 오류로 실패하면 자료를 `convert_failed` + `convert.error`로 둔다.
+- 올리기는 starlette가 다중 파트를 임시 파일로 먼저 받으므로 100MB 한도는 그 뒤에 읽으면서 확인한다.
+
 ## 단계 0. 뼈대 (2026-11-30)
 
 ### 한 것
@@ -75,3 +141,29 @@
 - Claude 실제 호출은 하지 않았다(S1은 토큰 필요).
 - 이미지가 크다(약 2GB). Claude Code 의 실행 파일이 대부분이다.
 - 화면 테스트와 일부 서버 설정 테스트는 구현과 같은 커밋에 들어갔다(RED 커밋은 요청 검사·설정·worker에만 있다).
+
+## 단계 7. 화면 (frontend-screens 작업, 2026-11-30)
+
+### 한 것
+
+- 디자인 시스템: `docs/DESIGN_REFERENCE.md` 3장의 토큰을 `frontend/src/styles/tokens.css`에 그대로 옮기고 Tailwind 이름에 연결했다. Pretendard와 Geist Mono는 npm 패키지로 묶어 오프라인에서도 보인다. shadcn/ui 방식 부품(Radix + cva + tailwind-merge)을 `src/components/ui/`에 두었다(버튼, 입력, 대화상자, 확인 대화상자, 탭, 툴팁, 스켈레톤, 카드, 토스트, 명령 팔레트).
+- 전체 틀: 사이드바, 위쪽 바, `GET /api/status`로 움직이는 안내 띠("AI 정리가 대기 중입니다: …"), `GET /api/session`을 보는 세션 확인(한 명이 쓰는 모드에서는 바로 사용, 계정 모드에서 로그인이 필요하면 안내 화면), Ctrl+K 명령 팔레트, 단축키(`/`, `G` 다음 `H/S/G`, `N`, `U`).
+- 화면: 홈(SC03), 검색 결과(SC04, AI 답변 카드 포함), 자료 보기(SC05), 편집(SC06). "전체 구조" 메뉴는 `/galaxy`로 이어지고, 은하 화면이 합쳐지기 전까지는 "준비 중" 화면이 나온다.
+- `src/shared/api/`: 계약을 그대로 옮긴 형식(`types.ts`), 진짜 호출(`http.ts`, 모든 요청에 `X-Requested-With: galaxy-archive`), 메모리 속 가짜 서버(`fake.ts`), 오류 코드 → 문구 표(`errors.ts`), 상태 확인 훅(`shared/hooks.ts`).
+- 서버 없이 화면 보기: `VITE_FAKE_API=1 npm run dev` (가짜 서버와 예시 자료로 뜬다).
+
+### 확인한 것 (컨테이너 안, 2026-11-30)
+
+| 명령 | 결과 |
+|---|---|
+| `GA_LANE=fe scripts/test.sh frontend` | Test Files 8 passed, Tests 60 passed |
+| `npx tsc --noEmit` | 오류 없음 |
+| `npm run build` | 성공, `dist/assets`에 Pretendard woff2 98개가 들어감 |
+| 브라우저(가짜 서버 + vite 개발 서버) | 홈, 검색 결과, 자료 보기가 보이는 것을 눈으로 확인. 그 밖의 화면과 끌어다 놓기는 시험 코드로만 확인 |
+
+### 남은 것 / 알아 둘 것
+
+- 진짜 서버와의 연결은 서버가 없어 확인하지 못했다. 계약과 같은 모양의 가짜 서버로만 시험했다.
+- 카테고리 색 번호(`color_index`)는 0부터 시작한다고 보고 10으로 나눈 나머지를 팔레트에 쓴다.
+- 홈의 카테고리 카드에 "최근 항목 3개 제목"은 넣지 않았다(카테고리마다 요청이 더 필요해서).
+- 오른쪽 "관련 항목", 원본 PDF 미리보기, 팀 관리, 설정, 단축키 도움말(`?`)은 이번 범위에 넣지 않았다.

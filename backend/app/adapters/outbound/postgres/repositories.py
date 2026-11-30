@@ -4,9 +4,24 @@
 """
 from app.adapters.outbound.postgres.ai_jobs import PgAiJobStore
 from app.adapters.outbound.postgres.analysis_store import PgAnalysisStore
+from app.adapters.outbound.postgres.audit import PgAuditRepository
+from app.adapters.outbound.postgres.categories_read import PgCategoriesReadRepository, PgSettingsReadRepository
+from app.adapters.outbound.postgres.chunks import PgChunkRepository
+from app.adapters.outbound.postgres.documents import (
+    PgDocumentRepository, PgDocumentTextRepository, PgDocumentVersionRepository,
+)
+from app.adapters.outbound.postgres.jobs import PgJobRepository
 from app.adapters.outbound.postgres.search_index import PgSearchIndex
 
 REPOSITORY_FACTORIES: dict = {
+    "documents": PgDocumentRepository,
+    "document_texts": PgDocumentTextRepository,
+    "document_versions": PgDocumentVersionRepository,
+    "chunks": PgChunkRepository,
+    "jobs": PgJobRepository,
+    "audit": PgAuditRepository,
+    "categories_read": PgCategoriesReadRepository,
+    "settings_read": PgSettingsReadRepository,
     "search_index": PgSearchIndex,
     "analysis_store": PgAnalysisStore,
     "ai_jobs": PgAiJobStore,

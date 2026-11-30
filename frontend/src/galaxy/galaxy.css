@@ -1,0 +1,545 @@
+/* 은하 화면 전용 스타일. 색·글꼴은 디자인 기준 문서의 변수 이름을 쓰고, 값이 아직 없으면(다른 작업과 합치기 전) 같은 값을 대신 쓴다. */
+.galaxy-page {
+  --g-bg0: var(--bg-0, #07070b);
+  --g-bg1: var(--bg-1, #0d0d14);
+  --g-bg2: var(--bg-2, #14141d);
+  --g-bg3: var(--bg-3, #1b1b27);
+  --g-border: var(--border, rgb(255 255 255 / 0.1));
+  --g-border-subtle: var(--border-subtle, rgb(255 255 255 / 0.06));
+  --g-text1: var(--text-1, #ecedf4);
+  --g-text2: var(--text-2, #b4b6c6);
+  --g-text3: var(--text-3, #8b8ea3);
+  --g-accent: var(--accent, #6b74e8);
+  --g-accent-hover: var(--accent-hover, #7b83f0);
+  --g-accent-text: var(--accent-text, #a5abff);
+  --g-focus: var(--focus-ring, #a5abff);
+  --g-danger: var(--danger, #ff6b6b);
+  --g-success: var(--success, #3ecf8e);
+  --g-radius-sm: var(--radius-sm, 6px);
+  --g-radius-md: var(--radius-md, 8px);
+  --g-font: var(--font-sans, "Pretendard Variable", Pretendard, system-ui, "Noto Sans KR", "Malgun Gothic", sans-serif);
+  --g-mono: var(--font-mono, "Geist Mono", ui-monospace, Consolas, monospace);
+  --g-dur-base: var(--dur-base, 160ms);
+  --g-panel-w: 360px;
+
+  position: relative;
+  height: calc(100dvh - var(--topbar-h, 0px));
+  min-height: 420px;
+  overflow: hidden;
+  background: #000;
+  color: var(--g-text1);
+  font-family: var(--g-font);
+  font-size: 13px;
+  line-height: 20px;
+}
+.galaxy-page :focus-visible {
+  outline: 2px solid var(--g-focus);
+  outline-offset: 2px;
+}
+.galaxy-stage {
+  position: absolute;
+  inset: 0 var(--g-panel-w) 0 0;
+  overflow: hidden;
+}
+.galaxy-canvas {
+  position: absolute;
+  inset: 0;
+  background: #000;
+}
+.galaxy-canvas canvas {
+  width: 100%;
+  height: 100%;
+}
+
+/* 이름표 */
+.galaxy-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.galaxy-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  text-shadow: 0 0 4px #000, 0 0 8px #000;
+  transition: transform 90ms linear, opacity var(--g-dur-base);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--g-text2);
+}
+.galaxy-label.depth-0.galaxy-label-category {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--g-text1);
+}
+.galaxy-label.depth-1 {
+  font-weight: 500;
+}
+.galaxy-label.is-selected {
+  color: var(--g-text1);
+  font-weight: 600;
+}
+.galaxy-tooltip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  background: var(--g-bg2);
+  border: 1px solid var(--g-border);
+  border-radius: var(--g-radius-md);
+  pointer-events: none;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.45);
+}
+.galaxy-tooltip time {
+  color: var(--g-text3);
+  font-family: var(--g-mono);
+  font-size: 11px;
+}
+
+/* 불러오는 중·오류 */
+.galaxy-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--g-text2);
+  background: transparent;
+}
+.galaxy-loader {
+  position: relative;
+  width: 48px;
+  height: 48px;
+}
+.galaxy-loader i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px;
+  border-radius: 50%;
+  background: var(--g-accent-text);
+  animation: galaxy-burst 1.8s ease-out infinite;
+}
+.galaxy-loader i:nth-child(2) {
+  animation-delay: 0.6s;
+}
+.galaxy-loader i:nth-child(3) {
+  animation-delay: 1.2s;
+}
+@keyframes galaxy-burst {
+  from {
+    transform: scale(0.5);
+    opacity: 1;
+  }
+  to {
+    transform: scale(8);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .galaxy-loader i {
+    animation: none;
+  }
+  .galaxy-label {
+    transition: none;
+  }
+}
+
+.galaxy-banner,
+.galaxy-notice {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(calc(-50% - var(--g-panel-w) / 2));
+  margin: 0;
+  padding: 6px 12px;
+  background: var(--g-bg2);
+  border: 1px solid var(--g-border);
+  border-radius: var(--g-radius-md);
+  color: var(--g-text1);
+  z-index: 3;
+}
+.galaxy-notice {
+  top: 52px;
+}
+
+/* 버튼류 */
+.galaxy-btn,
+.galaxy-primary {
+  height: 32px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--g-border);
+  border-radius: var(--g-radius-sm);
+  background: color-mix(in srgb, var(--g-bg2) 90%, transparent);
+  color: var(--g-text1);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  text-decoration: none;
+}
+.galaxy-btn:hover:not(:disabled) {
+  background: var(--g-bg3);
+}
+.galaxy-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.galaxy-primary {
+  background: var(--g-accent);
+  border-color: transparent;
+  color: var(--text-on-accent, #fff);
+  width: 100%;
+  margin-top: 16px;
+}
+.galaxy-primary:hover {
+  background: var(--g-accent-hover);
+}
+.galaxy-icon-btn {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--g-radius-sm);
+  background: transparent;
+  color: var(--g-text2);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.galaxy-icon-btn:hover {
+  background: var(--g-bg3);
+}
+.galaxy-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--g-border);
+  border-radius: var(--g-radius-sm);
+  background: color-mix(in srgb, var(--g-bg2) 90%, transparent);
+  color: var(--g-text2);
+}
+.galaxy-controls {
+  position: absolute;
+  right: calc(var(--g-panel-w) + 16px);
+  bottom: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: calc(100% - var(--g-panel-w) - 300px);
+  z-index: 2;
+}
+
+/* 범례 */
+.galaxy-legend {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  width: 260px;
+  max-height: calc(100% - 100px);
+  overflow: auto;
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--g-bg1) 85%, transparent);
+  border: 1px solid var(--g-border);
+  border-radius: var(--g-radius-md);
+  z-index: 2;
+}
+.galaxy-legend h2 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.galaxy-legend ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.galaxy-legend li {
+  display: flex;
+  align-items: center;
+}
+.galaxy-legend li.is-hidden .galaxy-legend-row {
+  opacity: 0.4;
+  text-decoration: line-through;
+}
+.galaxy-legend-row {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--g-radius-sm);
+  background: transparent;
+  color: var(--g-text2);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.galaxy-legend-row[aria-pressed="true"] {
+  background: var(--accent-soft, rgb(107 116 232 / 0.16));
+  color: var(--g-text1);
+}
+.galaxy-legend-row:hover {
+  background: var(--g-bg3);
+}
+.galaxy-legend-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.galaxy-legend-count {
+  font-family: var(--g-mono);
+  color: var(--g-text3);
+  font-size: 11px;
+}
+.galaxy-legend-eye {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  background: transparent;
+  color: var(--g-text3);
+  cursor: pointer;
+}
+.galaxy-legend-help {
+  margin: 6px 0 0;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--g-text3);
+}
+.galaxy-legend-tiers {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--g-text3);
+}
+.galaxy-legend-tier {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.galaxy-legend-tier i {
+  display: inline-block;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 6px #fff;
+}
+.galaxy-legend-tier-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* 오른쪽 패널 */
+.galaxy-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--g-panel-w);
+  padding: 16px;
+  overflow: auto;
+  background: var(--g-bg1);
+  border-left: 1px solid var(--g-border);
+  z-index: 2;
+}
+.galaxy-search {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 4px;
+  background: var(--g-bg3);
+  border: 1px solid var(--g-border);
+  border-radius: var(--g-radius-sm);
+}
+.galaxy-search input {
+  flex: 1;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--g-text1);
+  font: inherit;
+  outline-offset: 2px;
+}
+.galaxy-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.galaxy-search-status {
+  min-height: 20px;
+  margin: 6px 0 12px;
+  color: var(--g-accent-text);
+}
+.galaxy-panel h2 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 600;
+}
+.galaxy-panel h3 {
+  margin: 16px 0 6px;
+  font-size: 12px;
+  color: var(--g-text3);
+  font-weight: 500;
+}
+.galaxy-panel dl {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 6px 8px;
+  margin: 12px 0 0;
+}
+.galaxy-panel dt {
+  color: var(--g-text3);
+}
+.galaxy-panel dd {
+  margin: 0;
+  color: var(--g-text2);
+  overflow-wrap: anywhere;
+}
+.galaxy-panel ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.galaxy-panel li {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--g-border-subtle);
+  color: var(--g-text2);
+}
+.galaxy-selection-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.galaxy-badge {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--g-bg3);
+  color: var(--g-text2);
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 500;
+}
+.galaxy-hint {
+  margin-top: 16px;
+  color: var(--g-text3);
+}
+
+/* 성능 측정 */
+.galaxy-fps {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 8px 10px;
+  background: color-mix(in srgb, var(--g-bg1) 85%, transparent);
+  border: 1px solid var(--g-border);
+  border-radius: var(--g-radius-md);
+  font-family: var(--g-mono);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--g-text2);
+  z-index: 3;
+  max-width: 300px;
+}
+.galaxy-fps-big {
+  font-size: 22px;
+  line-height: 28px;
+  color: var(--g-text1);
+}
+.galaxy-fps-ok {
+  color: var(--g-success);
+}
+.galaxy-fps-bad {
+  color: var(--g-danger);
+}
+.galaxy-fps-gpu {
+  color: var(--g-text3);
+  overflow-wrap: anywhere;
+}
+
+/* 목록 보기(대체 보기) */
+.galaxy-list {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: 16px 16px 120px;
+  background: var(--g-bg0);
+}
+.galaxy-list h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.galaxy-list-caption {
+  margin: 4px 0 16px;
+  color: var(--g-text3);
+}
+.galaxy-list h3 {
+  display: flex;
+  gap: 4px;
+  align-items: baseline;
+  margin: 16px 0 6px;
+  font-size: 14px;
+  color: var(--g-text1);
+}
+.galaxy-list-count {
+  margin-left: 8px;
+  font-weight: 400;
+  color: var(--g-text3);
+  font-size: 12px;
+}
+.galaxy-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  content-visibility: auto;
+}
+.galaxy-list button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  height: 32px;
+  align-items: center;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--g-radius-sm);
+  background: transparent;
+  color: var(--g-text2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.galaxy-list button:hover {
+  background: var(--g-bg3);
+}
+.galaxy-list button[aria-pressed="true"] {
+  background: var(--accent-soft, rgb(107 116 232 / 0.16));
+  color: var(--g-text1);
+}
+.galaxy-list-status {
+  color: var(--g-text3);
+  font-size: 11px;
+}

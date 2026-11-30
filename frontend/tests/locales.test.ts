@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { resources } from "../src/shared/i18n";
+import ko from "../src/locales/ko/common.json";
 
 function keys(obj: Record<string, unknown>, prefix = ""): string[] {
   return Object.entries(obj).flatMap(([k, v]) =>
@@ -11,11 +12,57 @@ describe("locales", () => {
   // 한국어에 있는 키가 다른 언어에 빠졌는지 찾는다(설계 §11, NFR08)
   for (const [lang, namespaces] of Object.entries(resources)) {
     it(`${lang} has every key that ko has`, () => {
-      for (const [ns, ko] of Object.entries(resources.ko)) {
+      for (const [ns, base] of Object.entries(resources.ko)) {
         const have = new Set(keys(((namespaces as unknown as Record<string, Record<string, unknown>>)[ns] ?? {})));
-        const missing = keys(ko).filter((k) => !have.has(k));
+        const missing = keys(base).filter((k) => !have.has(k));
         expect(missing).toEqual([]);
       }
     });
+
+    it(`${lang} has no extra keys that ko lacks`, () => {
+      const base = new Set(keys(ko));
+      const extra = keys(namespacesOf(lang)).filter((k) => !base.has(k));
+      expect(extra).toEqual([]);
+    });
   }
+});
+
+function namespacesOf(lang: string): Record<string, unknown> {
+  return (resources as unknown as Record<string, { common: Record<string, unknown> }>)[lang].common;
+}
+
+const sources = import.meta.glob("../src/**/*.{ts,tsx}", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+
+describe("source code and locale files agree", () => {
+  const koKeys = new Set(keys(ko));
+  const namespaces = Object.keys(ko).join("|");
+  const literal = new RegExp(`["'\`]((?:${namespaces})\\.[A-Za-z0-9_.]+)["'\`]`, "g");
+
+  it("every translation key written in code exists in the Korean file", () => {
+    const missing: string[] = [];
+    for (const [path, text] of Object.entries(sources)) {
+      for (const m of text.matchAll(literal)) if (!koKeys.has(m[1])) missing.push(`${path}: ${m[1]}`);
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("every dynamically built key has all its variants", () => {
+    const want = [
+      ...["queued", "converting", "indexing", "analyzing", "waiting_ai", "done", "convert_failed", "ai_failed"].map((s) => `status.${s}`),
+      ...["file", "url", "memo", "paper"].map((s) => `kind.${s}`),
+      ...["created", "duplicate", "in_trash", "rejected"].map((s) => `home.upload.${s}`),
+    ];
+    expect(want.filter((k) => !koKeys.has(k))).toEqual([]);
+  });
+
+  it("no Korean sentence is written directly in screen code (only in locale files)", () => {
+    const offenders: string[] = [];
+    for (const [path, text] of Object.entries(sources)) {
+      if (path.endsWith("/shared/api/fake.ts")) continue; // 가짜 서버의 예시 자료
+      if (path.endsWith("/galaxy/core/fake.ts")) continue; // 은하 성능 시험용 가짜 별 이름
+      const code = text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1");
+      if (/[가-힣]/.test(code)) offenders.push(path);
+    }
+    expect(offenders).toEqual([]);
+  });
 });
