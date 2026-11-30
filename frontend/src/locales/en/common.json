@@ -255,7 +255,10 @@
     "failed": "Could not produce an answer",
     "sources": "{{count}} sources",
     "citation": "Source {{n}}",
-    "retry": "Ask again"
+    "retry": "Ask again",
+    "quotaTitle": "You have used all of today's AI allowance",
+    "memberDisabledTitle": "Members cannot use AI right now",
+    "blockedHelp": "Search results are still available below."
   },
   "doc": {
     "notFound": "Item not found",
@@ -298,7 +301,9 @@
     "bodyEmpty": "There is no converted text",
     "qualityNote": "Quality note: {{note}}",
     "noOriginal": "No original file is stored",
-    "originalHelp": "The original file is kept unchanged. Download it to open it."
+    "originalHelp": "The original file is kept unchanged. Download it to open it.",
+    "waitingQuotaHelp": "It continues by itself when the limit resets. The converted text can be read now.",
+    "waitingDisabledHelp": "The owner has turned AI off for members. It continues once it is turned on."
   },
   "edit": {
     "title": "Edit item",
@@ -527,6 +532,24 @@
     "role": {
       "owner": "Owner",
       "member": "Member"
+    },
+    "settings": {
+      "title": "AI limits",
+      "help": "Sets how much AI members can use. The owner has no limit.",
+      "memberAi": "Let members use AI",
+      "member_daily_tokens": "Daily tokens per member",
+      "team_daily_tokens": "Daily tokens for the whole team",
+      "per_request_tokens": "Tokens per request",
+      "save": "Save",
+      "reset": "Reset",
+      "saved": "AI limits saved",
+      "errors": {
+        "notNumber": "Enter a whole number.",
+        "tooSmall": "Must be at least 1.",
+        "tooLarge": "Too large. Use 100 million or less.",
+        "perRequestOverMember": "The per-request limit cannot exceed a member's daily limit.",
+        "memberOverTeam": "A member's daily limit cannot exceed the team limit."
+      }
     }
   },
   "catpage": {
@@ -664,5 +687,15 @@
     "reverted": "Undone",
     "confirmTitle": "Undo this change?",
     "confirmBody": "{{count}} documents changed by the AI go back to how they were."
+  },
+  "usage": {
+    "title": "AI left today",
+    "unlimited": "Unlimited (owner)",
+    "remaining": "{{remaining}} / {{limit}} tokens",
+    "exhausted": "Today's allowance is used up",
+    "ownerTitle": "AI usage",
+    "team": "Whole team today: {{used}} / {{limit}} tokens",
+    "today": "Today",
+    "week": "This week"
   }
 }

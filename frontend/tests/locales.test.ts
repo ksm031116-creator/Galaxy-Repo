@@ -54,6 +54,9 @@ describe("source code and locale files agree", () => {
       ...["created", "duplicate", "in_trash", "rejected"].map((s) => `home.upload.${s}`),
       ...["setup_pending", "pending", "approved", "rejected", "suspended", "deleted"].map((s) => `team.status.${s}`),
       ...["owner", "member"].map((s) => `team.role.${s}`),
+      ...["member_daily_tokens", "team_daily_tokens", "per_request_tokens"].map((s) => `team.settings.${s}`),
+      ...["notNumber", "tooSmall", "tooLarge", "perRequestOverMember", "memberOverTeam"].map((s) => `team.settings.errors.${s}`),
+      ...["analyze", "category_review", "reanalyze"].map((s) => `changes.kind.${s}`),
       ...["user", "ai", "system"].map((s) => `audit.actorKind.${s}`),
       // 변경 로그 행동 코드는 점(.) 대신 밑줄(_)로 적는다
       ...AUDIT_ACTIONS.map((a) => `audit.actions.${a.replace(".", "_")}`),

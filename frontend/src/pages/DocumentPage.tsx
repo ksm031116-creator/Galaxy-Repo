@@ -175,6 +175,11 @@ export function DocumentPage() {
           <span>
             {failed ? t("doc.failedNote") : doc.status === "waiting_ai" ? t("doc.waitingNote") : t("doc.processingNote")}
             {reason && `: ${reason}`}
+            {doc.status === "waiting_ai" && (doc.status_detail === "ai.quota" || doc.status_detail === "ai.member_disabled") && (
+              <span data-testid="waiting-help" className="mt-0.5 block text-t2">
+                {t(doc.status_detail === "ai.quota" ? "doc.waitingQuotaHelp" : "doc.waitingDisabledHelp")}
+              </span>
+            )}
           </span>
         </p>
       )}

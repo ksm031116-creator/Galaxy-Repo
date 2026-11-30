@@ -10,6 +10,8 @@ import { ApiError } from "../shared/api/client";
 import { useApi } from "../shared/api/context";
 import { codeOf, errorKey } from "../shared/api/errors";
 import { useLoad } from "../shared/hooks";
+import { OwnerUsage } from "../features/usage/OwnerUsage";
+import { SettingsForm } from "../features/usage/SettingsForm";
 import type { AccountItem, AccountStatus } from "../shared/api/types";
 
 const STATUS_STYLE: Record<AccountStatus, { icon: LucideIcon; cls: string }> = {
@@ -120,7 +122,7 @@ export function TeamPage() {
             <h2 id="team-accounts" className="mb-2 text-base font-semibold leading-6 text-t1">
               {t("team.accountsTitle")}
             </h2>
-            <table className="w-full text-left text-[13px]">
+            <table aria-labelledby="team-accounts" className="w-full text-left text-[13px]">
               <thead className="text-xs text-t3">
                 <tr>
                   <th className="py-1 font-normal">{t("team.colId")}</th>
@@ -145,6 +147,9 @@ export function TeamPage() {
               </tbody>
             </table>
           </section>
+
+          <OwnerUsage />
+          <SettingsForm />
         </>
       )}
     </div>

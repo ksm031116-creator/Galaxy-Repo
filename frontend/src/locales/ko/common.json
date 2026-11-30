@@ -255,7 +255,10 @@
     "failed": "답변을 만들지 못했습니다",
     "sources": "근거 {{count}}건",
     "citation": "근거 {{n}}",
-    "retry": "다시 묻기"
+    "retry": "다시 묻기",
+    "quotaTitle": "오늘 쓸 수 있는 AI를 모두 썼습니다",
+    "memberDisabledTitle": "지금은 팀원이 AI를 쓸 수 없습니다",
+    "blockedHelp": "검색 결과는 그대로 아래에서 볼 수 있습니다."
   },
   "doc": {
     "notFound": "자료를 찾을 수 없습니다",
@@ -298,7 +301,9 @@
     "bodyEmpty": "변환된 글이 없습니다",
     "qualityNote": "품질 안내: {{note}}",
     "noOriginal": "보관된 원본 파일이 없습니다",
-    "originalHelp": "원본 파일은 바뀌지 않은 채 보관됩니다. 내려받아 열어 보세요."
+    "originalHelp": "원본 파일은 바뀌지 않은 채 보관됩니다. 내려받아 열어 보세요.",
+    "waitingQuotaHelp": "한도가 풀리면 저절로 이어서 정리합니다. 변환된 글은 지금 볼 수 있습니다.",
+    "waitingDisabledHelp": "소유자가 팀원의 AI 사용을 꺼 두었습니다. 켜지면 이어서 정리합니다."
   },
   "edit": {
     "title": "자료 수정",
@@ -527,6 +532,24 @@
     "role": {
       "owner": "소유자",
       "member": "팀원"
+    },
+    "settings": {
+      "title": "AI 사용 한도",
+      "help": "팀원이 쓸 수 있는 AI 양을 정합니다. 소유자는 제한이 없습니다.",
+      "memberAi": "팀원이 AI를 쓸 수 있게 하기",
+      "member_daily_tokens": "팀원 한 명의 하루 토큰",
+      "team_daily_tokens": "팀 전체의 하루 토큰",
+      "per_request_tokens": "한 번 요청에 쓸 수 있는 토큰",
+      "save": "저장",
+      "reset": "되돌리기",
+      "saved": "AI 사용 한도를 저장했습니다",
+      "errors": {
+        "notNumber": "숫자(자연수)만 넣어 주세요.",
+        "tooSmall": "1 이상이어야 합니다.",
+        "tooLarge": "너무 큽니다. 1억 이하로 넣어 주세요.",
+        "perRequestOverMember": "한 번 요청의 한도는 팀원 하루 한도보다 클 수 없습니다.",
+        "memberOverTeam": "팀원 한 명의 하루 한도는 팀 전체 한도보다 클 수 없습니다."
+      }
     }
   },
   "catpage": {
@@ -664,5 +687,15 @@
     "reverted": "되돌렸습니다",
     "confirmTitle": "이 변경을 되돌릴까요?",
     "confirmBody": "AI가 바꾼 자료 {{count}}건이 바꾸기 전 모습으로 돌아갑니다."
+  },
+  "usage": {
+    "title": "오늘 남은 AI",
+    "unlimited": "제한 없음 (소유자)",
+    "remaining": "{{remaining}} / {{limit}} 토큰",
+    "exhausted": "오늘 한도를 모두 썼습니다",
+    "ownerTitle": "AI 사용량",
+    "team": "팀 전체 오늘 {{used}} / {{limit}} 토큰",
+    "today": "오늘",
+    "week": "이번 주"
   }
 }

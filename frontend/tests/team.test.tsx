@@ -21,7 +21,7 @@ describe("team management", () => {
     const pending = await screen.findByRole("list", { name: ko.team.pendingTitle });
     expect(within(pending).getByText("park")).toBeInTheDocument();
     expect(pending.querySelector('[data-status="pending"]')).toHaveTextContent(ko.team.status.pending);
-    const table = screen.getByRole("table");
+    const table = screen.getByRole("table", { name: ko.team.accountsTitle });
     expect(within(table).getByText("choi").closest("tr")).toHaveTextContent(ko.team.status.rejected);
     expect(within(table).getByText("lee").closest("tr")).toHaveTextContent(ko.team.status.suspended);
     expect(within(table).getByText("owner").closest("tr")).toHaveTextContent(ko.team.role.owner);
@@ -33,7 +33,7 @@ describe("team management", () => {
     await userEvent.click(await screen.findByRole("button", { name: `${ko.team.approve}: park` }));
     expect(await screen.findByText(ko.team.pendingEmpty)).toBeInTheDocument();
     expect(api.accounts.find((a) => a.login_id === "park")?.status).toBe("approved");
-    expect(within(screen.getByRole("table")).getByText("park").closest("tr")).toHaveTextContent(ko.team.status.approved);
+    expect(within(screen.getByRole("table", { name: ko.team.accountsTitle })).getByText("park").closest("tr")).toHaveTextContent(ko.team.status.approved);
   });
 
   it("rejects a request", async () => {

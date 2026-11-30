@@ -15,6 +15,7 @@ import { CommandPalette } from "./CommandPalette";
 import { useShortcuts } from "./useShortcuts";
 import { AuthGate } from "../features/auth/AuthGate";
 import { SessionProvider, isOwner, useSession } from "./session";
+import { UsageCompact } from "../features/usage/UsageCompact";
 
 interface NavItem {
   to: string;
@@ -118,6 +119,7 @@ function Shell() {
             ))}
           </div>
         </nav>
+        {accountsMode && session.data?.user?.role === "member" && <UsageCompact />}
         {session.data?.user && (
           <div className="mt-3 flex items-center gap-1 px-2">
             <p className="min-w-0 flex-1 truncate font-mono text-xs text-t3">{t("session.user", { id: session.data.user.login_id })}</p>
