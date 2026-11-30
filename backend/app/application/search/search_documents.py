@@ -28,6 +28,7 @@ SEMANTIC_TOP = 30
 CANDIDATE_LIMIT = 500
 DEFAULT_MIN_SIMILARITY = 0.40
 MIN_KEYWORD_RATIO = 0.35
+META_SUBSTITUTES = 2
 MAX_QUERY_LEN = 500
 _BEST_POSSIBLE = 2.0 / (RRF_K + 1)
 
@@ -139,8 +140,20 @@ class SearchDocuments:
             return [], False
         vector, model = self._embed(query)
         with self._uow_factory() as uow:
-            keyword, semantic = self._rank(uow.search_index, query, vector, model, filters or SearchFilters())
-        by_id = {c.chunk_id: c for c in (*keyword, *semantic)}
-        fused = rrf_fuse([[c.chunk_id for c in keyword], [c.chunk_id for c in semantic]])
-        body = [by_id[cid] for cid, _ in fused if by_id[cid].ord >= 1]
-        return body[:count], vector is not None
+            index = uow.search_index
+            keyword, semantic = self._rank(index, query, vector, model, filters or SearchFilters())
+            by_id = {c.chunk_id: c for c in (*keyword, *semantic)}
+            fused = rrf_fuse([[c.chunk_id for c in keyword], [c.chunk_id for c in semantic]])
+            body: list[IndexedChunk] = []
+            seen: set[int] = set()
+            for cid, _ in fused:
+                hit = by_id[cid]
+                # 메타 조각(제목·파일 이름)으로 걸린 자료는 그 자료의 앞 본문 조각으로 대신한다
+                picks = [hit] if hit.ord >= 1 else index.document_chunks(hit.document_id, META_SUBSTITUTES)
+                for p in picks:
+                    if p.chunk_id not in seen and len(body) < count:
+                        seen.add(p.chunk_id)
+                        body.append(p)
+                if len(body) >= count:
+                    break
+        return body, vector is not None

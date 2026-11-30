@@ -90,6 +90,14 @@ class PgSearchIndex:
         ).fetchall()
         return [(_chunk(r), float(r[6])) for r in rows]
 
+    def document_chunks(self, document_id: int, limit: int) -> list[IndexedChunk]:
+        rows = self._conn.execute(
+            f"SELECT {_CHUNK_COLS} FROM chunks c JOIN documents d ON d.id = c.document_id"
+            " WHERE c.document_id = %s AND c.ord >= 1 AND d.deleted_at IS NULL ORDER BY c.ord LIMIT %s",
+            (document_id, limit),
+        ).fetchall()
+        return [_chunk(r) for r in rows]
+
     def document_cards(self, document_ids: Sequence[int]) -> dict[int, DocumentCard]:
         if not document_ids:
             return {}

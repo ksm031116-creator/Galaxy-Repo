@@ -76,6 +76,10 @@ class SearchIndex(Protocol):
 
     def document_cards(self, document_ids: Sequence[int]) -> dict[int, DocumentCard]: ...
 
+    def document_chunks(self, document_id: int, limit: int) -> list[IndexedChunk]:
+        """한 자료의 본문 조각(ord 1부터) 앞에서 limit개. 휴지통 자료면 빈 목록."""
+        ...
+
 
 class QueryEmbedder(Protocol):
     """검색어를 숫자 목록으로. `model_name`이 있으면 그 모델의 숫자만 비교한다."""
