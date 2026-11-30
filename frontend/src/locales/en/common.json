@@ -3,10 +3,330 @@
     "title": "Galaxy Archive"
   },
   "health": {
-    "checking": "Checking server status",
+    "checking": "Checking the server",
     "ok": "The server is up",
     "degraded": "The server is up but the database is not connected",
     "unreachable": "Cannot reach the server"
+  },
+  "common": {
+    "close": "Close",
+    "cancel": "Cancel",
+    "save": "Save",
+    "delete": "Delete",
+    "edit": "Edit",
+    "retry": "Try again",
+    "open": "Open",
+    "back": "Back",
+    "loading": "Loading...",
+    "loadFailed": "Could not load",
+    "uncategorized": "Uncategorized",
+    "none": "None",
+    "skipToContent": "Skip to content"
+  },
+  "nav": {
+    "label": "Main menu",
+    "home": "Home",
+    "search": "Search",
+    "galaxy": "Overview",
+    "categories": "Categories",
+    "history": "History",
+    "trash": "Trash",
+    "settings": "Settings",
+    "comingSoon": "This screen is coming soon",
+    "comingSoonHelp": "It will be available soon. For now you can add and find items from Home.",
+    "goHome": "Go home"
+  },
+  "topbar": {
+    "palette": "Search or open a command",
+    "processing": "{{count}} processing",
+    "processingNone": "Nothing processing"
+  },
+  "banner": {
+    "aiWaiting": "AI organizing is waiting: {{reason}}",
+    "aiWaitingHelp": "Items are still saved and searchable. Organizing resumes when AI is available again.",
+    "serverDown": "Cannot reach the server. Checking again shortly.",
+    "failedDocs": "{{count}} items could not be organized"
+  },
+  "session": {
+    "loginRequired": "Sign-in required",
+    "loginRequiredHelp": "This screen is not ready yet. Run the server in single-owner mode to use the app right away.",
+    "setupRequired": "First-time setup required",
+    "setupRequiredHelp": "The owner account must be created with the setup code first. This screen is not ready yet.",
+    "user": "Signed in as {{id}}"
+  },
+  "status": {
+    "queued": "Queued",
+    "converting": "Converting",
+    "indexing": "Indexing",
+    "analyzing": "Summarizing",
+    "waiting_ai": "Waiting for AI",
+    "done": "Done",
+    "convert_failed": "Conversion failed",
+    "ai_failed": "AI organizing failed"
+  },
+  "kind": {
+    "file": "File",
+    "url": "Article link",
+    "memo": "Memo",
+    "paper": "Paper"
+  },
+  "errors": {
+    "unknown": "Something went wrong. Please try again shortly.",
+    "network": "Cannot reach the server.",
+    "upload": {
+      "empty": "The file is empty, so it was not accepted.",
+      "too_large": "The file is too large. Up to 100MB per file."
+    },
+    "url": {
+      "invalid": "The address is not valid. Enter an address starting with http:// or https://.",
+      "blocked": "This address cannot be fetched."
+    },
+    "memo": {
+      "empty": "Write something in the memo."
+    },
+    "input": {
+      "invalid": "The input is not valid."
+    },
+    "auth": {
+      "required": "Sign-in required.",
+      "forbidden": "You do not have permission to do this."
+    },
+    "request": {
+      "bad_host": "Accessed through a disallowed address.",
+      "bad_origin": "The request was rejected. Try reloading the page."
+    },
+    "document": {
+      "not_found": "The item was not found. It may have been deleted.",
+      "duplicate": "This item is already stored.",
+      "in_trash": "This item is in the trash.",
+      "conflict": "It was changed elsewhere first."
+    },
+    "job": {
+      "not_found": "The job was not found."
+    },
+    "category": {
+      "not_found": "The category was not found."
+    },
+    "ai": {
+      "unavailable": "AI is not available right now. Search results still work.",
+      "no_token": "No Claude login token",
+      "quota": "AI usage limit reached",
+      "login_failed": "Claude login failed",
+      "member_disabled": "AI is turned off for this account"
+    },
+    "convert": {
+      "unsupported": "Unsupported format; only the original was kept",
+      "timeout": "Conversion took too long and was stopped",
+      "failed": "Conversion failed",
+      "encrypted": "The file is password protected and could not be read"
+    },
+    "fetch": {
+      "failed": "Could not fetch the article text"
+    }
+  },
+  "home": {
+    "title": "Home",
+    "searchLabel": "Search items",
+    "searchPlaceholder": "Describe what you want to find in a sentence",
+    "searchButton": "Search",
+    "searchHint": "Press / to jump here",
+    "drop": {
+      "title": "Drop files here",
+      "formats": "PDF, HWP, Word, Markdown, text",
+      "pick": "Choose files",
+      "pickLabel": "Choose files to upload",
+      "overlay": "Drop to add",
+      "overlayHelp": "You can drop several files at once",
+      "uploading": "Uploading...",
+      "listLabel": "Files being uploaded"
+    },
+    "upload": {
+      "created": "Added",
+      "duplicate": "Already stored",
+      "in_trash": "In the trash",
+      "rejected": "Not accepted",
+      "failed": "Upload failed",
+      "openExisting": "Open existing item",
+      "summary": "{{ok}} of {{count}} added"
+    },
+    "add": {
+      "title": "Add a URL or memo",
+      "tabUrl": "URL",
+      "tabMemo": "Memo",
+      "urlLabel": "Article address",
+      "urlPlaceholder": "https://",
+      "urlSubmit": "Add address",
+      "urlAdded": "Article address added",
+      "memoTitleLabel": "Title (optional)",
+      "memoLabel": "Memo text",
+      "memoPlaceholder": "Write what you want to keep",
+      "memoSubmit": "Save memo",
+      "memoAdded": "Memo saved"
+    },
+    "recent": {
+      "title": "Recent items",
+      "viewRecent": "Recent",
+      "viewGrouped": "By category",
+      "viewLabel": "List view",
+      "emptyTitle": "Nothing stored yet",
+      "emptyHelp": "Drop a file or paste a URL to get started.",
+      "updating": "Checking the status of items in progress"
+    },
+    "grouped": {
+      "title": "By category",
+      "count": "{{count}} items",
+      "all": "Show all items",
+      "selected": "Items in {{name}}",
+      "empty": "No items in this category yet",
+      "noCategories": "No categories yet. They appear once items are organized.",
+      "categoryLabel": "Categories"
+    }
+  },
+  "row": {
+    "open": "Open",
+    "edit": "Edit",
+    "actions": "Actions",
+    "failureReason": "Reason: {{reason}}"
+  },
+  "search": {
+    "title": "Search results",
+    "resultsFor": "Results for \"{{query}}\"",
+    "count": "{{count}} results",
+    "emptyQuery": "Enter a search",
+    "emptyQueryHelp": "Describe what you want to find in a sentence in the search box above.",
+    "noResults": "Nothing matches \"{{query}}\"",
+    "noResultsHelp": "Try other words. Shorten the phrase or use a similar expression.",
+    "keywordOnly": "Meaning-based search is unavailable, so only items with matching words are shown.",
+    "openOriginal": "Open original",
+    "openDocument": "View item",
+    "fromMeta": "Matched in title or summary",
+    "fromBody": "Matched in the text",
+    "headingPath": "Location: {{path}}",
+    "matchHigh": "High match",
+    "matchMid": "Medium match",
+    "searchLabel": "Search again",
+    "filters": "Filter results",
+    "filterAll": "All",
+    "failed": "Search failed"
+  },
+  "answer": {
+    "title": "AI answer",
+    "ask": "Ask AI",
+    "asking": "AI is reading your items and writing an answer...",
+    "queued": "Waiting for the AI job...",
+    "waitingQuota": "AI usage limit reached. The answer continues once the limit resets.",
+    "notFoundTitle": "No evidence found in your stored items",
+    "notFoundHelp": "It will not guess. Try asking differently or add related items first.",
+    "unavailableTitle": "AI answers are not available right now",
+    "unavailableHelp": "Search results are still available below.",
+    "failed": "Could not produce an answer",
+    "sources": "{{count}} sources",
+    "citation": "Source {{n}}",
+    "retry": "Ask again"
+  },
+  "doc": {
+    "notFound": "Item not found",
+    "notFoundHelp": "It may have been deleted or the address is wrong.",
+    "tabText": "Converted text",
+    "tabOriginal": "Original",
+    "summary": "AI summary",
+    "summaryEmpty": "No summary yet",
+    "summaryPartial": "Only part of the text was summarized",
+    "keywords": "Keywords",
+    "category": "Category",
+    "reason": "Why this category",
+    "reasonEmpty": "No reason recorded",
+    "info": "Details",
+    "kind": "Type",
+    "size": "Size",
+    "added": "Added",
+    "updated": "Updated",
+    "sourceUrl": "Source address",
+    "originalName": "Original file",
+    "converter": "Converter",
+    "manual": "Edited by you",
+    "manualTitle": "Title edited by you",
+    "manualSummary": "Summary edited by you",
+    "manualCategory": "Category edited by you",
+    "download": "Download original",
+    "reanalyze": "Reorganize",
+    "reanalyzing": "Asked AI to reorganize",
+    "retryConvert": "Retry conversion",
+    "retrying": "Retrying the conversion",
+    "edit": "Edit",
+    "delete": "Delete",
+    "deleteTitle": "Delete this item?",
+    "deleteBody": "\"{{title}}\" will move to the trash and disappear from search and lists.",
+    "deleteConfirm": "Move to trash",
+    "deleted": "Moved to the trash",
+    "processingNote": "Processing. This page updates by itself when it finishes.",
+    "failedNote": "Could not process",
+    "waitingNote": "Waiting for AI organizing. You can read the converted text meanwhile.",
+    "bodyEmpty": "There is no converted text",
+    "qualityNote": "Quality note: {{note}}",
+    "noOriginal": "No original file is stored",
+    "originalHelp": "The original file is kept unchanged. Download it to open it."
+  },
+  "edit": {
+    "title": "Edit item",
+    "titleLabel": "Title",
+    "summaryLabel": "Summary",
+    "keywordsLabel": "Keywords (comma separated)",
+    "categoryLabel": "Category",
+    "bodyLabel": "Text (Markdown)",
+    "preview": "Preview",
+    "edit": "Edit",
+    "lockSection": "Hand back to AI",
+    "lockHelp": "Fields you edited are not changed by AI again. Hand them back and AI decides them at the next organizing.",
+    "unlockTitle": "Let AI manage the title",
+    "unlockSummary": "Let AI manage the summary",
+    "unlockCategory": "Let AI manage the category",
+    "locked": "Edited by you",
+    "unlocked": "Managed by AI",
+    "unsaved": "Unsaved changes",
+    "saved": "Saved",
+    "saveFailed": "Could not save",
+    "titleRequired": "The title cannot be empty",
+    "leaveTitle": "Leave without saving?",
+    "leaveBody": "Your changes will be lost.",
+    "leave": "Leave",
+    "stay": "Keep editing",
+    "conflict": {
+      "title": "It was changed elsewhere first",
+      "help": "This item changed while you were editing. Choose which version to keep. Either way the previous content stays in the versions.",
+      "mine": "Your changes",
+      "theirs": "On the server",
+      "useMine": "Save my version",
+      "useTheirs": "Use server version",
+      "field": {
+        "title": "Title",
+        "summary": "Summary",
+        "keywords": "Keywords",
+        "category": "Category",
+        "body": "Text"
+      },
+      "same": "Same",
+      "empty": "(empty)"
+    }
+  },
+  "palette": {
+    "title": "Command palette",
+    "placeholder": "Find a screen or action, or type a question",
+    "empty": "Nothing matches",
+    "groupGo": "Go to",
+    "groupActions": "Actions",
+    "groupRecent": "Recent items",
+    "groupCategories": "Categories",
+    "askAi": "Ask AI: {{query}}",
+    "newMemo": "New memo",
+    "addUrl": "Add URL",
+    "toggleTheme": "Switch theme (dark/light)"
+  },
+  "shortcuts": {
+    "palette": "Command palette",
+    "focusSearch": "Jump to search",
+    "newMemo": "New memo",
+    "addUrl": "Add URL"
   },
   "galaxy": {
     "title": "Galaxy",

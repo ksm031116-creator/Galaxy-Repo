@@ -33,6 +33,8 @@ scripts/test.sh all           # 위 넷을 차례로
 scripts/test.sh build-test    # requirements.txt / package.json 이 바뀐 뒤 테스트용 이미지를 다시 만들 때
 ```
 
+화면 테스트는 진짜 서버 없이, 계약을 그대로 따르는 메모리 속 가짜 서버(`frontend/src/shared/api/fake.ts`)로 돕니다. 서버 없이 화면만 둘러보려면 `frontend/`를 컨테이너 안에서 `VITE_FAKE_API=1 npm run dev` 로 띄웁니다.
+
 처음 한 번은 테스트용 이미지를 만드느라 몇 분 걸립니다. 전체 서비스는 `docker compose up -d --build`로 켭니다.
 
 ### 기능을 더하는 방법 (공유 파일을 고치지 않고 한 줄만 더합니다)

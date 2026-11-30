@@ -1,16 +1,27 @@
-import { lazy, Suspense } from "react";
-import { HomePage } from "../pages/HomePage";
+import { useMemo, type ReactNode } from "react";
+import { createBrowserRouter, createMemoryRouter, RouterProvider } from "react-router-dom";
+import { TooltipProvider } from "../components/ui/tooltip";
+import { ApiProvider } from "../shared/api/context";
+import type { Api } from "../shared/api/types";
+import { appRoutes } from "./routes";
 
-// three.js 는 은하 화면을 열 때만 내려받는다.
-const GalaxyPage = lazy(() => import("../galaxy").then((m) => ({ default: m.GalaxyPage })));
+export function AppProviders({ api, children }: { api: Api; children: ReactNode }) {
+  return (
+    <ApiProvider api={api}>
+      <TooltipProvider>{children}</TooltipProvider>
+    </ApiProvider>
+  );
+}
 
-export function App() {
-  if (window.location.pathname === "/galaxy") {
-    return (
-      <Suspense fallback={null}>
-        <GalaxyPage />
-      </Suspense>
-    );
-  }
-  return <HomePage />;
+/** 실제 앱. `initialPath` 를 주면 메모리 길 안내(시험용)로 돈다. */
+export function App({ api, initialPath }: { api: Api; initialPath?: string }) {
+  const router = useMemo(
+    () => (initialPath ? createMemoryRouter(appRoutes, { initialEntries: [initialPath] }) : createBrowserRouter(appRoutes)),
+    [initialPath],
+  );
+  return (
+    <AppProviders api={api}>
+      <RouterProvider router={router} />
+    </AppProviders>
+  );
 }

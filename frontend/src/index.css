@@ -1,40 +1,124 @@
 @import "tailwindcss";
+@import "./styles/tokens.css";
 
-/* 테마 색은 CSS 변수로 둔다. 기본은 어두운 테마(dark). 밝은 테마는 data-theme="light". */
-:root,
-[data-theme="dark"] {
-  --c-bg: #05070f;
-  --c-surface: #0e1424;
-  --c-text: #e6ebff;
-  --c-muted: #8b95b8;
-  --c-accent: #7aa2ff;
-  --c-ok: #5be3a0;
-  --c-error: #ff7a8a;
-}
-
-[data-theme="light"] {
-  --c-bg: #f5f7ff;
-  --c-surface: #ffffff;
-  --c-text: #151a2e;
-  --c-muted: #5a6385;
-  --c-accent: #2f5de0;
-  --c-ok: #14804a;
-  --c-error: #c0243a;
-}
-
+/* 토큰을 Tailwind 색/글꼴 이름에 연결한다. 색을 통째로 변수에 넣는 방식이다. */
 @theme inline {
-  --color-bg: var(--c-bg);
-  --color-surface: var(--c-surface);
-  --color-text: var(--c-text);
-  --color-muted: var(--c-muted);
-  --color-accent: var(--c-accent);
-  --color-ok: var(--c-ok);
-  --color-error: var(--c-error);
+  --color-bg0: var(--bg-0);
+  --color-bg1: var(--bg-1);
+  --color-bg2: var(--bg-2);
+  --color-bg3: var(--bg-3);
+  --color-bg4: var(--bg-4);
+  --color-line-subtle: var(--border-subtle);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-t1: var(--text-1);
+  --color-t2: var(--text-2);
+  --color-t3: var(--text-3);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-text: var(--accent-text);
+  --color-accent-soft: var(--accent-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+}
+
+html,
+body,
+#root {
+  height: 100%;
 }
 
 body {
   margin: 0;
-  background: var(--c-bg);
-  color: var(--c-text);
-  font-family: system-ui, "Noto Sans KR", "Malgun Gothic", sans-serif;
+  background: var(--bg-0);
+  color: var(--text-2);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 22px;
+  word-break: keep-all;
+  line-break: strict;
 }
+
+.break-anywhere {
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+/* 접근성: 모든 조작 요소에 초점 링 (키보드 초점에서만) */
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@keyframes skeleton-breathe {
+  0%,
+  100% {
+    background-color: var(--bg-3);
+  }
+  50% {
+    background-color: var(--bg-4);
+  }
+}
+.skeleton {
+  animation: skeleton-breathe 1.4s ease-in-out infinite;
+  border-radius: var(--radius-sm);
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.dialog-content {
+  animation: dialog-in var(--dur-slow) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+
+/* 변환된 글(Markdown) */
+.prose-doc {
+  max-width: 72ch;
+  color: var(--text-1);
+  font-size: 15px;
+  line-height: 26px;
+  overflow-wrap: anywhere;
+}
+.prose-doc h1,
+.prose-doc h2,
+.prose-doc h3 {
+  color: var(--text-1);
+  font-weight: 600;
+  margin: 1.4em 0 0.5em;
+  line-height: 1.35;
+}
+.prose-doc h1 { font-size: 20px; }
+.prose-doc h2 { font-size: 17px; }
+.prose-doc h3 { font-size: 15px; }
+.prose-doc p { margin: 0.8em 0; }
+.prose-doc ul { list-style: disc; padding-left: 1.4em; margin: 0.8em 0; }
+.prose-doc ol { list-style: decimal; padding-left: 1.4em; margin: 0.8em 0; }
+.prose-doc a { color: var(--accent-text); text-decoration: underline; }
+.prose-doc code { font-family: var(--font-mono); font-size: 13px; background: var(--bg-3); padding: 1px 5px; border-radius: var(--radius-xs); }
+.prose-doc pre { background: var(--bg-2); border: 1px solid var(--border-subtle); padding: 12px; border-radius: var(--radius-md); overflow-x: auto; }
+.prose-doc pre code { background: none; padding: 0; }
+.prose-doc blockquote { border-left: 2px solid var(--border-strong); margin: 0.8em 0; padding-left: 12px; color: var(--text-2); }
+.prose-doc table { border-collapse: collapse; margin: 0.8em 0; }
+.prose-doc th,
+.prose-doc td { border: 1px solid var(--border); padding: 4px 10px; }

@@ -8,6 +8,326 @@
     "degraded": "서버는 켜졌지만 데이터베이스에 연결되지 않았습니다",
     "unreachable": "서버에 연결할 수 없습니다"
   },
+  "common": {
+    "close": "닫기",
+    "cancel": "취소",
+    "save": "저장",
+    "delete": "삭제",
+    "edit": "수정",
+    "retry": "다시 시도",
+    "open": "열기",
+    "back": "뒤로",
+    "loading": "불러오는 중…",
+    "loadFailed": "불러오지 못했습니다",
+    "uncategorized": "미분류",
+    "none": "없음",
+    "skipToContent": "본문으로 건너뛰기"
+  },
+  "nav": {
+    "label": "주요 메뉴",
+    "home": "홈",
+    "search": "검색",
+    "galaxy": "전체 구조",
+    "categories": "카테고리",
+    "history": "변경 이력",
+    "trash": "휴지통",
+    "settings": "설정",
+    "comingSoon": "이 화면은 준비 중입니다",
+    "comingSoonHelp": "곧 쓸 수 있게 됩니다. 지금은 홈에서 자료를 넣고 찾을 수 있습니다.",
+    "goHome": "홈으로"
+  },
+  "topbar": {
+    "palette": "검색 또는 명령 열기",
+    "processing": "처리 중 {{count}}건",
+    "processingNone": "처리 중인 자료 없음"
+  },
+  "banner": {
+    "aiWaiting": "AI 정리가 대기 중입니다: {{reason}}",
+    "aiWaitingHelp": "자료는 그대로 저장되고 검색도 됩니다. AI가 다시 쓸 수 있게 되면 이어서 정리합니다.",
+    "serverDown": "서버에 연결할 수 없습니다. 잠시 뒤 다시 확인합니다.",
+    "failedDocs": "정리하지 못한 자료가 {{count}}건 있습니다"
+  },
+  "session": {
+    "loginRequired": "로그인이 필요합니다",
+    "loginRequiredHelp": "이 화면은 아직 준비 중입니다. 서버를 한 명이 쓰는 모드로 켜면 바로 쓸 수 있습니다.",
+    "setupRequired": "최초 설정이 필요합니다",
+    "setupRequiredHelp": "설정 코드로 소유자 계정을 먼저 만들어야 합니다. 이 화면은 준비 중입니다.",
+    "user": "로그인한 계정: {{id}}"
+  },
+  "status": {
+    "queued": "대기 중",
+    "converting": "변환 중",
+    "indexing": "색인 중",
+    "analyzing": "요약 중",
+    "waiting_ai": "AI 대기 중",
+    "done": "완료",
+    "convert_failed": "변환 실패",
+    "ai_failed": "AI 정리 실패"
+  },
+  "kind": {
+    "file": "파일",
+    "url": "기사 주소",
+    "memo": "메모",
+    "paper": "논문"
+  },
+  "errors": {
+    "unknown": "알 수 없는 오류가 났습니다. 잠시 뒤 다시 해 보세요.",
+    "network": "서버에 연결할 수 없습니다.",
+    "upload": {
+      "empty": "내용이 없는 파일이라 받지 않았습니다.",
+      "too_large": "파일이 너무 큽니다. 하나당 100MB까지 받습니다."
+    },
+    "url": {
+      "invalid": "주소 형식이 올바르지 않습니다. http:// 또는 https:// 로 시작하는 주소를 넣어 주세요.",
+      "blocked": "이 주소는 가져올 수 없습니다."
+    },
+    "memo": {
+      "empty": "메모 내용을 적어 주세요."
+    },
+    "input": {
+      "invalid": "입력한 내용이 올바르지 않습니다."
+    },
+    "auth": {
+      "required": "로그인이 필요합니다.",
+      "forbidden": "이 작업을 할 권한이 없습니다."
+    },
+    "request": {
+      "bad_host": "허용되지 않은 주소로 접속했습니다.",
+      "bad_origin": "요청이 거절되었습니다. 화면을 새로 고쳐 보세요."
+    },
+    "document": {
+      "not_found": "자료를 찾을 수 없습니다. 지워졌을 수 있습니다.",
+      "duplicate": "이미 보관된 자료입니다.",
+      "in_trash": "휴지통에 있는 자료입니다.",
+      "conflict": "다른 곳에서 먼저 고쳤습니다."
+    },
+    "job": {
+      "not_found": "작업을 찾을 수 없습니다."
+    },
+    "category": {
+      "not_found": "카테고리를 찾을 수 없습니다."
+    },
+    "ai": {
+      "unavailable": "지금은 AI를 쓸 수 없습니다. 검색 결과는 그대로 볼 수 있습니다.",
+      "no_token": "Claude 로그인 토큰이 없습니다",
+      "quota": "AI 사용 한도에 도달했습니다",
+      "login_failed": "Claude 로그인에 실패했습니다",
+      "member_disabled": "이 계정의 AI 사용이 꺼져 있습니다"
+    },
+    "convert": {
+      "unsupported": "지원하지 않는 형식이라 원본만 보관했습니다",
+      "timeout": "변환 시간이 너무 오래 걸려 멈췄습니다",
+      "failed": "변환에 실패했습니다",
+      "encrypted": "암호가 걸린 파일이라 읽지 못했습니다"
+    },
+    "fetch": {
+      "failed": "기사 본문을 가져오지 못했습니다"
+    }
+  },
+  "home": {
+    "title": "홈",
+    "searchLabel": "자료 검색",
+    "searchPlaceholder": "찾고 싶은 것을 문장으로 적어 보세요",
+    "searchButton": "검색",
+    "searchHint": "/ 키로 이동",
+    "drop": {
+      "title": "파일을 여기에 끌어다 놓으세요",
+      "formats": "PDF, HWP, Word, Markdown, 텍스트",
+      "pick": "파일 선택",
+      "pickLabel": "올릴 파일 고르기",
+      "overlay": "놓으면 추가됩니다",
+      "overlayHelp": "여러 개를 한 번에 놓을 수 있습니다",
+      "uploading": "올리는 중…",
+      "listLabel": "올리는 파일"
+    },
+    "upload": {
+      "created": "추가했습니다",
+      "duplicate": "이미 있는 자료입니다",
+      "in_trash": "휴지통에 있는 자료입니다",
+      "rejected": "받지 않았습니다",
+      "failed": "올리지 못했습니다",
+      "openExisting": "기존 자료 열기",
+      "summary": "{{count}}개 중 {{ok}}개를 추가했습니다"
+    },
+    "add": {
+      "title": "URL 또는 메모 추가",
+      "tabUrl": "URL",
+      "tabMemo": "메모",
+      "urlLabel": "기사 주소",
+      "urlPlaceholder": "https://",
+      "urlSubmit": "주소 추가",
+      "urlAdded": "기사 주소를 추가했습니다",
+      "memoTitleLabel": "제목 (선택)",
+      "memoLabel": "메모 내용",
+      "memoPlaceholder": "적어 둘 내용을 입력하세요",
+      "memoSubmit": "메모 저장",
+      "memoAdded": "메모를 저장했습니다"
+    },
+    "recent": {
+      "title": "최근 항목",
+      "viewRecent": "최근 순",
+      "viewGrouped": "카테고리별",
+      "viewLabel": "목록 보기 방식",
+      "emptyTitle": "아직 보관한 자료가 없습니다",
+      "emptyHelp": "파일을 끌어다 놓거나 URL을 붙여 넣어 보세요.",
+      "updating": "처리 중인 자료의 상태를 확인하는 중"
+    },
+    "grouped": {
+      "title": "카테고리별",
+      "count": "{{count}}건",
+      "all": "모든 자료 보기",
+      "selected": "{{name}} 안의 자료",
+      "empty": "이 카테고리에는 아직 자료가 없습니다",
+      "noCategories": "카테고리가 아직 없습니다. 자료가 정리되면 여기에 나타납니다.",
+      "categoryLabel": "카테고리 목록"
+    }
+  },
+  "row": {
+    "open": "열기",
+    "edit": "수정",
+    "actions": "동작",
+    "failureReason": "원인: {{reason}}"
+  },
+  "search": {
+    "title": "검색 결과",
+    "resultsFor": "\"{{query}}\" 검색 결과",
+    "count": "{{count}}건",
+    "emptyQuery": "검색어를 입력하세요",
+    "emptyQueryHelp": "위쪽 검색창에 찾고 싶은 내용을 문장으로 적어 보세요.",
+    "noResults": "\"{{query}}\"에 맞는 자료가 없습니다",
+    "noResultsHelp": "다른 말로 검색해 보세요. 낱말을 줄이거나 비슷한 표현을 써 볼 수 있습니다.",
+    "keywordOnly": "뜻 검색을 쓸 수 없어 글자가 같은 자료만 보여 드립니다.",
+    "openOriginal": "원문 열기",
+    "openDocument": "자료 보기",
+    "fromMeta": "제목·요약에서 일치",
+    "fromBody": "본문에서 일치",
+    "headingPath": "위치: {{path}}",
+    "matchHigh": "일치도 높음",
+    "matchMid": "일치도 보통",
+    "searchLabel": "다시 검색",
+    "filters": "결과 거르기",
+    "filterAll": "전체",
+    "failed": "검색하지 못했습니다"
+  },
+  "answer": {
+    "title": "AI 답변",
+    "ask": "AI에게 묻기",
+    "asking": "AI가 자료를 읽고 답을 만드는 중입니다…",
+    "queued": "AI 작업을 기다리는 중입니다…",
+    "waitingQuota": "AI 사용 한도에 도달했습니다. 한도가 풀리면 이어서 답합니다.",
+    "notFoundTitle": "보관된 자료에서 근거를 찾지 못했습니다",
+    "notFoundHelp": "추측해서 답하지 않습니다. 다른 표현으로 물어보거나 관련 자료를 먼저 넣어 보세요.",
+    "unavailableTitle": "지금은 AI 답변을 받을 수 없습니다",
+    "unavailableHelp": "검색 결과는 그대로 아래에서 볼 수 있습니다.",
+    "failed": "답변을 만들지 못했습니다",
+    "sources": "근거 {{count}}건",
+    "citation": "근거 {{n}}",
+    "retry": "다시 묻기"
+  },
+  "doc": {
+    "notFound": "자료를 찾을 수 없습니다",
+    "notFoundHelp": "지워졌거나 주소가 잘못되었을 수 있습니다.",
+    "tabText": "변환된 글",
+    "tabOriginal": "원본",
+    "summary": "AI 요약",
+    "summaryEmpty": "아직 요약이 없습니다",
+    "summaryPartial": "일부만 요약했습니다",
+    "keywords": "핵심 단어",
+    "category": "카테고리",
+    "reason": "분류 이유",
+    "reasonEmpty": "분류 이유가 없습니다",
+    "info": "정보",
+    "kind": "종류",
+    "size": "크기",
+    "added": "추가한 날",
+    "updated": "고친 날",
+    "sourceUrl": "출처 주소",
+    "originalName": "원본 파일",
+    "converter": "변환기",
+    "manual": "직접 수정함",
+    "manualTitle": "제목을 직접 수정함",
+    "manualSummary": "요약을 직접 수정함",
+    "manualCategory": "카테고리를 직접 수정함",
+    "download": "원본 내려받기",
+    "reanalyze": "다시 정리",
+    "reanalyzing": "AI에게 다시 정리를 맡겼습니다",
+    "retryConvert": "변환 다시 시도",
+    "retrying": "변환을 다시 시도합니다",
+    "edit": "수정",
+    "delete": "삭제",
+    "deleteTitle": "이 자료를 삭제할까요?",
+    "deleteBody": "\"{{title}}\" 자료가 휴지통으로 옮겨집니다. 검색과 목록에서는 사라집니다.",
+    "deleteConfirm": "휴지통으로 이동",
+    "deleted": "휴지통으로 옮겼습니다",
+    "processingNote": "처리 중입니다. 끝나면 이 화면이 저절로 바뀝니다.",
+    "failedNote": "처리하지 못했습니다",
+    "waitingNote": "AI 정리를 기다리는 중입니다. 변환된 글은 먼저 볼 수 있습니다.",
+    "bodyEmpty": "변환된 글이 없습니다",
+    "qualityNote": "품질 안내: {{note}}",
+    "noOriginal": "보관된 원본 파일이 없습니다",
+    "originalHelp": "원본 파일은 바뀌지 않은 채 보관됩니다. 내려받아 열어 보세요."
+  },
+  "edit": {
+    "title": "자료 수정",
+    "titleLabel": "제목",
+    "summaryLabel": "요약",
+    "keywordsLabel": "핵심 단어 (쉼표로 구분)",
+    "categoryLabel": "카테고리",
+    "bodyLabel": "본문 (Markdown)",
+    "preview": "미리보기",
+    "edit": "편집",
+    "lockSection": "AI에게 맡기기",
+    "lockHelp": "직접 수정한 항목은 AI가 다시 바꾸지 않습니다. 풀면 다음 정리 때 AI가 다시 정합니다.",
+    "unlockTitle": "제목을 AI에게 맡기기",
+    "unlockSummary": "요약을 AI에게 맡기기",
+    "unlockCategory": "카테고리를 AI에게 맡기기",
+    "locked": "직접 수정함",
+    "unlocked": "AI가 관리함",
+    "unsaved": "저장 안 된 변경",
+    "saved": "저장했습니다",
+    "saveFailed": "저장하지 못했습니다",
+    "titleRequired": "제목을 비워 둘 수 없습니다",
+    "leaveTitle": "저장하지 않고 나갈까요?",
+    "leaveBody": "고친 내용이 사라집니다.",
+    "leave": "나가기",
+    "stay": "계속 수정",
+    "conflict": {
+      "title": "다른 곳에서 먼저 고쳤습니다",
+      "help": "저장하는 사이에 이 자료가 바뀌었습니다. 어느 쪽 내용을 남길지 고르세요. 어느 쪽을 골라도 고치기 전 내용은 버전에 남습니다.",
+      "mine": "내가 고친 내용",
+      "theirs": "서버에 있는 내용",
+      "useMine": "내 내용으로 저장",
+      "useTheirs": "서버 내용 쓰기",
+      "field": {
+        "title": "제목",
+        "summary": "요약",
+        "keywords": "핵심 단어",
+        "category": "카테고리",
+        "body": "본문"
+      },
+      "same": "같음",
+      "empty": "(비어 있음)"
+    }
+  },
+  "palette": {
+    "title": "명령 팔레트",
+    "placeholder": "화면이나 동작을 찾거나, 질문을 적어 보세요",
+    "empty": "맞는 항목이 없습니다",
+    "groupGo": "이동",
+    "groupActions": "동작",
+    "groupRecent": "최근 항목",
+    "groupCategories": "카테고리",
+    "askAi": "AI에게 묻기: {{query}}",
+    "newMemo": "새 메모",
+    "addUrl": "URL 추가",
+    "toggleTheme": "테마 전환 (어둡게/밝게)"
+  },
+  "shortcuts": {
+    "palette": "명령 팔레트",
+    "focusSearch": "검색 입력으로 이동",
+    "newMemo": "새 메모",
+    "addUrl": "URL 추가"
+  },
   "galaxy": {
     "title": "은하",
     "loading": "은하를 불러오는 중…",
