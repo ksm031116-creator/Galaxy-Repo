@@ -104,13 +104,16 @@ class PgAnalysisStore:
     def next_slot_index(self) -> int:
         return self._conn.execute("SELECT coalesce(max(slot_index), 0) + 1 FROM categories").fetchone()[0]
 
-    def create_category(self, name: str, description: str | None, slot_index: int, center, color_index: int) -> int:
-        return self._conn.execute(
+    def create_category(self, name: str, description: str | None, slot_index: int, center,
+                        color_index: int) -> int | None:
+        """자리 번호가 이미 쓰였으면(겹칠 수 없음, 0002) 만들지 않고 None."""
+        row = self._conn.execute(
             "INSERT INTO categories (name, description, depth, is_new, created_by_kind, slot_index,"
             " center_x, center_y, center_z, color_index) VALUES (%s, %s, 1, true, 'ai', %s, %s, %s, %s, %s)"
-            " RETURNING id",
+            " ON CONFLICT DO NOTHING RETURNING id",
             (name, description, slot_index, center[0], center[1], center[2], color_index),
-        ).fetchone()[0]
+        ).fetchone()
+        return row[0] if row else None
 
     def rename_category(self, category_id: int, name: str) -> None:
         self._conn.execute("UPDATE categories SET name = %s WHERE id = %s", (name, category_id))

@@ -6,8 +6,10 @@
 reindex(meta) 넣기, 마지막 상태(final_status). row_version은 쓰기마다 1 오른다.
 
 결정 사항:
-- 변환 실패 판단: 변환된 글이 없거나 status_detail이 "convert."로 시작하면 변환 실패로 본다.
-- 색 번호 = (자리 번호 - 1) % 12. 화면의 색 수가 정해지면 바꾼다.
+- 변환 실패 판단: analyze 작업의 payload `convert_failed`(변환 줄이 적는다). 없으면 변환된 글이 없거나
+  status_detail이 "convert."로 시작할 때 변환 실패로 본다.
+- 색 번호 = (자리 번호 - 1) % 10 (0~9). 화면 팔레트 10색과 같다.
+- 자리 번호가 그사이 다른 곳에서 쓰였으면(겹칠 수 없음) 다음 번호로 다시 해 본다(최대 5번).
 - "미분류"의 별은 자리 0(원점) 둘레에 놓는다.
 - 버전에는 고치기 전의 제목·요약·핵심 단어·카테고리·분류 이유를 넣는다(본문은 AI가 바꾸지 않으므로 뺀다).
 """
@@ -37,11 +39,14 @@ from app.domain.galaxy_layout import category_center, star_position
 
 MAX_INPUT_CHARS = 20_000
 MAX_CATEGORY_DEPTH = 1
-COLOR_COUNT = 12
+COLOR_COUNT = 10  # 화면 팔레트가 10색이다(color_index % 10). 0부터 센다
+SLOT_RETRIES = 5
 REVIEW_COUNTER_KEY = "docs_since_review"
 
 
-def _convert_failed(d: AnalysisDocument) -> bool:
+def _convert_failed(d: AnalysisDocument, payload=None) -> bool:
+    if payload and isinstance(payload.get("convert_failed"), bool):
+        return payload["convert_failed"]
     return d.markdown is None or (d.status_detail or "").startswith("convert.")
 
 
@@ -127,7 +132,7 @@ class AnalyzeDocument:
         store.set_status(document_id, DocumentStatus.WAITING_AI.value, reason)
 
     def _fail(self, ctx: JobContext, d: AnalysisDocument, err: AiCallError) -> str:
-        convert_failed = _convert_failed(d)
+        convert_failed = _convert_failed(d, ctx.payload)
 
         def waiting(store, code):
             self._mark_waiting(store, d.id, code)
@@ -137,7 +142,8 @@ class AnalyzeDocument:
             if current is None or current.deleted:
                 return
             status = final_status(convert_failed=convert_failed, ai_failed=True)
-            store.set_status(d.id, status.value, current.status_detail if convert_failed else code)
+            reason = ctx.payload.get("convert_reason") or current.status_detail
+            store.set_status(d.id, status.value, reason if convert_failed else code)
 
         return handle_failure(self._uow_factory, self._clock, ctx, err, on_waiting=waiting, on_give_up=give_up)
 
@@ -182,9 +188,9 @@ class AnalyzeDocument:
                     changes["category_reason"] = analysis.reason
                 changes["category_by"] = "ai"
 
-            convert_failed = _convert_failed(d)
+            convert_failed = _convert_failed(d, ctx.payload)
             status = final_status(convert_failed=convert_failed, ai_failed=False)
-            detail = d.status_detail if convert_failed else None
+            detail = (ctx.payload.get("convert_reason") or d.status_detail) if convert_failed else None
 
             change_set = store.create_change_set("analyze", "ai", ctx.requested_by, ctx.job_id, "document.analyzed")
             before = {"title": d.title, "summary": d.summary, "keywords": list(d.keywords),
@@ -226,7 +232,10 @@ class AnalyzeDocument:
         for c in store.active_categories():
             if _name_key(c.name) == _name_key(name):
                 return c.id, None
-        slot = store.next_slot_index()
-        new_id = store.create_category(name, description or None, slot, category_center(slot),
-                                       (slot - 1) % COLOR_COUNT)
-        return new_id, (new_id, name, description)
+        for _ in range(SLOT_RETRIES):
+            slot = store.next_slot_index()
+            new_id = store.create_category(name, description or None, slot, category_center(slot),
+                                           (slot - 1) % COLOR_COUNT)
+            if new_id is not None:  # None이면 그 자리 번호가 이미 쓰였다
+                return new_id, (new_id, name, description)
+        raise RuntimeError("category slot allocation kept colliding")

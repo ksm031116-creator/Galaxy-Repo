@@ -345,3 +345,43 @@ def test_waiting_document_goes_back_to_analyzing_when_the_job_runs():
     svc, store, _, _ = setup([AiTimeout("x")], d=doc(status="waiting_ai", status_detail="ai.no_token"))
     run(svc)
     assert store.docs[10].status == "analyzing" and store.docs[10].status_detail is None
+
+
+# --- 두 작업 줄을 합친 뒤 ---
+
+def test_color_index_is_zero_based_and_within_the_10_colour_palette():
+    answer = dict(GOOD, category_id=None, new_category_path=["요리"])
+    cats = [cat(UNCAT, "미분류")] + [cat(i, f"c{i}", slot=i - 1) for i in range(2, 12)]
+    svc, store, _, _ = setup([answer], cats=cats)
+    run(svc)
+    created = store.categories[store.docs[10].category_id]
+    assert created.slot_index == 11 and created.color_index == 0  # (11 - 1) % 10
+
+
+def test_slot_collision_retries_with_the_next_slot():
+    answer = dict(GOOD, category_id=None, new_category_path=["요리"])
+    svc, store, _, _ = setup([answer])
+    real_create, calls = store.create_category, []
+
+    def flaky(name, description, slot, center, color):
+        calls.append(slot)
+        if len(calls) == 1:
+            store.categories[99] = cat(99, "다른 곳에서 생김", slot=slot)  # 그사이 그 자리를 누가 썼다
+            return None
+        return real_create(name, description, slot, center, color)
+
+    store.create_category = flaky
+    assert run(svc) == "done"
+    assert calls == [3, 4] and store.categories[store.docs[10].category_id].slot_index == 4
+
+
+def test_convert_failure_from_the_job_payload_keeps_its_reason():
+    svc, store, _, _ = setup([GOOD], d=doc(status_detail="ai.no_token"))
+    svc.run(50, {"document_id": 10, "convert_failed": True, "convert_reason": "fetch.empty"})
+    assert store.docs[10].status == "convert_failed" and store.docs[10].status_detail == "fetch.empty"
+
+
+def test_payload_saying_conversion_succeeded_wins_over_a_missing_text():
+    svc, store, _, _ = setup([GOOD], d=doc(markdown=None))
+    svc.run(50, {"document_id": 10, "convert_failed": False, "convert_reason": None})
+    assert store.docs[10].status == "done"
