@@ -1,16 +1,34 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-/** 처리 상태를 다시 물어보는 간격(ms). 시험에서는 줄여서 쓴다. */
-export const pollConfig = { intervalMs: 2000 };
+/** 다시 물어보는 간격(ms). 시험에서는 줄여서 쓴다. statusMs 는 위쪽 안내(GET /api/status)용이다. */
+export const pollConfig = { intervalMs: 2000, statusMs: 4000 };
 
-/** active 가 true 인 동안 ms 마다 fn 을 부른다. fn 이 바뀌어도 간격은 다시 시작하지 않는다. */
+/**
+ * active 가 true 인 동안 ms 마다 fn 을 부른다. fn 이 바뀌어도 간격은 다시 시작하지 않는다.
+ * 탭이 숨겨져 있으면 쉬고 다시 보이면 바로 한 번 부른다. 앞의 호출이 끝나지 않았으면 그 간격은 건너뛴다(요청이 쌓이지 않게).
+ */
 export function usePolling(fn: () => void | Promise<void>, active: boolean, ms: number = pollConfig.intervalMs) {
   const ref = useRef(fn);
   ref.current = fn;
   useEffect(() => {
     if (!active) return;
-    const id = setInterval(() => void ref.current(), ms);
-    return () => clearInterval(id);
+    let busy = false;
+    const tick = async () => {
+      if (busy || document.hidden) return;
+      busy = true;
+      try {
+        await ref.current();
+      } finally {
+        busy = false;
+      }
+    };
+    const id = setInterval(() => void tick(), ms);
+    const onVisible = () => void tick();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [active, ms]);
 }
 

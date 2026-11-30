@@ -6,6 +6,7 @@ import { pollConfig } from "../src/shared/hooks";
 
 // 상태 확인 간격을 줄여 시험이 빨리 돈다
 pollConfig.intervalMs = 25;
+pollConfig.statusMs = 25;
 // 느린 컴퓨터에서도 흔들리지 않도록 기다리는 시간을 넉넉히 둔다
 configure({ asyncUtilTimeout: 4000 });
 
