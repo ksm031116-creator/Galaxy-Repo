@@ -1,5 +1,6 @@
 """설정 읽기. 환경변수 한 묶음을 받아 값 객체로 만든다. 비밀 값은 담지 않는다."""
 from collections.abc import Mapping
+from urllib.parse import quote
 from dataclasses import dataclass, field
 
 from app.domain.request_guard import GuardPolicy
@@ -33,9 +34,10 @@ def load_settings(env: Mapping[str, str]) -> Settings:
     def get(key: str, default: str = "") -> str:
         return (env.get(key) or "").strip() or default
 
+    # 사용자와 비밀번호는 퍼센트 인코딩한다. "@"나 "/"가 든 비밀번호가 다른 호스트로 붙지 않게(코드 리뷰).
     database_url = get("DATABASE_URL") or "postgresql://{u}:{p}@{h}:5432/{d}".format(
-        u=get("POSTGRES_USER", "galaxy"),
-        p=get("POSTGRES_PASSWORD", "galaxy-local"),
+        u=quote(get("POSTGRES_USER", "galaxy"), safe=""),
+        p=quote(get("POSTGRES_PASSWORD", "galaxy-local"), safe=""),
         h=get("POSTGRES_HOST", "db"),
         d=get("POSTGRES_DB", "galaxy"),
     )

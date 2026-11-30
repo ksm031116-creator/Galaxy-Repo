@@ -15,7 +15,7 @@ def make_guard_middleware(policy: GuardPolicy):
         )
         decision = decide(facts, policy)
         if not decision.allowed:
-            return JSONResponse({"code": decision.code}, status_code=403)
+            return JSONResponse({"error": {"code": decision.code, "detail": {}}}, status_code=403)
         return await call_next(request)
 
     return guard

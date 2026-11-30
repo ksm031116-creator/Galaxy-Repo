@@ -77,6 +77,7 @@ export function HistoryPage() {
   const [actor, setActor] = useState<ActorKind | "">("");
   const [action, setAction] = useState("");
   const [docText, setDocText] = useState("");
+  const [loginId, setLoginId] = useState("");
   const docId = /^\d+$/.test(docText.trim()) ? Number(docText.trim()) : undefined;
 
   const [rows, setRows] = useState<AuditEntry[]>([]);
@@ -84,13 +85,13 @@ export function HistoryPage() {
   const [phase, setPhase] = useState<"loading" | "ready" | "error">("loading");
   const [loadingMore, setLoadingMore] = useState(false);
 
-  const query = { actor: actor || undefined, action: action || undefined, document_id: docId, limit: PAGE_SIZE };
+  const query = { actor: actor || undefined, login_id: loginId.trim() || undefined, action: action || undefined, document_id: docId, limit: PAGE_SIZE };
 
   useEffect(() => {
     let alive = true;
     setPhase("loading");
     api
-      .listAudit({ actor: actor || undefined, action: action || undefined, document_id: docId, limit: PAGE_SIZE })
+      .listAudit({ actor: actor || undefined, login_id: loginId.trim() || undefined, action: action || undefined, document_id: docId, limit: PAGE_SIZE })
       .then((r) => {
         if (!alive) return;
         setRows(r.items);
@@ -101,7 +102,7 @@ export function HistoryPage() {
     return () => {
       alive = false;
     };
-  }, [api, actor, action, docId]);
+  }, [api, actor, loginId, action, docId]);
 
   const more = async () => {
     if (!cursor) return;
@@ -117,13 +118,16 @@ export function HistoryPage() {
     }
   };
 
-  const filtered = !!(actor || action || docText);
+  const filtered = !!(actor || loginId || action || docText);
 
   return (
     <div className="mx-auto max-w-[1100px] space-y-4 p-6">
       <header>
         <h1 className="text-2xl font-[650] leading-8 text-t1">{t("audit.title")}</h1>
         <p className="mt-1 text-sm text-t3">{t("audit.help")}</p>
+        <Link to="/changes" className="mt-1 inline-block text-[13px] text-accent-text underline">
+          {t("audit.toChanges")}
+        </Link>
       </header>
 
       <div className="flex flex-wrap items-end gap-3">
@@ -137,6 +141,10 @@ export function HistoryPage() {
               </option>
             ))}
           </Select>
+        </div>
+        <div>
+          <Label htmlFor="audit-login">{t("audit.filterLoginId")}</Label>
+          <Input id="audit-login" value={loginId} onChange={(e) => setLoginId(e.target.value)} className="w-32 font-mono" />
         </div>
         <div>
           <Label htmlFor="audit-action">{t("audit.filterAction")}</Label>
@@ -159,6 +167,7 @@ export function HistoryPage() {
             size="md"
             onClick={() => {
               setActor("");
+              setLoginId("");
               setAction("");
               setDocText("");
             }}

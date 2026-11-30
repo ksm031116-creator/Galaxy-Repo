@@ -35,7 +35,8 @@
     "comingSoon": "This screen is coming soon",
     "comingSoonHelp": "It will be available soon. For now you can add and find items from Home.",
     "goHome": "Go home",
-    "team": "Team"
+    "team": "Team",
+    "changes": "AI changes"
   },
   "topbar": {
     "palette": "Search or open a command",
@@ -117,7 +118,8 @@
       "no_token": "No Claude login token",
       "quota": "AI usage limit reached",
       "login_failed": "Claude login failed",
-      "member_disabled": "AI is turned off for this account"
+      "member_disabled": "AI is turned off for this account",
+      "quota_exceeded": "You have used today's AI allowance. You can use it again tomorrow."
     },
     "convert": {
       "unsupported": "Unsupported format; only the original was kept",
@@ -136,6 +138,17 @@
     },
     "account": {
       "not_found": "Account not found."
+    },
+    "change_set": {
+      "already_reverted": "This change was already undone.",
+      "not_found": "That change set was not found."
+    },
+    "version": {
+      "not_found": "That version was not found."
+    },
+    "paper": {
+      "no_open_access": "No free PDF is available, so only the paper details were saved",
+      "not_found": "The paper details could not be found"
     }
   },
   "home": {
@@ -175,7 +188,13 @@
       "memoLabel": "Memo text",
       "memoPlaceholder": "Write what you want to keep",
       "memoSubmit": "Save memo",
-      "memoAdded": "Memo saved"
+      "memoAdded": "Memo saved",
+      "tabPaper": "Paper link",
+      "paperLabel": "Paper link (arXiv, DOI, etc.)",
+      "paperPlaceholder": "https://arxiv.org/abs/2401.00001",
+      "paperSubmit": "Add paper",
+      "paperHelp": "Only freely available PDFs are downloaded.",
+      "paperAdded": "Paper added. Looking up its details."
     },
     "recent": {
       "title": "Recent items",
@@ -236,7 +255,10 @@
     "failed": "Could not produce an answer",
     "sources": "{{count}} sources",
     "citation": "Source {{n}}",
-    "retry": "Ask again"
+    "retry": "Ask again",
+    "quotaTitle": "You have used all of today's AI allowance",
+    "memberDisabledTitle": "Members cannot use AI right now",
+    "blockedHelp": "Search results are still available below."
   },
   "doc": {
     "notFound": "Item not found",
@@ -279,7 +301,9 @@
     "bodyEmpty": "There is no converted text",
     "qualityNote": "Quality note: {{note}}",
     "noOriginal": "No original file is stored",
-    "originalHelp": "The original file is kept unchanged. Download it to open it."
+    "originalHelp": "The original file is kept unchanged. Download it to open it.",
+    "waitingQuotaHelp": "It continues by itself when the limit resets. The converted text can be read now.",
+    "waitingDisabledHelp": "The owner has turned AI off for members. It continues once it is turned on."
   },
   "edit": {
     "title": "Edit item",
@@ -433,6 +457,22 @@
       "title": "Item list",
       "caption": "The same documents as the stars, grouped by category",
       "count": "{{count}}"
+    },
+    "view2d": {
+      "switchLabel": "View mode",
+      "view3d": "3D galaxy",
+      "view2d": "2D hierarchy",
+      "canvasLabel": "2D hierarchy view. Categories are nested circles and documents are dots inside them. Click a circle to zoom in, click a dot to select the document.",
+      "all": "All",
+      "pending": "Processing",
+      "up": "Up one level",
+      "trail": "Category being viewed",
+      "categoryLabel": "{{name}}, {{count}} documents. Click to zoom in",
+      "hint": "Click a circle to zoom in, click empty space to go up"
+    },
+    "pending": {
+      "indicator": "{{count}} processing",
+      "help": "Documents not classified yet. Click to move there."
     }
   },
   "signin": {
@@ -457,7 +497,7 @@
       "help": "Enter the setup code shown when the server first started and a password for the owner account.",
       "code": "Setup code",
       "submit": "Create owner account",
-      "done": "The owner account was created. Log in with ID {{id}}."
+      "ownerId": "Owner ID: {{id}}"
     },
     "pending": {
       "title": "Waiting for approval",
@@ -483,13 +523,33 @@
     "colDate": "Requested",
     "status": {
       "pending": "Pending",
-      "active": "Active",
       "rejected": "Rejected",
-      "locked": "Locked"
+      "approved": "In use",
+      "suspended": "Suspended",
+      "setup_pending": "Awaiting setup",
+      "deleted": "Deleted"
     },
     "role": {
       "owner": "Owner",
       "member": "Member"
+    },
+    "settings": {
+      "title": "AI limits",
+      "help": "Sets how much AI members can use. The owner has no limit.",
+      "memberAi": "Let members use AI",
+      "member_daily_tokens": "Daily tokens per member",
+      "team_daily_tokens": "Daily tokens for the whole team",
+      "per_request_tokens": "Tokens per request",
+      "save": "Save",
+      "reset": "Reset",
+      "saved": "AI limits saved",
+      "errors": {
+        "notNumber": "Enter a whole number.",
+        "tooSmall": "Must be at least 1.",
+        "tooLarge": "Too large. Use 100 million or less.",
+        "perRequestOverMember": "The per-request limit cannot exceed a member's daily limit.",
+        "memberOverTeam": "A member's daily limit cannot exceed the team limit."
+      }
     }
   },
   "catpage": {
@@ -503,11 +563,11 @@
     "selectPrompt": "Pick a category on the left to see its documents",
     "docsOf": "Documents in {{name}}",
     "empty": "No documents directly in this category",
-    "descendantsHint": "Documents in sub-categories show up when you select them ({{count}} including sub-categories)",
     "noCategories": "No categories yet",
     "noCategoriesHelp": "When you add documents, the AI creates categories and files them.",
     "pathLabel": "Category path",
-    "reason": "Why this category"
+    "reason": "Why this category",
+    "includeDescendants": "Also show documents in subcategories ({{count}} in total)"
   },
   "audit": {
     "title": "History",
@@ -542,7 +602,9 @@
       "account_approved": "Approved an account",
       "account_rejected": "Rejected an account",
       "settings_changed": "Changed settings"
-    }
+    },
+    "filterLoginId": "Login ID",
+    "toChanges": "See the change sets the AI made (undo)"
   },
   "trash": {
     "title": "Trash",
@@ -561,5 +623,95 @@
     "emptyTitle": "The trash is empty",
     "emptyHelp": "Deleted documents collect here.",
     "listLabel": "Trashed documents"
+  },
+  "papers": {
+    "title": "Paper details",
+    "authors": "Authors",
+    "year": "Year",
+    "venue": "Venue",
+    "doi": "DOI",
+    "landing": "Paper page",
+    "pdf": "PDF link",
+    "access": "Access",
+    "openAccess": "Open access",
+    "closedAccess": "No free copy",
+    "license": "Licence",
+    "noOpenAccessNotice": "Only freely available PDFs are downloaded. No free copy of this paper was found, so only its details were saved. Please upload the PDF yourself.",
+    "uploadPdf": "Upload the PDF",
+    "uploadInput": "PDF file to upload",
+    "uploaded": "PDF uploaded. It will be processed as a new document."
+  },
+  "versions": {
+    "tab": "Versions",
+    "title": "Version list",
+    "help": "Each edit keeps the earlier state. Compare it and go back to any version.",
+    "none": "No versions yet",
+    "byAi": "AI",
+    "bySystem": "System",
+    "latest": "Latest",
+    "compare": "Compare with now",
+    "compareWith": "Compare version {{n}} with now",
+    "restore": "Restore this version",
+    "restoreFrom": "Restore version {{n}}",
+    "restoreTitle": "Restore version {{n}}?",
+    "restoreBody": "The current content will be replaced by that version. The current content is kept as a new version, so you can go back again.",
+    "restoreConfirm": "Restore",
+    "restored": "Restored version {{n}}",
+    "thatVersion": "Version {{n}}",
+    "current": "Now",
+    "changed": "Changed",
+    "empty": "(empty)",
+    "field": {
+      "title": "Title",
+      "summary": "Summary",
+      "keywords": "Keywords",
+      "category": "Category",
+      "body": "Body"
+    }
+  },
+  "changes": {
+    "title": "AI change sets",
+    "help": "What the AI did in one go, grouped. Undo a whole set if you do not like it.",
+    "toHistory": "To the change log",
+    "listLabel": "Change sets",
+    "empty": "The AI has not changed anything yet",
+    "emptyHelp": "When the AI organises documents or tidies categories, it shows up here.",
+    "kind": {
+      "analyze": "Document analysis",
+      "category_review": "Category review",
+      "reanalyze": "Re-analysis"
+    },
+    "items": "{{count}} items",
+    "revert": "Undo",
+    "alreadyReverted": "Undone ({{when}})",
+    "reverted": "Undone",
+    "confirmTitle": "Undo this change?",
+    "confirmBody": "{{count}} documents changed by the AI go back to how they were."
+  },
+  "usage": {
+    "title": "AI left today",
+    "unlimited": "Unlimited (owner)",
+    "remaining": "{{remaining}} / {{limit}} tokens",
+    "exhausted": "Today's allowance is used up",
+    "ownerTitle": "AI usage",
+    "team": "Whole team today: {{used}} / {{limit}} tokens",
+    "today": "Today",
+    "week": "This week"
+  },
+  "related": {
+    "title": "Related documents",
+    "empty": "No similar documents yet",
+    "similarity": "Similarity",
+    "similarityHelp": "The closer to 100%, the more similar the content",
+    "percent": "{{value}}% similar"
+  },
+  "backups": {
+    "title": "Backups",
+    "now": "Back up now",
+    "running": "Backing up…",
+    "done": "Backup created",
+    "failed": "The backup failed",
+    "empty": "No backups yet",
+    "restoreNote": "Restoring is not done on this screen. Documents added after the backup would disappear, so use the command described in the README."
   }
 }

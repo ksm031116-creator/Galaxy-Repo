@@ -4,12 +4,12 @@
 !.env.example
 
 # 시험용 실제 문서 (개인 자료가 들어 있을 수 있다)
-samples/*
-!samples/README.md
+/samples/*
+!/samples/README.md
 
-# 실행 중 생기는 데이터
-data/
-backups/
+# 실행 중 생기는 데이터 (저장소 맨 위 폴더만. 코드 안의 같은 이름 폴더는 무시하지 않는다)
+/data/
+/backups/
 *.log
 
 # Python

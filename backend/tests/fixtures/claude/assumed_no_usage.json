@@ -1,0 +1,7 @@
+{
+  "_assumed": "NOT a real output. Success envelope without any usage fields.",
+  "type": "result",
+  "subtype": "success",
+  "is_error": false,
+  "structured_output": { "actions": [] }
+}

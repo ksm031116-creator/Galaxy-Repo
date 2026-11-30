@@ -10,6 +10,7 @@ import { CategoriesPage } from "../pages/CategoriesPage";
 import { HistoryPage } from "../pages/HistoryPage";
 import { TrashPage } from "../pages/TrashPage";
 import { TeamPage } from "../pages/TeamPage";
+import { ChangesPage } from "../pages/ChangesPage";
 
 /** 화면 길 안내. `/galaxy`(전체 구조)는 `src/galaxy/`의 화면을 필요할 때 불러온다. */
 export const appRoutes: RouteObject[] = [
@@ -23,6 +24,7 @@ export const appRoutes: RouteObject[] = [
       { path: "galaxy", element: <GalaxyRoute /> },
       { path: "categories", element: <CategoriesPage /> },
       { path: "history", element: <HistoryPage /> },
+      { path: "changes", element: <ChangesPage /> },
       { path: "trash", element: <TrashPage /> },
       { path: "team", element: <TeamPage /> },
       { path: "*", element: <PlaceholderPage /> },

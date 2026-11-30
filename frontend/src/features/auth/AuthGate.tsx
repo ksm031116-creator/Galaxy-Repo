@@ -47,7 +47,7 @@ function useSubmit(run: (fail: (message: string) => void) => Promise<void>) {
   return { busy, error, submit };
 }
 
-function SetupForm({ onDone }: { onDone: (loginId: string) => Promise<void> }) {
+function SetupForm({ ownerId, onDone }: { ownerId: string; onDone: () => Promise<void> }) {
   const { t } = useTranslation();
   const api = useApi();
   const [code, setCode] = useState("");
@@ -58,10 +58,13 @@ function SetupForm({ onDone }: { onDone: (loginId: string) => Promise<void> }) {
       return;
     }
     await api.setup({ setup_code: code.trim(), password });
-    await onDone("owner");
+    await onDone();
   });
   return (
     <Frame title={t("signin.setup.title")} help={t("signin.setup.help")}>
+      <p data-testid="setup-owner" className="mb-3 text-[13px] text-t2">
+        {t("signin.setup.ownerId", { id: ownerId })}
+      </p>
       <form onSubmit={form.submit} className="space-y-3" noValidate>
         <div>
           <Label htmlFor="setup-code">{t("signin.setup.code")}</Label>
@@ -172,19 +175,9 @@ export function AuthGate({ session, reload }: { session: SessionResponse; reload
   const { t } = useTranslation();
   const [view, setView] = useState<View>("login");
   const [notice, setNotice] = useState<string | null>(null);
-  const [prefill, setPrefill] = useState("");
 
-  if (session.setup_required) {
-    return (
-      <SetupForm
-        onDone={async (id) => {
-          setPrefill(id);
-          setNotice(t("signin.setup.done", { id }));
-          await reload();
-        }}
-      />
-    );
-  }
+  // 설정이 끝나면 서버가 바로 로그인시키므로, 세션을 다시 읽으면 앱이 열린다
+  if (session.setup_required) return <SetupForm ownerId={session.setup_owner_login_id ?? "owner"} onDone={reload} />;
   if (view === "pending") {
     return (
       <Frame title={t("signin.pending.title")} help={t("signin.pending.help")}>
@@ -207,7 +200,7 @@ export function AuthGate({ session, reload }: { session: SessionResponse; reload
   if (view === "register") return <RegisterForm onSent={() => setView("pending")} onBack={() => setView("login")} />;
   return (
     <LoginForm
-      initialId={prefill}
+      initialId=""
       notice={notice}
       onLoggedIn={reload}
       onRegister={() => {

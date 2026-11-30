@@ -543,3 +543,60 @@
   color: var(--g-text3);
   font-size: 11px;
 }
+
+/* 2차원 계층 보기, 보기 전환, 처리 중 표시 */
+.galaxy-2d {
+  position: absolute;
+  inset: 0;
+  background: #000;
+}
+.galaxy-2d svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.galaxy-2d circle[role="button"]:focus-visible {
+  outline: 2px solid var(--g-focus);
+}
+.galaxy-2d-trail {
+  position: absolute;
+  left: 16px;
+  top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 32px);
+  padding: 4px 8px;
+  background: color-mix(in srgb, var(--g-bg1) 85%, transparent);
+  border: 1px solid var(--g-border);
+  border-radius: var(--g-radius-md);
+  color: var(--g-text2);
+}
+.galaxy-2d-trail .galaxy-btn {
+  height: 26px;
+  padding: 0 8px;
+}
+.galaxy-2d-hint {
+  position: absolute;
+  right: 16px;
+  top: 12px;
+  margin: 0;
+  color: var(--g-text3);
+  font-size: 12px;
+}
+.galaxy-seg {
+  display: inline-flex;
+  gap: 0;
+}
+.galaxy-seg .galaxy-btn[aria-pressed="true"] {
+  background: var(--g-accent);
+  border-color: transparent;
+  color: var(--text-on-accent, #fff);
+}
+.galaxy-pending {
+  position: absolute;
+  right: calc(var(--g-panel-w) + 16px);
+  top: 12px;
+  z-index: 3;
+}

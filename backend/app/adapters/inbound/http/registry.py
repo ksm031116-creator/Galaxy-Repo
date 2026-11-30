@@ -2,6 +2,6 @@
 각 모듈은 `build_router(container) -> APIRouter` 를 둔다.
 예: from . import documents  →  ROUTER_MODULES = [health, documents]
 """
-from . import audit, auth, documents, health, papers, reads, trash, versions
+from . import audit, auth, documents, galaxy_relayout, health, papers, reads, search, trash, versions
 
-ROUTER_MODULES: list = [health, documents, reads, auth, audit, trash, versions, papers]
+ROUTER_MODULES: list = [health, documents, reads, auth, audit, trash, search, galaxy_relayout, versions, papers]

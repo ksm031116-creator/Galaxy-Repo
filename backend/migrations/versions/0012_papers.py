@@ -1,15 +1,15 @@
 """papers table (FR82): scholarly metadata of a document
 
-Revision ID: 0011
-Revises: 0010
+Revision ID: 0012
+Revises: 0011
 
 Self-contained: needs only `documents` from 0001. Chained after the accounts lane's 0010 (sessions)
 so there is a single head.
 """
 from alembic import op
 
-revision = "0011"
-down_revision = "0010"
+revision = "0012"
+down_revision = "0011"
 branch_labels = None
 depends_on = None
 

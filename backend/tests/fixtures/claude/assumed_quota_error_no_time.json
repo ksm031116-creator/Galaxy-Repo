@@ -1,0 +1,7 @@
+{
+  "_assumed": "NOT a real output. Newer wording guess without a machine-readable reset time.",
+  "type": "result",
+  "subtype": "success",
+  "is_error": true,
+  "result": "You've hit your limit · resets 3am (Asia/Seoul)"
+}

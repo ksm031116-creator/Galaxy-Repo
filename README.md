@@ -38,6 +38,8 @@ scripts/test.sh unit          # 서버 단위 테스트 (데이터베이스 필�
 scripts/test.sh integration   # 서버 통합 테스트 (db 컨테이너를 켜고, 시험용 데이터베이스를 만들었다 지움)
 scripts/test.sh lint          # 폴더 의존 방향 검사 (import-linter, 설정은 .importlinter)
 scripts/test.sh frontend      # 화면 테스트 (vitest)
+scripts/test.sh fr20          # 검색 품질 채점: 합성 자료 102건에 질문 20개, hit@5 (결과는 backend/tests/eval/RESULTS.md)
+scripts/s1_claude_probe.sh    # (토큰을 넣은 뒤 한 번) 진짜 Claude 출력 모양을 backend/tests/fixtures/claude/s1_*.json 에 저장
 scripts/test.sh all           # 위 넷을 차례로
 scripts/test.sh build-test    # requirements.txt / package.json 이 바뀐 뒤 테스트용 이미지를 다시 만들 때
 ```

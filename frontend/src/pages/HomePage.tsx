@@ -21,7 +21,7 @@ export function HomePage() {
   const [params, setParams] = useSearchParams();
   const categoryParam = params.get("category");
   const categoryId = categoryParam ? Number(categoryParam) : null;
-  const addTab = params.get("add") === "memo" ? "memo" : "url";
+  const addTab = params.get("add") === "memo" ? "memo" : params.get("add") === "paper" ? "paper" : "url";
   const view = categoryId !== null || params.get("view") === "grouped" ? "grouped" : "recent";
   const searchRef = useRef<HTMLInputElement>(null);
 

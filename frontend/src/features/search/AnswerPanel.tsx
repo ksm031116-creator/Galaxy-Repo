@@ -15,6 +15,7 @@ type State =
   | { kind: "waiting"; jobId: number; quota: boolean }
   | { kind: "done"; result: AnswerResult }
   | { kind: "unavailable" }
+  | { kind: "blocked"; code: "ai.quota_exceeded" | "ai.member_disabled" }
   | { kind: "failed"; code: string | null };
 
 /** AI 답변 카드: 질문을 보내고, 작업을 확인하다가, 근거와 함께 답을 보여 준다. */
@@ -31,6 +32,7 @@ export function AnswerPanel({ question, autoStart }: { question: string; autoSta
       setState({ kind: "waiting", jobId: job_id, quota: false });
     } catch (e) {
       if (e instanceof ApiError && (e.code === "ai.unavailable" || e.status === 503)) setState({ kind: "unavailable" });
+      else if (codeOf(e) === "ai.quota_exceeded" || codeOf(e) === "ai.member_disabled") setState({ kind: "blocked", code: codeOf(e) as "ai.quota_exceeded" });
       else setState({ kind: "failed", code: codeOf(e) });
     }
   };
@@ -92,6 +94,17 @@ export function AnswerPanel({ question, autoStart }: { question: string; autoSta
           <div>
             <p className="text-sm font-medium text-t1">{t("answer.unavailableTitle")}</p>
             <p className="text-sm text-t3">{t("answer.unavailableHelp")}</p>
+          </div>
+        </div>
+      )}
+
+      {state.kind === "blocked" && (
+        <div role="alert" data-testid="answer-blocked" data-code={state.code} className="flex gap-2">
+          <Ban className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+          <div>
+            <p className="text-sm font-medium text-t1">{t(state.code === "ai.quota_exceeded" ? "answer.quotaTitle" : "answer.memberDisabledTitle")}</p>
+            <p className="text-sm text-t3">{t(errorKey(state.code))}</p>
+            <p className="text-sm text-t3">{t("answer.blockedHelp")}</p>
           </div>
         </div>
       )}

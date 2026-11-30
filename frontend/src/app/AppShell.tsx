@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, History, Home, LogOut, Orbit, Search, Settings, Trash2, Users, WifiOff, FolderTree, type LucideIcon } from "lucide-react";
+import { AlertTriangle, History, Home, LogOut, Orbit, Search, Settings, Trash2, Users, WifiOff, FolderTree, Undo2, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Toaster } from "../components/ui/misc";
 import { Button } from "../components/ui/button";
@@ -15,6 +15,7 @@ import { CommandPalette } from "./CommandPalette";
 import { useShortcuts } from "./useShortcuts";
 import { AuthGate } from "../features/auth/AuthGate";
 import { SessionProvider, isOwner, useSession } from "./session";
+import { UsageCompact } from "../features/usage/UsageCompact";
 
 interface NavItem {
   to: string;
@@ -29,6 +30,7 @@ const MAIN_NAV: NavItem[] = [
   { to: "/galaxy", key: "galaxy", icon: Orbit },
   { to: "/categories", key: "categories", icon: FolderTree },
   { to: "/history", key: "history", icon: History },
+  { to: "/changes", key: "changes", icon: Undo2 },
   { to: "/trash", key: "trash", icon: Trash2 },
 ];
 const TEAM_NAV: NavItem = { to: "/team", key: "team", icon: Users };
@@ -117,6 +119,7 @@ function Shell() {
             ))}
           </div>
         </nav>
+        {accountsMode && session.data?.user?.role === "member" && <UsageCompact />}
         {session.data?.user && (
           <div className="mt-3 flex items-center gap-1 px-2">
             <p className="min-w-0 flex-1 truncate font-mono text-xs text-t3">{t("session.user", { id: session.data.user.login_id })}</p>
