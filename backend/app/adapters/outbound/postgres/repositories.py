@@ -2,6 +2,7 @@
     REPOSITORY_FACTORIES = {"documents": PgDocumentRepository, ...}
 각 값은 psycopg 연결을 받아 저장소를 돌려주는 호출 가능한 것이다.
 """
+from app.adapters.outbound.postgres.accounts import PgAccountRepository, PgSessionRepository
 from app.adapters.outbound.postgres.audit import PgAuditRepository
 from app.adapters.outbound.postgres.categories_read import PgCategoriesReadRepository, PgSettingsReadRepository
 from app.adapters.outbound.postgres.chunks import PgChunkRepository
@@ -9,6 +10,7 @@ from app.adapters.outbound.postgres.documents import (
     PgDocumentRepository, PgDocumentTextRepository, PgDocumentVersionRepository,
 )
 from app.adapters.outbound.postgres.jobs import PgJobRepository
+from app.adapters.outbound.postgres.trash import PgAuditReadRepository, PgCategoryTreeRepository, PgTrashRepository
 
 REPOSITORY_FACTORIES: dict = {
     "documents": PgDocumentRepository,
@@ -19,4 +21,9 @@ REPOSITORY_FACTORIES: dict = {
     "audit": PgAuditRepository,
     "categories_read": PgCategoriesReadRepository,
     "settings_read": PgSettingsReadRepository,
+    "accounts": PgAccountRepository,
+    "sessions": PgSessionRepository,
+    "trash": PgTrashRepository,
+    "category_tree": PgCategoryTreeRepository,
+    "audit_read": PgAuditReadRepository,
 }
