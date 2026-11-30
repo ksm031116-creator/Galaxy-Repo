@@ -7,5 +7,98 @@
     "ok": "The server is up",
     "degraded": "The server is up but the database is not connected",
     "unreachable": "Cannot reach the server"
+  },
+  "galaxy": {
+    "title": "Galaxy",
+    "loading": "Loading the galaxy…",
+    "error": "Could not load the galaxy",
+    "retry": "Try again",
+    "empty": "No documents yet. Add some and stars will appear.",
+    "noWebgl": "The galaxy view is not available here. Showing the list instead.",
+    "contextLost": "The graphics connection was lost. Showing the list instead.",
+    "viewList": "View as list",
+    "viewGalaxy": "View as galaxy",
+    "canvasLabel": "Galaxy view. Arrow keys rotate, plus and minus zoom, 0 returns to the start. The same items are available as a list.",
+    "search": {
+      "placeholder": "Search in the galaxy",
+      "label": "Search in the galaxy",
+      "matches": "{{count}} matches",
+      "none": "No matching documents",
+      "clear": "Clear search",
+      "error": "Search failed"
+    },
+    "panel": {
+      "summaryTitle": "Galaxy summary",
+      "total": "All documents",
+      "recent": "Added in 7 days",
+      "pending": "Processing",
+      "categories": "Count by category",
+      "hint": "Select a star to see its details here.",
+      "close": "Close",
+      "openDocument": "Open document",
+      "category": "Category",
+      "status": "Status",
+      "summary": "Summary",
+      "noSummary": "No summary yet",
+      "loadingDoc": "Loading…",
+      "docError": "Could not load the details"
+    },
+    "status": {
+      "queued": "Queued",
+      "converting": "Converting",
+      "indexing": "Indexing",
+      "analyzing": "AI is organizing",
+      "waiting_ai": "Waiting for AI",
+      "done": "Done",
+      "convert_failed": "Conversion failed",
+      "ai_failed": "Organizing failed",
+      "pending": "Processing"
+    },
+    "legend": {
+      "title": "Legend",
+      "colorHelp": "Colour = category",
+      "brightHelp": "Brighter, larger stars were added more recently",
+      "tier0": "Within 7 days",
+      "tier1": "Within 30 days",
+      "tier2": "Within a year",
+      "tier3": "Older",
+      "pending": "Hollow silver ring = processing (not sorted yet)",
+      "other": "Other",
+      "hide": "Hide {{name}}",
+      "show": "Show {{name}}",
+      "focus": "Highlight only {{name}}"
+    },
+    "controls": {
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "reset": "Reset view",
+      "relayout": "Re-arrange",
+      "relayoutConfirm": "This recalculates the position of every star and changes the current shape. Continue?",
+      "relayoutRunning": "Re-arranging…",
+      "relayoutFailed": "Re-arranging failed",
+      "bloom": "Glow",
+      "bloomHelp": "Looks richer when on but can be slower",
+      "bloomAutoOff": "The view got slow, so glow was turned off"
+    },
+    "tooltip": {
+      "pending": "Processing"
+    },
+    "fps": {
+      "title": "Performance",
+      "now": "Now",
+      "average": "Average {{seconds}}s",
+      "min": "Lowest",
+      "stars": "{{count}} stars",
+      "renderer": "Graphics",
+      "goal": "Goal {{target}}+ fps",
+      "pass": "Goal met",
+      "fail": "Below goal",
+      "demoBadge": "Test mode"
+    },
+    "list": {
+      "title": "Item list",
+      "caption": "The same documents as the stars, grouped by category",
+      "count": "{{count}}"
+    }
   }
 }
