@@ -15,6 +15,8 @@ if TYPE_CHECKING:
 
 def create_app(container: "Container", router_modules: list | None = None) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    for gate in container.get_optional("http_middlewares") or []:  # 로그인 문지기. 요청 검사(guard)보다 안쪽에서 돈다
+        app.middleware("http")(gate)
     app.middleware("http")(make_guard_middleware(container.settings.guard_policy()))
     for module in ROUTER_MODULES if router_modules is None else router_modules:
         app.include_router(module.build_router(container))
