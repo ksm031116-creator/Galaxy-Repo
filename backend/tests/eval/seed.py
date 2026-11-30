@@ -28,10 +28,12 @@ def insert_document(
     ai_title=True,
     vectors=None,
     model="test-model",
+    embedder=None,
 ):
     """자료 한 건과 그 조각(메타 0 + 본문 1..)을 넣고 (색인 글은 서비스와 같은 Chunk.index_text) (자료 번호, {ord: 조각 번호})를 돌려준다.
 
     ai_title=False면 title 칸을 비워 둔다(정리 전 자료). vectors: {ord: 숫자 목록}.
+    embedder를 주면 서비스 색인과 같이 모든 조각의 index_text로 숫자를 만들어 넣는다(vectors 대신).
     """
     original_name = original_name or f"{title}.md"
     doc_id = conn.execute(
@@ -54,6 +56,9 @@ def insert_document(
             "INSERT INTO chunks (document_id, ord, heading_path, text, bigrams) VALUES (%s,%s,%s,%s,%s) RETURNING id",
             (doc_id, p.ord, p.heading_path, p.text, text_bigrams(p.index_text)),
         ).fetchone()[0]
+    if embedder is not None:
+        model = embedder.model_name
+        vectors = dict(zip([p.ord for p in pieces], embedder.embed_passages([p.index_text for p in pieces])))
     for ord_, vec in (vectors or {}).items():
         conn.execute(
             "INSERT INTO chunk_embeddings (chunk_id, model, dim, embedding) VALUES (%s,%s,%s,%s::vector)",
