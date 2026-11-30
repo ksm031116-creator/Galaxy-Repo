@@ -6,8 +6,10 @@ from app.application.audit.writer import Actor, record
 from app.application.documents.views import detail_view, summary_view
 from app.application.errors import AppError
 from app.application.ports.ingest import BlobStore
+from app.application.ports.papers import KIND_PAPER_FETCH
 from app.application.ports.jobs import KIND_ANALYZE, KIND_CONVERT, KIND_FETCH, KIND_REINDEX
 from app.domain.document_status import DocumentStatus as S
+from app.domain.versions import snapshot_of
 
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 200
@@ -60,10 +62,7 @@ class DocumentService:
             fields, changed = self._plan(uow, doc, body)
             if not changed and "locks" not in body:
                 return detail_view(doc)
-            uow.document_versions.add_snapshot(doc_id, {
-                "title": doc["title"], "summary": doc["summary"], "keywords": list(doc["keywords"] or []),
-                "category_id": doc["category_id"], "body_markdown": doc.get("markdown") or "",
-            }, "user", actor.account_id)
+            uow.document_versions.add_snapshot(doc_id, snapshot_of(doc), "user", actor.account_id)
             if "body_markdown" in body:
                 uow.document_texts.upsert(doc_id, body["body_markdown"], doc.get("converter"), doc.get("quality_note"))
             uow.documents.update(doc_id, fields, bump_version=True)
@@ -115,8 +114,11 @@ class DocumentService:
                 raise AppError("document.busy")
             uow.documents.update(doc_id, {"status": S.QUEUED.value, "status_detail": None})
             kind = KIND_FETCH if doc["kind"] == "url" else KIND_CONVERT
-            payload = {"document_id": doc_id, **({"url": doc["source_url"]} if kind == KIND_FETCH else {})}
-            job_id = uow.jobs.enqueue(kind, "ingest", payload, document_id=doc_id, requested_by=actor.account_id)
+            lane = "ingest"
+            if doc["kind"] == "paper" and not doc["content_hash"]:  # PDF 를 아직 못 받은 논문은 처음부터 다시 찾는다
+                kind = KIND_PAPER_FETCH
+            payload = {"document_id": doc_id, **({"url": doc["source_url"]} if kind in (KIND_FETCH, KIND_PAPER_FETCH) else {})}
+            job_id = uow.jobs.enqueue(kind, lane, payload, document_id=doc_id, requested_by=actor.account_id)
             record(uow, actor, "document.retried", doc)
             return job_id
 
@@ -140,7 +142,7 @@ class DocumentService:
         """(파일 경로, 내려받을 때 쓸 이름)"""
         with self._uow() as uow:
             doc = self._require(uow, doc_id)
-        if doc["kind"] != "file" or not doc["content_hash"] or not self._blobs.exists(doc["content_hash"]):
+        if doc["kind"] not in ("file", "paper") or not doc["content_hash"] or not self._blobs.exists(doc["content_hash"]):
             raise AppError("document.not_found")
         return self._blobs.path(doc["content_hash"]), doc["original_name"] or "download"
 

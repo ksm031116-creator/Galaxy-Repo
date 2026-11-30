@@ -42,7 +42,8 @@ def detail_view(row: dict) -> dict:
         category_by=row["category_by"],
         locks={"title": row["title_locked"], "summary": row["summary_locked"], "category": row["category_locked"]},
         row_version=row["row_version"],
-        has_original=row["kind"] == "file" and bool(row["content_hash"]),
+        has_original=row["kind"] in ("file", "paper") and bool(row["content_hash"]),
+        paper=row.get("paper"),
         converter=row.get("converter"),
         quality_note=row.get("quality_note"),
     )
