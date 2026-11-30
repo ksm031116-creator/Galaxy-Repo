@@ -57,3 +57,15 @@ def test_filter_keeps_only_valid_and_sent_chunks():
 def test_filter_all_fail_returns_empty():
     assert filter_valid_citations([Citation(1, "없는 문장입니다 정말로 없는")], {1: CHUNK}) == []
     assert filter_valid_citations([], {1: CHUNK}) == []
+
+
+def test_min_length_is_measured_after_normalisation():
+    assert not is_valid_quote("a, b, c, d, e", "xx abcde yy")
+    assert not is_valid_quote(".,.,.,.,.,.,.,x", "x")
+    assert not is_valid_quote("가 . . . . . . . . 나", "가나")
+
+
+def test_max_length_still_measured_on_original():
+    long_chunk = "가" * 400
+    assert is_valid_quote("가" * 300, long_chunk)
+    assert not is_valid_quote("가" * 300 + "  " + "가", long_chunk)
