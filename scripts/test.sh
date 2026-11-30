@@ -4,6 +4,7 @@
 #   scripts/test.sh integration   백엔드 통합 테스트 (db 컨테이너를 켠다)
 #   scripts/test.sh lint          폴더 의존 방향 검사 (import-linter)
 #   scripts/test.sh frontend      화면 테스트
+#   scripts/test.sh fr20          검색 품질 채점(합성 자료 100건, hit@5)
 #   scripts/test.sh all           위 네 가지를 차례로
 #   scripts/test.sh build-test    테스트용 이미지를 다시 만든다 (requirements 가 바뀐 뒤)
 # 소스 폴더는 읽기 전용으로 연결한다(이미지를 다시 만들지 않는다).
@@ -37,6 +38,12 @@ case "${1:-}" in
     docker run --rm --network "$NETWORK" -v "$ROOT:/repo:ro" -w /repo/backend \
       -e TEST_ADMIN_DATABASE_URL="postgresql://${POSTGRES_USER:-galaxy}:${POSTGRES_PASSWORD:-galaxy-local}@db:5432/postgres" \
       "$TEST_IMAGE" python -m pytest tests/integration -q ;;
+  fr20)
+    ensure_image "$TEST_IMAGE" test
+    docker compose up -d --wait db
+    docker run --rm --network "$NETWORK" -v "$ROOT:/repo:ro" -w /repo/backend \
+      -e TEST_ADMIN_DATABASE_URL="postgresql://${POSTGRES_USER:-galaxy}:${POSTGRES_PASSWORD:-galaxy-local}@db:5432/postgres" \
+      "$TEST_IMAGE" python -m tests.eval.run_eval ;;
   frontend)
     ensure_image "$FRONT_IMAGE" front
     docker run --rm -v "$ROOT:/repo:ro" "$FRONT_IMAGE" sh -c \
@@ -44,5 +51,5 @@ case "${1:-}" in
   all)
     "$0" unit; "$0" lint; "$0" integration; "$0" frontend ;;
   *)
-    sed -n '2,10p' "$0"; exit 1 ;;
+    sed -n '2,11p' "$0"; exit 1 ;;
 esac
