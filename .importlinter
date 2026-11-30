@@ -1,0 +1,67 @@
+# 폴더끼리 가져다 쓰는 방향 검사 (설계 §3.2). 실행: scripts/test.sh lint
+[importlinter]
+root_package = app
+include_external_packages = True
+exclude_type_checking_imports = True
+
+# 위 겹은 아래 겹을 쓸 수 있고, 아래 겹은 위 겹을 모른다.
+[importlinter:contract:layers]
+name = layers: bootstrap > adapters > application > domain
+type = layers
+layers =
+    app.bootstrap
+    app.adapters
+    app.application
+    app.domain
+# 진입점(프로그램 시작 파일)은 조립 상자를 불러 쓴다. 이 파일들만 예외다.
+ignore_imports =
+    app.adapters.inbound.worker.main -> app.bootstrap.*
+    app.adapters.inbound.http.__main__ -> app.bootstrap.*
+    app.adapters.inbound.cli.__main__ -> app.bootstrap.*
+
+[importlinter:contract:domain-pure]
+name = domain uses no outside library and no outer layer
+type = forbidden
+source_modules =
+    app.domain
+forbidden_modules =
+    app.application
+    app.adapters
+    app.bootstrap
+    fastapi
+    starlette
+    uvicorn
+    pydantic
+    psycopg
+    sqlalchemy
+    alembic
+    subprocess
+    httpx
+
+[importlinter:contract:application-ports-only]
+name = application uses only domain and ports (no framework, DB, subprocess)
+type = forbidden
+source_modules =
+    app.application
+forbidden_modules =
+    app.adapters
+    app.bootstrap
+    fastapi
+    starlette
+    uvicorn
+    psycopg
+    sqlalchemy
+    alembic
+    subprocess
+    httpx
+
+[importlinter:contract:adapters-independent]
+name = inbound and outbound adapters do not call each other
+type = independence
+# 조립 상자가 양쪽 어댑터를 엮는 것은 허용한다(그래서 진입점 -> 조립 상자 -> 바깥 어댑터 길이 생긴다)
+ignore_imports =
+    app.bootstrap.container -> app.adapters.outbound.**
+    app.bootstrap.database -> app.adapters.outbound.**
+modules =
+    app.adapters.inbound
+    app.adapters.outbound
