@@ -72,14 +72,19 @@ describe("categories page", () => {
     expect(await within(screen.getByRole("tree")).findByRole("treeitem", { name: /사례/ })).toHaveAttribute("aria-selected", "true");
   });
 
-  it("lists only the documents directly in a node and hints at the sub-category documents", async () => {
+  it("lists only the documents directly in a node, and asks for include_descendants when the toggle is on", async () => {
     const { api, sci } = seed();
     const astro = api.addCategory({ name: "천문학", parent_id: sci.id });
     api.seedDocument({ title: "별의 일생", category_id: astro.id });
     renderApp(api, `/categories?selected=${sci.id}`);
     expect(await screen.findByText("은하 이야기")).toBeInTheDocument();
     expect(screen.queryByText("별의 일생")).not.toBeInTheDocument();
-    expect(screen.getByText(ko.catpage.descendantsHint.replace("{{count}}", "2"))).toBeInTheDocument();
+    const toggle = screen.getByRole("checkbox", { name: ko.catpage.includeDescendants.replace("{{count}}", "2") });
+    expect(toggle).not.toBeChecked();
+    await userEvent.click(toggle);
+    expect(await screen.findByText("별의 일생")).toBeInTheDocument();
+    expect(screen.getByText("은하 이야기")).toBeInTheDocument();
+    expect(api.calls.some((c) => c.method === "listDocuments" && (c.args[0] as { include_descendants?: boolean }).include_descendants === true)).toBe(true);
   });
 
   it("works with the keyboard: arrows move, right expands, left collapses, Enter selects", async () => {

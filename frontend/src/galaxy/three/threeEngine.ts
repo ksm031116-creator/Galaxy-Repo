@@ -1,7 +1,7 @@
 // three.js 로 그리는 엔진. 별 전부가 THREE.Points 하나(그리기 호출 1회). 별마다 메시를 만들지 않는다.
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { frameTarget } from "../core/framing";
+import { boundingSphere, classifiedIndices, frameTarget, framingDistance, pendingIndices } from "../core/framing";
 import { computeHighlight, createHighlightOutput, type HighlightOutput, type HighlightState } from "../core/highlight";
 import { labelLevel, selectLabels } from "../core/labels";
 import type { StarModel } from "../core/model";
@@ -285,6 +285,17 @@ export class ThreeGalaxyEngine implements GalaxyEngine {
     this.pristine = true;
   }
 
+  framePending(): void {
+    const m = this.model;
+    if (!m) return;
+    const idx = pendingIndices(m.pending);
+    if (idx.length === 0) return;
+    this.pristine = false;
+    const s = boundingSphere(m.positions, idx);
+    const d = Math.min(framingDistance(s.radius, FOV, this.camera.aspect, 1.1), this.controls.maxDistance);
+    this.flyTo(this.tmpV.set(s.center[0], s.center[1], s.center[2]), Math.max(d, this.baseDistance * 0.5));
+  }
+
   frameStars(indices: ArrayLike<number>): void {
     if (!this.model || indices.length === 0) return;
     this.pristine = false;
@@ -399,16 +410,20 @@ export class ThreeGalaxyEngine implements GalaxyEngine {
   private computeFraming(): void {
     const m = this.model;
     if (!m) return;
-    const t = frameTarget(m.positions, undefined, { fov: FOV, aspect: this.camera.aspect, minDistance: 10 });
+    // 첫 화면은 분류된 별만 맞춘다. 먼 고리의 "처리 중" 별이 들어가면 은하가 점처럼 작아진다.
+    const t = frameTarget(m.positions, classifiedIndices(m.pending), { fov: FOV, aspect: this.camera.aspect, minDistance: 10 });
     this.allTarget.set(t.target[0], t.target[1], t.target[2]);
     this.baseDistance = t.distance;
+    // 그래도 처리 중 별 쪽으로 날아가 볼 수 있어야 하므로, 움직일 수 있는 범위와 먼 면은 전체가 들어오게 둔다
+    const all = boundingSphere(m.positions);
+    const reach = Math.hypot(all.center[0] - t.target[0], all.center[1] - t.target[1], all.center[2] - t.target[2]) + all.radius;
+    this.controls.maxDistance = Math.max(this.baseDistance * 3, reach * 2.6);
     this.camera.near = this.baseDistance * 0.004;
-    this.camera.far = this.baseDistance * 12;
+    this.camera.far = Math.max(this.baseDistance * 12, this.controls.maxDistance * 2.2);
     this.camera.updateProjectionMatrix();
     this.controls.minDistance = this.baseDistance * 0.01;
-    this.controls.maxDistance = this.baseDistance * 3;
     for (const mat of [this.starMat, this.nebulaMat]) mat.uniforms.uScale.value = this.baseDistance;
-    this.background.scale.setScalar(this.baseDistance * 6);
+    this.background.scale.setScalar(Math.max(this.baseDistance * 6, this.controls.maxDistance * 1.7));
   }
 
   private flyTo(target: THREE.Vector3, distance: number): void {

@@ -49,7 +49,23 @@ export interface Locks {
   category: boolean;
 }
 
+/** 논문 정보(계약 "논문 URL → PDF"). 논문이 아닌 자료는 `paper` 가 null 이다. */
+export interface PaperInfo {
+  title: string;
+  authors: string[];
+  year: number | null;
+  venue: string | null;
+  doi: string | null;
+  arxiv_id: string | null;
+  landing_url: string | null;
+  pdf_url: string | null;
+  open_access: boolean;
+  license: string | null;
+}
+
 export interface DocumentDetail extends DocumentSummary {
+  /** 오래된 서버가 이 값을 안 줄 수도 있어 읽을 때는 `?? null` 로 읽는다 */
+  paper?: PaperInfo | null;
   body_markdown: string;
   source_url: string | null;
   category_reason: string | null;
@@ -69,6 +85,8 @@ export interface DocumentList {
 
 export interface DocumentQuery {
   category_id?: number;
+  /** true 이면 아래 카테고리의 자료도 함께 받는다 */
+  include_descendants?: boolean;
   status?: DocumentStatus;
   kind?: DocumentKind;
   limit?: number;
@@ -158,11 +176,13 @@ export interface StatusResponse {
 export interface SessionResponse {
   mode: "single_owner" | "accounts";
   setup_required: boolean;
+  /** 최초 설정이 필요할 때만 서버가 알려 주는 소유자 아이디 */
+  setup_owner_login_id?: string;
   user: { id: number; login_id: string; role: string } | null;
 }
 
-/** 계약에는 `pending` 예시만 있어, 오류 코드(auth.rejected, auth.locked)에서 나머지 상태를 정했다. */
-export type AccountStatus = "pending" | "active" | "rejected" | "locked";
+/** 계약 "계정에 대한 보충"의 상태 값(설계서 §4.1). */
+export type AccountStatus = "setup_pending" | "pending" | "approved" | "rejected" | "suspended" | "deleted";
 
 export interface AccountItem {
   id: number;
@@ -189,8 +209,10 @@ export interface AuditEntry {
 }
 
 export interface AuditQuery {
-  /** 계약에 값 종류가 없어 행위자 종류(user, ai, system)로 쓴다 */
+  /** 행위자 종류(user, ai, system) */
   actor?: ActorKind;
+  /** 로그인 아이디로 거른다 */
+  login_id?: string;
   action?: string;
   document_id?: number;
   limit?: number;
@@ -204,6 +226,74 @@ export interface AuditList {
 
 export interface TrashItem extends DocumentSummary {
   purge_at: string;
+}
+
+// ---- 순서 3: 버전, AI 작업 되돌리기 ----
+/** 버전을 바꾼 사람(또는 AI). 계약 예시의 모양. */
+export interface Version {
+  version_no: number;
+  at: string;
+  changed_by: { kind: ActorKind; login_id: string | null };
+  /** 바뀐 항목. 이 화면은 title, summary, keywords, category, body 를 안다(다른 값은 그대로 보여 준다). */
+  fields: string[];
+  change_set_id: number | null;
+}
+
+export interface VersionSnapshot {
+  title: string;
+  summary: string | null;
+  keywords: string[];
+  category: CategoryRef | null;
+  body_markdown: string;
+}
+
+export interface VersionDetail {
+  version: Version;
+  snapshot: VersionSnapshot;
+}
+
+export type ChangeSetKind = "analyze" | "category_review" | "reanalyze";
+
+export interface ChangeSet {
+  id: number;
+  kind: ChangeSetKind;
+  at: string;
+  actor: { kind: ActorKind; login_id: string | null; on_behalf_of?: string | null };
+  summary: string;
+  item_count: number;
+  reverted_at: string | null;
+}
+
+export interface ChangeSetList {
+  items: ChangeSet[];
+  next_cursor: string | null;
+}
+
+// ---- 순서 3: 토큰 한도와 사용량 ----
+export interface UsageResponse {
+  me: { used_today: number; limit_per_day: number | null; remaining: number | null; unlimited: boolean };
+  /** 팀원에게는 null */
+  team: { used_today: number; limit_per_day: number } | null;
+  by_account: { account: { id: number; login_id: string; role: string }; used_today: number; used_week: number }[] | null;
+}
+
+export interface AdminSettings {
+  member_ai_enabled: boolean;
+  member_daily_tokens: number;
+  team_daily_tokens: number;
+  per_request_tokens: number;
+}
+
+// ---- 순서 3: 관련 자료, 백업 ----
+export interface RelatedItem {
+  document: DocumentSummary;
+  score: number;
+}
+
+export interface BackupItem {
+  name: string;
+  size_bytes: number;
+  created_at: string;
 }
 
 /** 화면이 서버와 이야기하는 유일한 약속. 진짜(http)와 가짜(fake)가 같은 모양을 구현한다. */
@@ -235,4 +325,16 @@ export interface Api {
   listTrash(): Promise<{ items: TrashItem[] }>;
   restoreTrash(id: number): Promise<DocumentDetail>;
   purgeTrash(id: number): Promise<void>;
+  listVersions(id: number): Promise<{ items: Version[] }>;
+  getVersion(id: number, versionNo: number): Promise<VersionDetail>;
+  restoreVersion(id: number, versionNo: number): Promise<DocumentDetail>;
+  listChangeSets(query?: { limit?: number; cursor?: string }): Promise<ChangeSetList>;
+  revertChangeSet(id: number): Promise<void>;
+  getUsage(): Promise<UsageResponse>;
+  getSettings(): Promise<AdminSettings>;
+  updateSettings(patch: Partial<AdminSettings>): Promise<AdminSettings>;
+  addPaper(url: string): Promise<{ document: DocumentSummary }>;
+  listRelated(id: number, limit?: number): Promise<{ items: RelatedItem[] }>;
+  listBackups(): Promise<{ items: BackupItem[] }>;
+  createBackup(): Promise<{ job_id: number }>;
 }

@@ -10,13 +10,18 @@ import { ApiError } from "../shared/api/client";
 import { useApi } from "../shared/api/context";
 import { codeOf, errorKey } from "../shared/api/errors";
 import { useLoad } from "../shared/hooks";
+import { OwnerUsage } from "../features/usage/OwnerUsage";
+import { SettingsForm } from "../features/usage/SettingsForm";
+import { BackupSection } from "../features/backups/BackupSection";
 import type { AccountItem, AccountStatus } from "../shared/api/types";
 
 const STATUS_STYLE: Record<AccountStatus, { icon: LucideIcon; cls: string }> = {
   pending: { icon: Clock, cls: "bg-warning-soft text-warning" },
-  active: { icon: Check, cls: "bg-success-soft text-success" },
+  approved: { icon: Check, cls: "bg-success-soft text-success" },
   rejected: { icon: XCircle, cls: "bg-danger-soft text-danger" },
-  locked: { icon: Lock, cls: "bg-danger-soft text-danger" },
+  suspended: { icon: Lock, cls: "bg-danger-soft text-danger" },
+  setup_pending: { icon: Clock, cls: "bg-warning-soft text-warning" },
+  deleted: { icon: XCircle, cls: "bg-bg3 text-t3" },
 };
 
 function AccountStatusBadge({ status }: { status: AccountStatus }) {
@@ -118,7 +123,7 @@ export function TeamPage() {
             <h2 id="team-accounts" className="mb-2 text-base font-semibold leading-6 text-t1">
               {t("team.accountsTitle")}
             </h2>
-            <table className="w-full text-left text-[13px]">
+            <table aria-labelledby="team-accounts" className="w-full text-left text-[13px]">
               <thead className="text-xs text-t3">
                 <tr>
                   <th className="py-1 font-normal">{t("team.colId")}</th>
@@ -143,6 +148,10 @@ export function TeamPage() {
               </tbody>
             </table>
           </section>
+
+          <OwnerUsage />
+          <SettingsForm />
+          <BackupSection />
         </>
       )}
     </div>

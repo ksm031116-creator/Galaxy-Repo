@@ -24,6 +24,7 @@ export function CategoriesPage() {
   const selectedParam = params.get("selected");
   const selectedId = selectedParam && Number.isFinite(Number(selectedParam)) ? Number(selectedParam) : null;
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
+  const withDescendants = params.get("sub") === "1";
 
   const categories = useLoad(() => api.listCategories(), [api]);
   const items = useMemo(() => categories.data?.items ?? [], [categories.data]);
@@ -48,8 +49,8 @@ export function CategoriesPage() {
   }, [selectedId, items]);
 
   const docs = useLoad(
-    () => (selected ? api.listDocuments({ category_id: selected.id, limit: 50 }) : Promise.resolve(null)),
-    [api, selected?.id],
+    () => (selected ? api.listDocuments({ category_id: selected.id, include_descendants: withDescendants || undefined, limit: 50 }) : Promise.resolve(null)),
+    [api, selected?.id, withDescendants],
   );
 
   const toggle = (id: number) =>
@@ -103,7 +104,19 @@ export function CategoriesPage() {
                 <h2 className="text-base font-semibold leading-6 text-t1">{t("catpage.docsOf", { name: selected.name })}</h2>
                 {selected.description && <p className="text-sm text-t3">{selected.description}</p>}
                 {node.total !== selected.document_count && (
-                  <p className="text-xs text-t3">{t("catpage.descendantsHint", { count: node.total })}</p>
+                  <label className="flex w-fit items-center gap-2 text-[13px] text-t2">
+                    <input
+                      type="checkbox"
+                      checked={withDescendants}
+                      onChange={(e) => {
+                        const next = new URLSearchParams(params);
+                        if (e.target.checked) next.set("sub", "1");
+                        else next.delete("sub");
+                        setParams(next);
+                      }}
+                    />
+                    {t("catpage.includeDescendants", { count: node.total })}
+                  </label>
                 )}
               </header>
               {docs.loading && !docs.data ? (

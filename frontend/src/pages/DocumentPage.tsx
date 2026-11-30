@@ -22,6 +22,9 @@ import { useApi } from "../shared/api/context";
 import { codeOf, errorKey } from "../shared/api/errors";
 import { isUnfinished, useLoad, usePolling } from "../shared/hooks";
 import { notifyDeleted } from "../features/trash/restore";
+import { PaperBlock } from "../features/papers/PaperBlock";
+import { VersionPanel } from "../features/versions/VersionPanel";
+import { RelatedBlock } from "../features/related/RelatedBlock";
 
 export function ManualBadge({ label }: { label: string }) {
   const { t } = useTranslation();
@@ -173,12 +176,19 @@ export function DocumentPage() {
           <span>
             {failed ? t("doc.failedNote") : doc.status === "waiting_ai" ? t("doc.waitingNote") : t("doc.processingNote")}
             {reason && `: ${reason}`}
+            {doc.status === "waiting_ai" && (doc.status_detail === "ai.quota" || doc.status_detail === "ai.member_disabled") && (
+              <span data-testid="waiting-help" className="mt-0.5 block text-t2">
+                {t(doc.status_detail === "ai.quota" ? "doc.waitingQuotaHelp" : "doc.waitingDisabledHelp")}
+              </span>
+            )}
           </span>
         </p>
       )}
 
       <div className="grid grid-cols-[minmax(0,1fr)_320px] gap-8">
         <div className="min-w-0 space-y-6">
+          <PaperBlock doc={doc} />
+
           <details open className="rounded-[var(--radius-md)] border border-line-subtle bg-bg2 p-4">
             <summary className="flex cursor-pointer items-center gap-2 text-base font-semibold leading-6 text-t1">
               {t("doc.summary")}
@@ -201,9 +211,13 @@ export function DocumentPage() {
             <TabsList>
               <TabsTrigger value="text">{t("doc.tabText")}</TabsTrigger>
               <TabsTrigger value="original">{t("doc.tabOriginal")}</TabsTrigger>
+              <TabsTrigger value="versions">{t("versions.tab")}</TabsTrigger>
             </TabsList>
             <TabsContent value="text" className="pt-4">
               {doc.body_markdown.trim() ? <Markdown>{doc.body_markdown}</Markdown> : <p className="text-sm text-t3">{t("doc.bodyEmpty")}</p>}
+            </TabsContent>
+            <TabsContent value="versions" className="pt-4">
+              <VersionPanel doc={doc} onRestored={reload} />
             </TabsContent>
             <TabsContent value="original" className="pt-4">
               {doc.has_original ? (
@@ -221,6 +235,8 @@ export function DocumentPage() {
               )}
             </TabsContent>
           </Tabs>
+
+          <RelatedBlock id={doc.id} />
         </div>
 
         <aside aria-label={t("doc.info")} className="divide-y divide-line-subtle border-l border-line-subtle pl-6">

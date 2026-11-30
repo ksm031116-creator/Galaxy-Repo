@@ -1,7 +1,7 @@
 import { apiFetch, jsonInit } from "./client";
 import type { Api } from "./types";
 
-function qs(params: Record<string, string | number | undefined>): string {
+function qs(params: Record<string, string | number | boolean | undefined>): string {
   const sp = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") sp.set(k, String(v));
   const s = sp.toString();
@@ -41,4 +41,16 @@ export const httpApi: Api = {
   listTrash: () => apiFetch("/api/trash"),
   restoreTrash: (id) => apiFetch(`/api/trash/${id}/restore`, { method: "POST" }),
   purgeTrash: (id) => apiFetch(`/api/trash/${id}`, { method: "DELETE" }),
+  listVersions: (id) => apiFetch(`/api/documents/${id}/versions`),
+  getVersion: (id, no) => apiFetch(`/api/documents/${id}/versions/${no}`),
+  restoreVersion: (id, no) => apiFetch(`/api/documents/${id}/versions/${no}/restore`, { method: "POST" }),
+  listChangeSets: (query = {}) => apiFetch(`/api/change-sets${qs({ ...query })}`),
+  revertChangeSet: (id) => apiFetch(`/api/change-sets/${id}/revert`, { method: "POST" }),
+  getUsage: () => apiFetch("/api/usage"),
+  getSettings: () => apiFetch("/api/admin/settings"),
+  updateSettings: (patch) => apiFetch("/api/admin/settings", jsonInit("PATCH", patch)),
+  addPaper: (url) => apiFetch("/api/papers", jsonInit("POST", { url })),
+  listRelated: (id, limit) => apiFetch(`/api/documents/${id}/related${qs({ limit })}`),
+  listBackups: () => apiFetch("/api/admin/backups"),
+  createBackup: () => apiFetch("/api/admin/backups", { method: "POST" }),
 };

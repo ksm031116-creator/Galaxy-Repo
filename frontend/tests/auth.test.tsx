@@ -42,14 +42,20 @@ describe("first-run setup", () => {
     expect(await screen.findByText(ko.errors.password.too_short)).toBeInTheDocument();
   });
 
-  it("creates the owner and then asks to log in with the new ID", async () => {
-    const api = accounts(true);
+  it("shows the owner ID the server announced instead of assuming one", async () => {
+    const api = makeFake({ session: { mode: "accounts", setup_required: true, setup_owner_login_id: "boss", user: null } });
+    renderApp(api);
+    expect(await screen.findByTestId("setup-owner")).toHaveTextContent(ko.signin.setup.ownerId.replace("{{id}}", "boss"));
+  });
+
+  it("is logged in by the server after setup: the app opens without a login step", async () => {
+    const api = makeFake({ session: { mode: "accounts", setup_required: true, setup_owner_login_id: "boss", user: null } });
     renderApp(api);
     await userEvent.type(await screen.findByLabelText(ko.signin.setup.code), "SETUP-CODE");
     await userEvent.type(screen.getByLabelText(ko.signin.password), "12345678");
     await userEvent.click(screen.getByRole("button", { name: ko.signin.setup.submit }));
-    expect(await screen.findByText(ko.signin.setup.done.replace("{{id}}", "owner"))).toBeInTheDocument();
-    expect(screen.getByLabelText(ko.signin.id)).toHaveValue("owner");
+    expect(await screen.findByRole("navigation", { name: ko.nav.label })).toBeInTheDocument();
+    expect(screen.getByText(ko.session.user.replace("{{id}}", "boss"))).toBeInTheDocument();
   });
 });
 
@@ -61,7 +67,7 @@ describe("login", () => {
   ])("shows the message for %s (auth.%s)", async (id, pw, code) => {
     const api = accounts();
     api.addAccount({ login_id: "rej", password: "pw-12345", status: "rejected" });
-    api.addAccount({ login_id: "lock", password: "pw-12345", status: "locked" });
+    api.addAccount({ login_id: "lock", password: "pw-12345", status: "suspended" });
     renderApp(api);
     await logIn(id, pw);
     expect(await screen.findByText(ko.errors.auth[code as "rejected"])).toBeInTheDocument();
@@ -79,7 +85,7 @@ describe("login", () => {
 
   it("returns to the page that was asked for after logging in", async () => {
     const api = accounts();
-    api.addAccount({ login_id: "kim", password: "pw-12345", status: "active" });
+    api.addAccount({ login_id: "kim", password: "pw-12345", status: "approved" });
     const doc = api.seedDocument({ title: "처음 가려던 자료" });
     renderApp(api, `/documents/${doc.id}`);
     await screen.findByLabelText(ko.signin.id);
@@ -91,7 +97,7 @@ describe("login", () => {
 
   it("logs out from the shell and shows the login screen again", async () => {
     const api = accounts();
-    api.addAccount({ login_id: "kim", password: "pw-12345", status: "active" });
+    api.addAccount({ login_id: "kim", password: "pw-12345", status: "approved" });
     renderApp(api);
     await logIn("kim", "pw-12345");
     await userEvent.click(await screen.findByRole("button", { name: ko.session.logout }));
