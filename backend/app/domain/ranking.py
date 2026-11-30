@@ -3,6 +3,7 @@
 결정 사항:
 - RRF 점수 = 순위표마다 1 / (k + 등수), 등수는 1부터, k=60. 한 순위표 안의 중복은 첫 등장만 센다.
 - 동점은 처음 나타난 순서를 지킨다.
+- `group_by_document`는 같은 `chunk_id`를 한 번만 센다(첫 등장).
 - 자료 점수 = 가장 높은 조각 점수 + 0.1 x (나머지 조각 점수 합).
 - 자료 안 최고 조각 동점이면 ord가 작은 쪽, 자료끼리 동점이면 입력에서 먼저 나온 자료.
 표준 라이브러리만 쓴다.
@@ -59,12 +60,16 @@ def group_by_document(
     if limit <= 0:
         return []
     groups: dict[Hashable, list[tuple[ChunkRef, float]]] = {}
+    seen: set[Hashable] = set()
     for ref, score in scored:
+        if ref.chunk_id in seen:  # 같은 조각은 한 번만 센다(첫 등장)
+            continue
+        seen.add(ref.chunk_id)
         groups.setdefault(ref.document_id, []).append((ref, score))
     results: list[DocumentResult] = []
     for doc_id, items in groups.items():
         best_ref, best_score = min(items, key=lambda it: (-it[1], it[0].ord))
-        others = sum(s for r, s in items if r is not best_ref) if len(items) > 1 else 0.0
+        others = sum(s for r, s in items if r.chunk_id != best_ref.chunk_id) if len(items) > 1 else 0.0
         results.append(
             DocumentResult(
                 document_id=doc_id,
