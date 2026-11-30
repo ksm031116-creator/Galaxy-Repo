@@ -29,7 +29,7 @@ class RelayoutGalaxy:
         with self._uow_factory() as uow:
             layout = uow.layout
             unc = layout.uncategorized_id()
-            placed = plan_categories(layout.category_counts(), unc)
+            placed = plan_categories(layout.category_counts(), unc, layout.category_parents())
             positions = plan_stars(layout.placed_stars(), placed, unc)
             version = layout.next_layout_version()
             layout.apply(placed, positions, version)

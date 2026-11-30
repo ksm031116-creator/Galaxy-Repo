@@ -37,3 +37,20 @@ def test_stars_follow_their_category_and_orphans_go_to_uncategorized():
 
 def test_empty_galaxy_is_fine():
     assert plan_categories({}, None) == {} and plan_stars([], {}, None) == {}
+
+
+def test_children_are_placed_near_their_parent_with_unique_slots():
+    from app.domain.category_path import child_center
+    counts = {1: 0, 2: 5, 3: 5, 4: 5, 5: 5}
+    parents = {3: 2, 4: 3, 5: 2}  # 2 > 3 > 4, 2 > 5
+    placed = plan_categories(counts, 1, parents)
+    assert placed[3].center == child_center(placed[2].center, placed[3].slot_index, 2)
+    assert placed[4].center == child_center(placed[3].center, placed[4].slot_index, 3)
+    assert placed[5].center == child_center(placed[2].center, placed[5].slot_index, 2)
+    assert len({p.slot_index for p in placed.values()}) == len(placed)
+    assert plan_categories(counts, 1, parents) == placed  # 결정적
+
+
+def test_flat_input_and_dead_parents_behave_like_before():
+    counts = {1: 0, 2: 1, 3: 1}
+    assert plan_categories(counts, 1, {2: None, 3: 99}) == plan_categories(counts, 1)

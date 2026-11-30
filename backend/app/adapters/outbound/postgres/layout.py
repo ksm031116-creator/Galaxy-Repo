@@ -17,6 +17,11 @@ class PgLayoutStore:
         ).fetchall()
         return {r[0]: int(r[1]) for r in rows}
 
+    def category_parents(self) -> dict[int, int | None]:
+        rows = self._conn.execute(
+            "SELECT id, parent_id FROM categories WHERE deleted_at IS NULL AND merged_into_id IS NULL").fetchall()
+        return {r[0]: r[1] for r in rows}
+
     def uncategorized_id(self) -> int | None:
         row = self._conn.execute(f"SELECT {UNCATEGORIZED_ID_SQL}").fetchone()
         return row[0] if row else None

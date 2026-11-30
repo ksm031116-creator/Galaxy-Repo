@@ -1,4 +1,7 @@
-"""`category_review` 작업: 카테고리 합치기·이름 고치기 (FR17, 설계 §5.3).
+"""`category_review` 작업: 카테고리 합치기·이름 고치기·나누기 (FR17, 설계 §5.3).
+
+- 나누기: 자료가 20건보다 많이 든 카테고리(그 아래에 더 만들 깊이가 남은 것)에만 제안을 받는다. 제안한 하위 카테고리를
+  (없으면) 그 밑에 만들고 잠기지 않은 자료를 옮긴다. 별 자리는 그대로, 하위 카테고리의 중심은 부모 가까이에 한 번 정해 저장한다.
 
 - 카테고리 목록(이름, 설명, 자료 수, 대표 제목)을 자료로 보내고, 제안은 domain 검사를 통과한 것만 쓴다.
 - 한 번의 점검은 AI 작업 묶음 하나다. 합쳐진 카테고리는 지우지 않고 merged_into_id만 적는다
@@ -23,7 +26,12 @@ from app.application.analyze.ai_lane import (
 )
 from app.application.ports.ai_runner import CATEGORY_REVIEW, AiBadOutput, AiCallError, AiCallRequest, AiRunner
 from app.application.ports.analysis_store import AuditEntry
-from app.domain.ai_output import InvalidAiOutput, validate_review
+from app.domain.ai_output import SPLIT_MIN_DOCUMENTS, InvalidAiOutput, validate_review
+from app.domain.category_path import child_center, clamp_max_depth, name_key
+from app.domain.galaxy_layout import category_center
+
+
+SPLIT_DOC_LIST_LIMIT = 80  # 나누기 제안에 보여 줄 자료 수(토큰을 아낀다)
 
 
 class ReviewCategories:
@@ -50,28 +58,35 @@ class ReviewCategories:
                 return DEFERRED
             categories = store.active_categories(with_stats=True)
             language = prompts.language_name(store.get_setting(LANGUAGE_KEY, "ko"))
+            max_depth = clamp_max_depth(store.get_setting("category_max_depth"))
+            splittable_docs = {
+                c.id: store.list_category_documents(c.id, SPLIT_DOC_LIST_LIMIT)
+                for c in categories
+                if not c.is_uncategorized and c.document_count > SPLIT_MIN_DOCUMENTS and c.depth < max_depth}
         uncategorized = next((c.id for c in categories if c.is_uncategorized), None)
         if sum(1 for c in categories if not c.is_uncategorized) < 2:
             return DONE
 
         token = self._marker()
         request = AiCallRequest(CATEGORY_REVIEW, prompts.review_system_prompt(language, token),
-                                prompts.review_input(categories, token), prompts.REVIEW_SCHEMA)
+                                prompts.review_input(categories, token, splittable_docs), prompts.REVIEW_SCHEMA)
         try:
             result = self._ai.run(request)
         except AiCallError as err:
-            record_usage(self._uow_factory, ctx, CATEGORY_REVIEW, err.usage, err.model)
+            record_usage(self._uow_factory, ctx, CATEGORY_REVIEW, err.usage, err.model, at=self._clock())
             return handle_failure(self._uow_factory, self._clock, ctx, err)
-        record_usage(self._uow_factory, ctx, CATEGORY_REVIEW, result.usage, result.model, result.duration_ms)
+        record_usage(self._uow_factory, ctx, CATEGORY_REVIEW, result.usage, result.model, result.duration_ms,
+                     at=self._clock())
+        splittable = {cid: frozenset(i for i, _ in docs) for cid, docs in splittable_docs.items() if docs}
         try:
-            actions = validate_review(result.data, {c.id: c.name for c in categories}, uncategorized)
+            actions = validate_review(result.data, {c.id: c.name for c in categories}, uncategorized, splittable)
         except InvalidAiOutput as exc:
             return handle_failure(self._uow_factory, self._clock, ctx, AiBadOutput(str(exc)))
         if actions:
-            self._apply(ctx, actions)
+            self._apply(ctx, actions, max_depth)
         return DONE
 
-    def _apply(self, ctx, actions) -> None:
+    def _apply(self, ctx, actions, max_depth: int = 1) -> None:
         with self._uow_factory() as uow:
             store = uow.analysis_store
             store.lock_categories()
@@ -108,6 +123,8 @@ class ReviewCategories:
                             "ai", ctx.requested_by, login, login, "category.merged", "category", src, source_name,
                             {"into_id": action.into_id, "moved_document_ids": [m[0] for m in moved],
                              "kept_locked": kept, "reason": action.reason}, cs))
+                elif action.type == "split":
+                    self._split(store, ctx, login, action, current, max_depth, change_set_id)
                 elif action.type == "rename":
                     cid = action.category_ids[0]
                     if cid not in current or current[cid].name == action.new_name:
@@ -119,3 +136,39 @@ class ReviewCategories:
                     store.append_audit(AuditEntry(
                         "ai", ctx.requested_by, login, login, "category.renamed", "category", cid, action.new_name,
                         {"before": before, "after": action.new_name, "reason": action.reason}, cs))
+
+    def _split(self, store, ctx, login, action, current, max_depth: int, change_set_id) -> None:
+        """한 카테고리를 하위 카테고리로 나눈다. 잠긴 자료는 건드리지 않고, 별은 움직이지 않는다."""
+        src = current.get(action.category_ids[0])
+        if src is None or src.depth >= max_depth:
+            return
+        cs = change_set_id()
+        children = {name_key(c.name): c for c in current.values() if c.parent_id == src.id}
+        moved_all: list[int] = []
+        created: list[int] = []
+        for group in action.groups:
+            child = children.get(name_key(group.name))
+            if child is None:
+                slot = store.next_slot_index()
+                depth = src.depth + 1
+                new_id = store.create_category(
+                    group.name, group.description or None, slot,
+                    child_center(src.center or category_center(src.slot_index or 0), slot, depth),
+                    src.color_index or 0, src.id, depth)
+                if new_id is None:  # 자리 번호가 겹쳤다. 이 묶음만 건너뛴다
+                    continue
+                created.append(new_id)
+                store.add_change_item(cs, "category", new_id, "created", None,
+                                      {"name": group.name, "parent_id": src.id, "depth": depth})
+                to_id = new_id
+            else:
+                to_id = child.id
+            moved = store.move_documents(list(group.document_ids), src.id, to_id)
+            for doc_id, _title in moved:
+                store.add_change_item(cs, "document", doc_id, "category_id", src.id, to_id)
+            moved_all += [m[0] for m in moved]
+        for c in store.active_categories():
+            current[c.id] = c
+        store.append_audit(AuditEntry(
+            "ai", ctx.requested_by, login, login, "category.split", "category", src.id, src.name,
+            {"created_ids": created, "moved_document_ids": moved_all, "reason": action.reason}, cs))

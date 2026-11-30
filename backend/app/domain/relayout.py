@@ -13,6 +13,7 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+from app.domain.category_path import child_center
 from app.domain.galaxy_layout import DEFAULT_RADIUS, GOLDEN_ANGLE_DEG, SLOT_SPACING, Point, star_position
 
 FULL_SIZE_DOCS = 25
@@ -43,20 +44,44 @@ def _center(slot: int, spacing: float) -> Point:
     return (r * math.cos(angle), 0.0, r * math.sin(angle))
 
 
-def plan_categories(counts: Mapping[int, int], uncategorized_id: int | None) -> dict[int, PlacedCategory]:
-    """counts: 살아 있는 카테고리 번호 -> 자료 수."""
+def plan_categories(counts: Mapping[int, int], uncategorized_id: int | None,
+                    parents: Mapping[int, int | None] | None = None) -> dict[int, PlacedCategory]:
+    """counts: 살아 있는 카테고리 번호 -> 자료 수. parents: 번호 -> 부모 번호(없으면 모두 맨 위로 본다).
+
+    자리 번호는 번호 순으로 모두에게 따로 준다. 맨 위 카테고리는 나선에 놓고, 하위 카테고리는 부모 중심 가까이에
+    새 노드와 같은 방식(`category_path.child_center`)으로 놓는다. 부모가 살아 있지 않으면 맨 위로 본다.
+    """
+    parents = parents or {}
     radii = {cid: category_radius(n) for cid, n in counts.items()}
     widest = max(radii.values(), default=DEFAULT_RADIUS)
     spacing = SLOT_SPACING * max(1.0, widest / DEFAULT_RADIUS)
-    placed: dict[int, PlacedCategory] = {}
-    slot = 0
+
+    def parent_of(cid: int) -> int | None:
+        p = parents.get(cid)
+        return p if p in counts and p != cid and p != uncategorized_id else None
+
+    def depth_of(cid: int) -> int:
+        d, seen = 1, {cid}
+        while (p := parent_of(cid)) is not None and p not in seen:
+            seen.add(p)
+            cid, d = p, d + 1
+        return d
+
+    slots: dict[int, int] = {}
     for cid in sorted(counts):
-        if cid == uncategorized_id:
-            placed[cid] = PlacedCategory(cid, None, (0.0, 0.0, 0.0), radii[cid])
-            continue
-        slot += 1
-        placed[cid] = PlacedCategory(cid, slot, _center(slot, spacing), radii[cid])
-    return placed
+        if cid != uncategorized_id:
+            slots[cid] = len(slots) + 1
+    placed: dict[int, PlacedCategory] = {}
+    if uncategorized_id in counts:
+        placed[uncategorized_id] = PlacedCategory(uncategorized_id, None, (0.0, 0.0, 0.0), radii[uncategorized_id])
+    for cid in sorted(slots, key=lambda c: (depth_of(c), c)):  # 부모를 먼저 놓는다
+        parent = parent_of(cid)
+        if parent is None or parent not in placed:
+            center = _center(slots[cid], spacing)
+        else:
+            center = child_center(placed[parent].center, slots[cid], depth_of(cid))
+        placed[cid] = PlacedCategory(cid, slots[cid], center, radii[cid])
+    return dict(sorted(placed.items()))
 
 
 def plan_stars(stars: Sequence[StarInput], placed: Mapping[int, PlacedCategory],

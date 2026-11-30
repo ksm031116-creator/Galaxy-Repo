@@ -60,12 +60,13 @@ def active_pause(store, now: datetime) -> tuple[datetime, str] | None:
 
 
 def record_usage(uow_factory, ctx: JobContext, purpose: str, usage: AiUsage | None, model: str | None,
-                 duration_ms: int = 0) -> None:
+                 duration_ms: int = 0, at: datetime | None = None) -> None:
+    """요청한 사람(ctx.requested_by)의 사용량으로 적는다. 센 토큰은 보낸 글 + 받은 글이다(AI03). at: 시계에서 온 시각."""
     if usage is None:
         return
     with uow_factory() as uow:
         uow.analysis_store.record_usage(ctx.job_id, ctx.requested_by, purpose, model, usage.input_tokens,
-                                        usage.output_tokens, duration_ms, usage.estimated)
+                                        usage.output_tokens, duration_ms, usage.estimated, at)
 
 
 def defer_for_pause(uow, ctx: JobContext, until: datetime, reason: str, message: str) -> None:

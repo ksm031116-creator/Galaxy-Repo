@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from app.adapters.inbound.http import search as search_http
 from app.adapters.inbound.http.app import create_app
+from app.application.audit.writer import Actor
 from app.application.documents.views import summary_view
 from app.application.ports.search_index import SearchFilters
 from app.application.search.answers import AiUnavailable, InvalidQuestion
@@ -42,7 +43,7 @@ class FakeRequest:
         self.error = error
         self.questions = []
 
-    def run(self, question):
+    def run(self, question, actor=None):
         self.questions.append(question)
         if self.error:
             raise self.error
@@ -62,6 +63,7 @@ def client(request=None, search=None):
     c.provide("search.documents", search or FakeSearch())
     c.provide("search.request_answer", request or FakeRequest())
     c.provide("search.get_job", FakeGetJob())
+    c.provide("current_actor", lambda: Actor(kind="user", account_id=1, login_id="owner", role="owner"))
     return TestClient(create_app(c, [search_http]), base_url="http://127.0.0.1:8000")
 
 

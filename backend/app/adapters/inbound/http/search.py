@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from app.application.ports.search_index import SearchFilters
-from app.application.search.answers import AiUnavailable, InvalidQuestion
+from app.application.search.answers import AiUnavailable, InvalidQuestion, MemberAiDisabled, MemberQuotaExceeded
 
 KINDS = ("file", "url", "memo", "paper")
 DEFAULT_LIMIT = 20
@@ -29,6 +29,7 @@ def _int(value: str | None) -> int | None:
 
 def build_router(container) -> APIRouter:
     router = APIRouter()
+    actor_of = container.get("current_actor")
 
     @router.get("/api/search")
     def search(request: Request):
@@ -63,11 +64,15 @@ def build_router(container) -> APIRouter:
             return error(400, InvalidQuestion.code)
         question = body.get("question") if isinstance(body, dict) else None
         try:
-            job_id = await run_in_threadpool(container.get("search.request_answer").run, question)
+            job_id = await run_in_threadpool(container.get("search.request_answer").run, question, actor_of())
         except InvalidQuestion:
             return error(400, InvalidQuestion.code)
         except AiUnavailable:
             return error(503, AiUnavailable.code)
+        except MemberQuotaExceeded:
+            return error(429, MemberQuotaExceeded.code)
+        except MemberAiDisabled:
+            return error(403, MemberAiDisabled.code)
         return JSONResponse({"job_id": job_id}, status_code=202)
 
     @router.get("/api/jobs/{job_id}")

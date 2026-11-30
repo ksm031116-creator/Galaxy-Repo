@@ -295,6 +295,26 @@
 - 진짜 서버와 연결해 보지 못했다. 버전의 `fields` 값 이름(title, summary, keywords, category, body)과 논문 PDF를 "그 논문에 붙이는" 요청은 계약에 없어 화면이 정했다(PDF는 일반 업로드로 새 자료가 된다).
 - 2D 보기는 SVG라 별이 수만 개이면 느릴 수 있다(화면 밖과 너무 작은 점은 그리지 않는다).
 
+
+## 토큰 한도와 다단계 카테고리 (feature/quotas-multilevel)
+
+### 한 것
+
+- 한도(AI03~AI07): `app_settings` 네 키(`member_ai_enabled`, `member_daily_tokens`, `team_daily_tokens`, `per_request_tokens`), `GET/PATCH /api/admin/settings`(소유자만, 검사, `settings.changed` 로그에 바꾸기 전·후), `GET /api/usage`(나, 소유자에게는 팀과 사람별 오늘·이번 주). 하루는 한국 시간 자정, 주는 월요일 00:00 시작. 시계는 조립 상자의 `clock`으로 바꿔 끼운다.
+- 적용: 팀원의 정리 작업은 실행 전에 한도·팀 합계·꺼짐을 보고, 막히면 횟수에 세지 않고 다음 자정까지 `waiting_quota`, 자료는 `waiting_ai` + `ai.quota`/`ai.member_disabled`. 자정이 지나면 예약 일(`quota_jobs.py`)이, 팀원 AI를 다시 켜거나 한도를 바꾸면 설정 저장이 바로 풀어 준다. 답변 요청은 429 `ai.quota_exceeded` / 403 `ai.member_disabled`. 요청 한 번이 크면 팀원 것만 본문을 잘라 맞추고 "일부만 요약"을 켠다. 소유자는 막지 않는다. 소유자가 팀원 자료를 다시 정리하면 소유자 사용량이고 기록에 "대신 처리"(`on_behalf_of` = 올린 사람)가 남는다. `GET /api/status`는 팀원에게 `ai.member_disabled`/`ai.quota`를 알린다.
+- 사용량은 요청한 사람 몫이다(올린 사람, 묻는 사람, 점검은 소유자). 센 값은 보낸 글 + 받은 글이고 시각은 시계에서 온다.
+- 다단계 카테고리(FR12): 분석 답의 경로를 위에서부터 따라가며(대소문자·모든 공백 무시) 있는 노드는 쓰고 없는 노드는 `is_new`로 만든다. 깊이 설정 `category_max_depth`(기본 4, 1~4로 자른다), 부모 색 상속, 중심은 부모 가까이(`domain/category_path.child_center`)에 한 번 저장. 분류 이유(FR13)는 문서 글을 20자 이상 그대로 옮긴 것이면 비운다. 점검(FR17)에 `split` 추가(20건 초과, 잠긴 자료 제외, 별 그대로, 한 묶음).
+- 새 파일 위주: `domain/quota.py`, `domain/category_path.py`, `application/quota/service.py`, `ports/usage.py`, `postgres/usage.py`, `http/quotas.py`, `worker/quota_jobs.py`. 마이그레이션은 없다(표에 칸이 이미 있다).
+
+### 확인한 것
+
+단위 754개, 통합 119개(저장소, accounts 모드 앱 전체: 팀원이 한도까지 올리고 다음 자료가 `ai.quota`로 기다리다 한국 시간 자정 뒤에 처리됨, 소유자가 팀원 AI를 끄면 답변 403, 대신 처리, 나누기), 의존 방향 검사 통과, fr20 hit@5 20/20.
+
+### 남은 것 / 알아 둘 것
+
+- "다시 배치"(`relayout`)는 여전히 모든 카테고리를 한 줄 나선에 다시 놓아 하위 카테고리가 부모 곁에 있지 않게 된다(화면에서 누른 때만). 계층을 따르는 다시 배치는 하지 않았다.
+- 한도 숫자는 임시값(PRD §12). 실제 구독 한도 응답(AI06)은 기존 처리를 그대로 쓴다.
+
 ### AI 작업 묶음 되돌리기 (FR72, versions-papers-related-backup 레인 추가)
 
 - `GET /api/change-sets`(AI 묶음만, 최근 순, 종류·시각·행위자·요약 코드·항목 수·`reverted_at`), `POST /api/change-sets/{id}/revert`(204, 두 번째는 409 `change_set.already_reverted`). 규칙은 `domain/change_sets.py`: 지금 값이 AI가 쓴 값이고 잠기지 않았을 때만 `change_items`의 이전 값으로 되돌리고(자료의 제목·요약·핵심 단어·카테고리·이유, 카테고리 이름 바꾸기·합치기 풀기), 그사이 사람이 고치거나 잠근 칸은 건너뛴다(변경 로그 `skipped`에 이유). 한 트랜잭션 안에서 자료 버전 쌓기, `row_version` +1, 새 묶음(`kind=revert`)과 `change_set.reverted` 기록, 바뀐 자료의 `reindex(meta)`를 한다. AI가 새로 만든 카테고리는 지우지 않는다(`kept`).

@@ -7,6 +7,7 @@ def build_router(container) -> APIRouter:
     categories = container.get("category_queries")
     galaxy = container.get("galaxy_queries")
     status = container.get("status_queries")
+    actor_of = container.get("current_actor")
 
     @router.get("/api/categories")
     def list_categories():
@@ -18,6 +19,6 @@ def build_router(container) -> APIRouter:
 
     @router.get("/api/status")
     def get_status():
-        return status.get()
+        return status.get(actor_of())
 
     return router

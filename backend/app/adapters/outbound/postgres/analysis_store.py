@@ -88,14 +88,15 @@ class PgAnalysisStore:
         )
         rows = self._conn.execute(
             "SELECT c.id, c.name, c.description, c.slot_index, c.center_x, c.center_y, c.center_z, c.color_index,"
-            " c.id = u.id" + stats +
+            " c.id = u.id" + stats + ", c.parent_id, c.depth" +
             f" FROM categories c CROSS JOIN (SELECT {UNCATEGORIZED_ID_SQL} AS id) u"
             " WHERE c.deleted_at IS NULL AND c.merged_into_id IS NULL ORDER BY c.id"
         ).fetchall()
         out = []
         for r in rows:
             center = (r[4], r[5], r[6]) if r[4] is not None else None
-            out.append(CategoryInfo(r[0], r[1], r[2], r[3], center, r[7], bool(r[8]), int(r[9]), tuple(r[10] or ())))
+            out.append(CategoryInfo(r[0], r[1], r[2], r[3], center, r[7], bool(r[8]), int(r[9]), tuple(r[10] or ()),
+                                    r[11], r[12] or 1))
         return out
 
     def lock_categories(self) -> None:
@@ -105,13 +106,13 @@ class PgAnalysisStore:
         return self._conn.execute("SELECT coalesce(max(slot_index), 0) + 1 FROM categories").fetchone()[0]
 
     def create_category(self, name: str, description: str | None, slot_index: int, center,
-                        color_index: int) -> int | None:
+                        color_index: int, parent_id: int | None = None, depth: int = 1) -> int | None:
         """자리 번호가 이미 쓰였으면(겹칠 수 없음, 0011) 만들지 않고 None."""
         row = self._conn.execute(
             "INSERT INTO categories (name, description, depth, is_new, created_by_kind, slot_index,"
-            " center_x, center_y, center_z, color_index) VALUES (%s, %s, 1, true, 'ai', %s, %s, %s, %s, %s)"
+            " center_x, center_y, center_z, color_index, parent_id) VALUES (%s, %s, %s, true, 'ai', %s, %s, %s, %s, %s, %s)"
             " ON CONFLICT DO NOTHING RETURNING id",
-            (name, description, slot_index, center[0], center[1], center[2], color_index),
+            (name, description, depth, slot_index, center[0], center[1], center[2], color_index, parent_id),
         ).fetchone()
         return row[0] if row else None
 
@@ -134,6 +135,21 @@ class PgAnalysisStore:
             "SELECT count(*) FROM documents WHERE category_id = %s AND category_locked AND deleted_at IS NULL",
             (category_id,),
         ).fetchone()[0]
+
+    def list_category_documents(self, category_id: int, limit: int) -> list[tuple[int, str]]:
+        rows = self._conn.execute(
+            "SELECT id, coalesce(title, original_name, '') FROM documents WHERE category_id = %s"
+            " AND deleted_at IS NULL AND NOT category_locked ORDER BY id DESC LIMIT %s", (category_id, limit),
+        ).fetchall()
+        return [(r[0], r[1]) for r in rows]
+
+    def move_documents(self, document_ids: list[int], from_id: int, to_id: int) -> list[tuple[int, str | None]]:
+        rows = self._conn.execute(
+            "UPDATE documents SET category_id = %s, category_by = 'ai', row_version = row_version + 1,"
+            " updated_at = now() WHERE id = ANY(%s) AND category_id = %s AND NOT category_locked"
+            " AND deleted_at IS NULL RETURNING id, title", (to_id, list(document_ids), from_id),
+        ).fetchall()
+        return sorted((r[0], r[1]) for r in rows)
 
     # --- 별 자리 ---
 
@@ -170,12 +186,14 @@ class PgAnalysisStore:
         )
 
     def record_usage(self, job_id: int | None, account_id: int | None, purpose: str, model: str | None,
-                     input_tokens: int, output_tokens: int, duration_ms: int, estimated: bool) -> None:
+                     input_tokens: int, output_tokens: int, duration_ms: int, estimated: bool,
+                     at=None) -> None:
         self._conn.execute(
             "INSERT INTO ai_usage (job_id, account_id, purpose, model, input_tokens, output_tokens,"
-            " counted_tokens, duration_ms, estimated) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            " counted_tokens, duration_ms, estimated, at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s,"
+            " coalesce(%s, now()))",
             (job_id, account_id, purpose, model, input_tokens, output_tokens, input_tokens + output_tokens,
-             duration_ms, estimated),
+             duration_ms, estimated, at),
         )
 
     def append_audit(self, entry: AuditEntry) -> None:
