@@ -58,11 +58,12 @@ describe("fake api: versions", () => {
 
   it("records a version for each real change, newest first, and none for a lock-only change", async () => {
     const { api, doc } = setup();
-    expect((await api.listVersions(doc.id)).items.map((v) => v.version_no)).toEqual([1]);
+    // 버전 N 은 N 번째 변경 "전"의 모습이라, 아직 바뀐 것이 없으면 버전도 없다(서버와 같다)
+    expect((await api.listVersions(doc.id)).items).toEqual([]);
     const updated = await api.updateDocument(doc.id, { row_version: doc.row_version, title: "새 제목" });
     await api.updateDocument(doc.id, { row_version: updated.row_version, locks: { title: false } });
     const { items } = await api.listVersions(doc.id);
-    expect(items.map((v) => v.version_no)).toEqual([2, 1]);
+    expect(items.map((v) => v.version_no)).toEqual([1]);
     expect(items[0]).toMatchObject({ fields: ["title"], changed_by: { kind: "user", login_id: "owner" }, change_set_id: null });
   });
 
@@ -79,8 +80,9 @@ describe("fake api: versions", () => {
     const restored = await api.restoreVersion(doc.id, 1);
     expect(restored.title).toBe("원본 제목");
     const { items } = await api.listVersions(doc.id);
-    expect(items).toHaveLength(3);
+    expect(items).toHaveLength(2);
     expect(items[0].fields).toEqual(["title"]);
+    expect(restored.restore_notes).toEqual([]);
   });
 });
 

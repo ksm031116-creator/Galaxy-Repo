@@ -257,7 +257,7 @@ export function DocumentPage() {
           </dl>
           <dl>
             <InfoRow label={t("doc.reason")}>{doc.category_reason ?? <span className="text-t3">{t("doc.reasonEmpty")}</span>}</InfoRow>
-            {doc.quality_note && <InfoRow label={t("doc.info")}>{t("doc.qualityNote", { note: doc.quality_note })}</InfoRow>}
+            {doc.quality_note && <InfoRow label={t("doc.info")}>{t("doc.qualityNote", { note: t(`errors.${doc.quality_note}`, { defaultValue: doc.quality_note }) })}</InfoRow>}
           </dl>
         </aside>
       </div>

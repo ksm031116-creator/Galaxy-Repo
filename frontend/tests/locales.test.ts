@@ -42,6 +42,7 @@ describe("source code and locale files agree", () => {
   it("every translation key written in code exists in the Korean file", () => {
     const missing: string[] = [];
     for (const [path, text] of Object.entries(sources)) {
+      if (path.endsWith("/shared/api/errors.ts")) continue; // 서버 오류 코드 목록(문구 키가 아니다)
       for (const m of text.matchAll(literal)) if (!koKeys.has(m[1])) missing.push(`${path}: ${m[1]}`);
     }
     expect(missing).toEqual([]);
@@ -56,7 +57,10 @@ describe("source code and locale files agree", () => {
       ...["owner", "member"].map((s) => `team.role.${s}`),
       ...["member_daily_tokens", "team_daily_tokens", "per_request_tokens"].map((s) => `team.settings.${s}`),
       ...["notNumber", "tooSmall", "tooLarge", "perRequestOverMember", "memberOverTeam"].map((s) => `team.settings.errors.${s}`),
-      ...["analyze", "category_review", "reanalyze"].map((s) => `changes.kind.${s}`),
+      ...["analyze", "category_review", "revert", "reanalyze"].map((s) => `changes.kind.${s}`),
+      ...["document_analyzed", "category_reviewed", "change_set_reverted"].map((s) => `changes.summary.${s}`),
+      ...["uncategorized", "merged", "ancestor"].map((s) => `trash.categoryMoved.${s}`),
+      "versions.notes.version_category_missing",
       ...["user", "ai", "system"].map((s) => `audit.actorKind.${s}`),
       // 변경 로그 행동 코드는 점(.) 대신 밑줄(_)로 적는다
       ...AUDIT_ACTIONS.map((a) => `audit.actions.${a.replace(".", "_")}`),

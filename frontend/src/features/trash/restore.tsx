@@ -16,6 +16,9 @@ export async function restoreWithToast(api: Api, t: TFunction, id: number, title
         </Link>
       </span>,
     );
+    if (doc.restore_detail?.category_changed) {
+      toast.info(t(`trash.categoryMoved.${doc.restore_detail.reason ?? "uncategorized"}`, { defaultValue: t("trash.categoryMoved.uncategorized") }), { duration: Infinity, closeButton: true });
+    }
     return true;
   } catch (e) {
     toast.error(t(errorKey(codeOf(e))), { duration: Infinity, closeButton: true });

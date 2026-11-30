@@ -4,7 +4,7 @@ import { Hourglass, Orbit } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { FieldError, Input, Label } from "../../components/ui/input";
 import { useApi } from "../../shared/api/context";
-import { codeOf, errorKey, isNetworkError } from "../../shared/api/errors";
+import { codeOf, errorMessage, isNetworkError } from "../../shared/api/errors";
 import type { SessionResponse } from "../../shared/api/types";
 
 const MIN_PASSWORD = 8;
@@ -39,7 +39,7 @@ function useSubmit(run: (fail: (message: string) => void) => Promise<void>) {
     try {
       await run(setError);
     } catch (err) {
-      setError(isNetworkError(err) ? t("errors.network") : t(errorKey(codeOf(err))));
+      setError(isNetworkError(err) ? t("errors.network") : errorMessage(t, err));
     } finally {
       setBusy(false);
     }

@@ -93,19 +93,28 @@
       "bad_credentials": "The ID or password is wrong.",
       "pending": "The owner has not approved this account yet.",
       "rejected": "Your account request was rejected.",
-      "locked": "Too many failed attempts locked this account. Ask the owner.",
+      "locked": "Sign-in is paused for a moment. Try again shortly.",
       "id_taken": "That ID is already taken.",
-      "too_many_requests": "Too many requests. Try again later."
+      "too_many_requests": "Too many requests. Try again later.",
+      "login_id_invalid": "The ID must be 3-32 characters: letters, numbers, underscore, dot or hyphen.",
+      "mode_disabled": "This server runs without accounts, so this is not available.",
+      "locked_wait": "Sign-in is paused after a failure. Try again in {{seconds}} seconds."
     },
     "request": {
       "bad_host": "Accessed through a disallowed address.",
-      "bad_origin": "The request was rejected. Try reloading the page."
+      "bad_origin": "The request was rejected. Try reloading the page.",
+      "invalid": "The request is not in the right format.",
+      "missing_header": "The request was refused. Reload the page.",
+      "not_found": "No such address.",
+      "method_not_allowed": "This request is not allowed."
     },
     "document": {
       "not_found": "The item was not found. It may have been deleted.",
       "duplicate": "This item is already stored.",
       "in_trash": "This item is in the trash.",
-      "conflict": "It was changed elsewhere first."
+      "conflict": "It was changed elsewhere first.",
+      "busy": "It is being processed right now. Try again in a moment.",
+      "invalid": "A value for this document is not valid."
     },
     "job": {
       "not_found": "The job was not found."
@@ -125,19 +134,34 @@
       "unsupported": "Unsupported format; only the original was kept",
       "timeout": "Conversion took too long and was stopped",
       "failed": "Conversion failed",
-      "encrypted": "The file is password protected and could not be read"
+      "encrypted": "The file is password protected and could not be read",
+      "archive_too_large": "The archive is too large to read",
+      "corrupt": "The file is damaged and could not be read",
+      "encoding": "Could not detect the text encoding",
+      "error": "An error happened while converting",
+      "hwp_failed": "Could not convert the HWP file",
+      "hwpx_failed": "Could not convert the HWPX file",
+      "memory": "Conversion needed too much memory and stopped",
+      "scanned": "A scanned image document, so no text could be read",
+      "short": "Very little text could be read"
     },
     "fetch": {
-      "failed": "Could not fetch the article text"
+      "failed": "Could not fetch the article text",
+      "blocked": "This address cannot be fetched for safety",
+      "empty": "The fetched page has no body text",
+      "timeout": "Fetching took too long",
+      "too_large": "The page is too large to fetch"
     },
     "setup": {
       "bad_code": "The setup code is wrong."
     },
     "password": {
-      "too_short": "The password must be at least 8 characters."
+      "too_short": "The password must be at least 8 characters.",
+      "too_long": "The password is too long. Use 128 characters or fewer."
     },
     "account": {
-      "not_found": "Account not found."
+      "not_found": "Account not found.",
+      "invalid_state": "This request was already handled. Reload the list."
     },
     "change_set": {
       "already_reverted": "This change was already undone.",
@@ -148,7 +172,28 @@
     },
     "paper": {
       "no_open_access": "No free PDF is available, so only the paper details were saved",
-      "not_found": "The paper details could not be found"
+      "not_found": "The paper details could not be found",
+      "pdf_too_large": "The paper PDF is too large to download",
+      "rate_limited": "The paper service is limiting requests. Try again later",
+      "source_unavailable": "Could not reach the paper information service"
+    },
+    "cursor": {
+      "invalid": "The list position is not valid. Reload the page."
+    },
+    "search": {
+      "invalid": "The search text is not valid. It cannot be empty or too long."
+    },
+    "question": {
+      "invalid": "The question is not valid. It cannot be empty or too long."
+    },
+    "audit": {
+      "invalid": "The history filter is not valid."
+    },
+    "backup": {
+      "dump_failed": "Could not back up the database",
+      "invalid": "The backup file is not valid",
+      "not_found": "Backup not found",
+      "restore_failed": "Could not restore the backup"
     }
   },
   "home": {
@@ -601,7 +646,22 @@
       "account_requested": "Requested an account",
       "account_approved": "Approved an account",
       "account_rejected": "Rejected an account",
-      "settings_changed": "Changed settings"
+      "settings_changed": "Changed settings",
+      "document_converted": "Converted a document",
+      "document_version_restored": "Restored an earlier version",
+      "document_retried": "Retried conversion",
+      "document_reanalyze_requested": "Asked for a re-analysis",
+      "account_setup_completed": "Finished first setup",
+      "account_login_locked": "Sign-in was locked",
+      "change_set_reverted": "Undid an AI change set",
+      "category_reviewed": "Reviewed categories",
+      "paper_fetched": "Downloaded a paper PDF",
+      "paper_merged": "Merged paper details into an existing document",
+      "paper_metadata_only": "Saved paper details only",
+      "backup_created": "Created a backup",
+      "backup_requested": "Requested a backup",
+      "backup_restored": "Restored a backup",
+      "galaxy_relayout": "Rearranged the whole galaxy"
     },
     "filterLoginId": "Login ID",
     "toChanges": "See the change sets the AI made (undo)"
@@ -622,7 +682,12 @@
     "undo": "Undo",
     "emptyTitle": "The trash is empty",
     "emptyHelp": "Deleted documents collect here.",
-    "listLabel": "Trashed documents"
+    "listLabel": "Trashed documents",
+    "categoryMoved": {
+      "uncategorized": "The original category is gone, so it was restored as Uncategorized",
+      "merged": "The original category was merged into another one, so it was restored there",
+      "ancestor": "The original category is gone, so it was restored to its parent category"
+    }
   },
   "papers": {
     "title": "Paper details",
@@ -636,7 +701,7 @@
     "openAccess": "Open access",
     "closedAccess": "No free copy",
     "license": "Licence",
-    "noOpenAccessNotice": "Only freely available PDFs are downloaded. No free copy of this paper was found, so only its details were saved. Please upload the PDF yourself.",
+    "noOpenAccessNotice": "Only freely available PDFs are downloaded. No open copy was found, so only the details were saved. Please upload your own PDF. An uploaded PDF is stored as a new, separate document, not linked to this paper.",
     "uploadPdf": "Upload the PDF",
     "uploadInput": "PDF file to upload",
     "uploaded": "PDF uploaded. It will be processed as a new document."
@@ -648,7 +713,7 @@
     "none": "No versions yet",
     "byAi": "AI",
     "bySystem": "System",
-    "latest": "Latest",
+    "latest": "Just before",
     "compare": "Compare with now",
     "compareWith": "Compare version {{n}} with now",
     "restore": "Restore this version",
@@ -666,7 +731,11 @@
       "summary": "Summary",
       "keywords": "Keywords",
       "category": "Category",
-      "body": "Body"
+      "body": "Body",
+      "body_markdown": "Body"
+    },
+    "notes": {
+      "version_category_missing": "That version's category no longer exists, so it was restored as Uncategorized"
     }
   },
   "changes": {
@@ -679,14 +748,20 @@
     "kind": {
       "analyze": "Document analysis",
       "category_review": "Category review",
-      "reanalyze": "Re-analysis"
+      "reanalyze": "Re-analysis",
+      "revert": "Undo"
     },
     "items": "{{count}} items",
     "revert": "Undo",
     "alreadyReverted": "Undone ({{when}})",
     "reverted": "Undone",
     "confirmTitle": "Undo this change?",
-    "confirmBody": "{{count}} documents changed by the AI go back to how they were."
+    "confirmBody": "{{count}} documents changed by the AI go back to how they were.",
+    "summary": {
+      "document_analyzed": "AI organized a document",
+      "category_reviewed": "AI reviewed the categories",
+      "change_set_reverted": "A change set was undone"
+    }
   },
   "usage": {
     "title": "AI left today",

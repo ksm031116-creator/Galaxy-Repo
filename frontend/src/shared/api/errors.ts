@@ -47,6 +47,40 @@ export const ERROR_CODES = [
   "convert.failed",
   "convert.encrypted",
   "fetch.failed",
+  "document.busy",
+  "document.invalid",
+  "cursor.invalid",
+  "search.invalid",
+  "question.invalid",
+  "request.invalid",
+  "request.missing_header",
+  "request.not_found",
+  "request.method_not_allowed",
+  "auth.login_id_invalid",
+  "password.too_long",
+  "account.invalid_state",
+  "audit.invalid",
+  "auth.mode_disabled",
+  "backup.dump_failed",
+  "backup.invalid",
+  "backup.not_found",
+  "backup.restore_failed",
+  "convert.archive_too_large",
+  "convert.corrupt",
+  "convert.encoding",
+  "convert.error",
+  "convert.hwp_failed",
+  "convert.hwpx_failed",
+  "convert.memory",
+  "convert.scanned",
+  "convert.short",
+  "fetch.blocked",
+  "fetch.empty",
+  "fetch.timeout",
+  "fetch.too_large",
+  "paper.pdf_too_large",
+  "paper.rate_limited",
+  "paper.source_unavailable",
 ] as const;
 
 export type KnownErrorCode = (typeof ERROR_CODES)[number];
@@ -57,6 +91,15 @@ const known = new Set<string>(ERROR_CODES);
 export function errorKey(code: string | null | undefined): string {
   if (code && known.has(code)) return `errors.${code}`;
   return "errors.unknown";
+}
+
+/** 화면에 보일 오류 문장. 로그인 지연(auth.locked)은 기다릴 시간을 넣어 준다. */
+export function errorMessage(t: (key: string, options?: Record<string, unknown>) => string, error: unknown): string {
+  const code = codeOf(error);
+  if (code === "auth.locked" && error instanceof ApiError && typeof error.detail?.retry_after_seconds === "number") {
+    return t("errors.auth.locked_wait", { seconds: error.detail.retry_after_seconds });
+  }
+  return t(errorKey(code));
 }
 
 /** HTTP 상태만 있고 코드가 없을 때를 포함해 오류 하나를 코드로 바꾼다. */

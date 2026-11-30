@@ -93,19 +93,28 @@
       "bad_credentials": "아이디나 비밀번호가 맞지 않습니다.",
       "pending": "아직 소유자가 승인하지 않았습니다.",
       "rejected": "가입 요청이 거절되었습니다.",
-      "locked": "로그인에 여러 번 실패해 계정이 잠겼습니다. 소유자에게 문의하세요.",
+      "locked": "로그인을 잠시 막았습니다. 잠시 뒤 다시 해 보세요.",
       "id_taken": "이미 있는 아이디입니다.",
-      "too_many_requests": "요청이 너무 많습니다. 잠시 뒤 다시 해 보세요."
+      "too_many_requests": "요청이 너무 많습니다. 잠시 뒤 다시 해 보세요.",
+      "login_id_invalid": "아이디는 영문·숫자·밑줄·점·하이픈으로 3~32자여야 합니다.",
+      "mode_disabled": "이 서버는 계정 없이 쓰는 방식이라 쓸 수 없는 기능입니다.",
+      "locked_wait": "로그인에 실패해 잠시 막혔습니다. {{seconds}}초 뒤에 다시 해 보세요."
     },
     "request": {
       "bad_host": "허용되지 않은 주소로 접속했습니다.",
-      "bad_origin": "요청이 거절되었습니다. 화면을 새로 고쳐 보세요."
+      "bad_origin": "요청이 거절되었습니다. 화면을 새로 고쳐 보세요.",
+      "invalid": "요청 형식이 올바르지 않습니다.",
+      "missing_header": "요청이 거절되었습니다. 화면을 새로 고쳐 보세요.",
+      "not_found": "없는 주소입니다.",
+      "method_not_allowed": "허용되지 않는 요청입니다."
     },
     "document": {
       "not_found": "자료를 찾을 수 없습니다. 지워졌을 수 있습니다.",
       "duplicate": "이미 보관된 자료입니다.",
       "in_trash": "휴지통에 있는 자료입니다.",
-      "conflict": "다른 곳에서 먼저 고쳤습니다."
+      "conflict": "다른 곳에서 먼저 고쳤습니다.",
+      "busy": "지금 처리 중이라 바로 할 수 없습니다. 잠시 뒤 다시 해 보세요.",
+      "invalid": "자료에 넣은 값이 올바르지 않습니다."
     },
     "job": {
       "not_found": "작업을 찾을 수 없습니다."
@@ -125,19 +134,34 @@
       "unsupported": "지원하지 않는 형식이라 원본만 보관했습니다",
       "timeout": "변환 시간이 너무 오래 걸려 멈췄습니다",
       "failed": "변환에 실패했습니다",
-      "encrypted": "암호가 걸린 파일이라 읽지 못했습니다"
+      "encrypted": "암호가 걸린 파일이라 읽지 못했습니다",
+      "archive_too_large": "압축 파일 안의 내용이 너무 커서 읽지 않았습니다",
+      "corrupt": "파일이 깨져 있어 읽지 못했습니다",
+      "encoding": "글자 인코딩을 알아내지 못했습니다",
+      "error": "변환 중 오류가 났습니다",
+      "hwp_failed": "HWP 파일을 변환하지 못했습니다",
+      "hwpx_failed": "HWPX 파일을 변환하지 못했습니다",
+      "memory": "변환에 메모리가 너무 많이 필요해 멈췄습니다",
+      "scanned": "스캔한 이미지 문서라 글자를 읽지 못했습니다",
+      "short": "읽어 낸 글이 매우 짧습니다"
     },
     "fetch": {
-      "failed": "기사 본문을 가져오지 못했습니다"
+      "failed": "기사 본문을 가져오지 못했습니다",
+      "blocked": "안전을 위해 가져올 수 없는 주소입니다",
+      "empty": "가져온 페이지에 본문이 없습니다",
+      "timeout": "가져오는 데 시간이 너무 오래 걸렸습니다",
+      "too_large": "페이지가 너무 커서 가져오지 않았습니다"
     },
     "setup": {
       "bad_code": "설정 코드가 맞지 않습니다."
     },
     "password": {
-      "too_short": "비밀번호는 8자 이상이어야 합니다."
+      "too_short": "비밀번호는 8자 이상이어야 합니다.",
+      "too_long": "비밀번호가 너무 깁니다. 128자 이하로 넣어 주세요."
     },
     "account": {
-      "not_found": "계정을 찾을 수 없습니다."
+      "not_found": "계정을 찾을 수 없습니다.",
+      "invalid_state": "이미 처리된 가입 요청입니다. 목록을 새로 읽어 주세요."
     },
     "change_set": {
       "already_reverted": "이미 되돌린 변경입니다.",
@@ -148,7 +172,28 @@
     },
     "paper": {
       "no_open_access": "무료로 공개된 PDF가 없어 논문 정보만 저장했습니다",
-      "not_found": "논문 정보를 찾지 못했습니다"
+      "not_found": "논문 정보를 찾지 못했습니다",
+      "pdf_too_large": "논문 PDF가 너무 커서 내려받지 않았습니다",
+      "rate_limited": "논문 서비스가 잠시 요청을 막고 있습니다. 나중에 다시 시도해 보세요",
+      "source_unavailable": "논문 정보를 주는 서비스에 연결하지 못했습니다"
+    },
+    "cursor": {
+      "invalid": "목록 위치가 올바르지 않습니다. 화면을 새로 고쳐 보세요."
+    },
+    "search": {
+      "invalid": "검색어가 올바르지 않습니다. 비어 있거나 너무 길면 안 됩니다."
+    },
+    "question": {
+      "invalid": "질문이 올바르지 않습니다. 비어 있거나 너무 길면 안 됩니다."
+    },
+    "audit": {
+      "invalid": "변경 이력의 조건이 올바르지 않습니다."
+    },
+    "backup": {
+      "dump_failed": "데이터베이스를 백업하지 못했습니다",
+      "invalid": "백업 파일이 올바르지 않습니다",
+      "not_found": "백업을 찾을 수 없습니다",
+      "restore_failed": "백업을 되살리지 못했습니다"
     }
   },
   "home": {
@@ -601,7 +646,22 @@
       "account_requested": "가입을 요청했습니다",
       "account_approved": "가입을 승인했습니다",
       "account_rejected": "가입을 거절했습니다",
-      "settings_changed": "설정을 바꿨습니다"
+      "settings_changed": "설정을 바꿨습니다",
+      "document_converted": "자료를 변환했습니다",
+      "document_version_restored": "이전 버전으로 되돌렸습니다",
+      "document_retried": "변환을 다시 시도했습니다",
+      "document_reanalyze_requested": "다시 정리를 맡겼습니다",
+      "account_setup_completed": "최초 설정을 마쳤습니다",
+      "account_login_locked": "로그인이 잠겼습니다",
+      "change_set_reverted": "AI 변경 묶음을 되돌렸습니다",
+      "category_reviewed": "카테고리를 정리했습니다",
+      "paper_fetched": "논문 PDF를 받았습니다",
+      "paper_merged": "논문 정보를 기존 자료에 합쳤습니다",
+      "paper_metadata_only": "논문 정보만 저장했습니다",
+      "backup_created": "백업을 만들었습니다",
+      "backup_requested": "백업을 요청했습니다",
+      "backup_restored": "백업을 되살렸습니다",
+      "galaxy_relayout": "전체 구조를 다시 배치했습니다"
     },
     "filterLoginId": "아이디",
     "toChanges": "AI가 한 번에 한 변경 묶음 보기 (되돌리기)"
@@ -622,7 +682,12 @@
     "undo": "되돌리기",
     "emptyTitle": "휴지통이 비어 있습니다",
     "emptyHelp": "지운 자료가 여기에 모입니다.",
-    "listLabel": "휴지통 자료"
+    "listLabel": "휴지통 자료",
+    "categoryMoved": {
+      "uncategorized": "원래 카테고리가 없어져 '미분류'로 복원했습니다",
+      "merged": "원래 카테고리가 다른 카테고리에 합쳐져 그쪽으로 복원했습니다",
+      "ancestor": "원래 카테고리가 없어져 상위 카테고리로 복원했습니다"
+    }
   },
   "papers": {
     "title": "논문 정보",
@@ -636,7 +701,7 @@
     "openAccess": "무료 공개",
     "closedAccess": "공개본 없음",
     "license": "라이선스",
-    "noOpenAccessNotice": "무료로 공개된 PDF만 내려받습니다. 이 논문은 공개본을 찾지 못해 정보만 저장했습니다. 가지고 있는 PDF를 직접 올려 주세요.",
+    "noOpenAccessNotice": "무료로 공개된 PDF만 내려받습니다. 이 논문은 공개본을 찾지 못해 정보만 저장했습니다. 가지고 있는 PDF를 직접 올려 주세요. 직접 올린 PDF는 이 논문과 이어지지 않고 새 자료로 따로 저장됩니다.",
     "uploadPdf": "PDF 직접 올리기",
     "uploadInput": "올릴 PDF 파일",
     "uploaded": "PDF를 올렸습니다. 새 자료로 처리됩니다."
@@ -648,7 +713,7 @@
     "none": "아직 남은 버전이 없습니다",
     "byAi": "AI",
     "bySystem": "시스템",
-    "latest": "가장 최근",
+    "latest": "바로 전 모습",
     "compare": "지금과 견주기",
     "compareWith": "{{n}}번 버전과 지금 견주기",
     "restore": "이 버전으로 되돌리기",
@@ -666,7 +731,11 @@
       "summary": "요약",
       "keywords": "핵심 단어",
       "category": "카테고리",
-      "body": "본문"
+      "body": "본문",
+      "body_markdown": "본문"
+    },
+    "notes": {
+      "version_category_missing": "그 버전의 카테고리가 없어져 '미분류'로 되돌렸습니다"
     }
   },
   "changes": {
@@ -679,14 +748,20 @@
     "kind": {
       "analyze": "자료 정리",
       "category_review": "카테고리 정리",
-      "reanalyze": "다시 정리"
+      "reanalyze": "다시 정리",
+      "revert": "되돌림"
     },
     "items": "{{count}}건",
     "revert": "되돌리기",
     "alreadyReverted": "되돌림 ({{when}})",
     "reverted": "되돌렸습니다",
     "confirmTitle": "이 변경을 되돌릴까요?",
-    "confirmBody": "AI가 바꾼 자료 {{count}}건이 바꾸기 전 모습으로 돌아갑니다."
+    "confirmBody": "AI가 바꾼 자료 {{count}}건이 바꾸기 전 모습으로 돌아갑니다.",
+    "summary": {
+      "document_analyzed": "AI가 자료를 정리했습니다",
+      "category_reviewed": "AI가 카테고리를 손봤습니다",
+      "change_set_reverted": "변경 묶음을 되돌렸습니다"
+    }
   },
   "usage": {
     "title": "오늘 남은 AI",

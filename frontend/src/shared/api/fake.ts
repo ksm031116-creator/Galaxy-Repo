@@ -65,7 +65,9 @@ interface FakeAccount extends AccountItem {
 }
 
 interface VersionRecord {
-  version: Version;
+  /** fields 는 목록을 읽을 때 계산한다 */
+  version: Omit<Version, "fields">;
+  /** 바뀌기 전의 모습(서버와 같다) */
   snapshot: VersionSnapshot;
 }
 
@@ -198,7 +200,6 @@ export class FakeApi implements Api {
       ...rest,
     };
     this.documents.unshift(doc);
-    this.recordVersion(doc, ["title", "summary", "keywords", "category", "body"], { kind: "user", login_id: doc.uploaded_by?.login_id ?? null }, null);
     return doc;
   }
 
@@ -250,22 +251,26 @@ export class FakeApi implements Api {
     return structuredClone({ title: d.title, summary: d.summary, keywords: d.keywords, category: d.category, body_markdown: d.body_markdown });
   }
 
-  /** 지금 내용을 새 버전으로 남긴다(버전 번호는 1부터, 그 버전을 만든 직후의 모습) */
-  private recordVersion(d: DocumentDetail, fields: string[], by: Who, changeSetId: number | null): Version {
+  /** 바뀌기 전의 모습을 새 버전으로 남긴다(서버와 같다: 버전 N = N 번째 변경 전의 모습) */
+  private recordVersion(d: DocumentDetail, before: VersionSnapshot, by: Who, changeSetId: number | null): void {
     const list = this.versionLog.get(d.id) ?? [];
-    const version: Version = { version_no: list.length + 1, at: new Date().toISOString(), changed_by: by, fields, change_set_id: changeSetId };
-    list.push({ version, snapshot: this.snapshotOf(d) });
+    list.push({ version: { version_no: list.length + 1, at: new Date().toISOString(), changed_by: by, change_set_id: changeSetId }, snapshot: before });
     this.versionLog.set(d.id, list);
-    return version;
   }
 
-  private changedFields(before: VersionSnapshot, d: DocumentDetail): string[] {
+  /** 버전 하나의 바뀐 항목 = 그 버전의 모습과 그다음 모습(다음 버전 또는 지금)의 차이 */
+  private versionView(d: DocumentDetail, list: VersionRecord[], i: number): Version {
+    const next = list[i + 1]?.snapshot ?? this.snapshotOf(d);
+    return { ...list[i].version, fields: this.changedFields(list[i].snapshot, next) };
+  }
+
+  private changedFields(before: VersionSnapshot, d: Pick<VersionSnapshot, "title" | "summary" | "keywords" | "category" | "body_markdown">): string[] {
     const out: string[] = [];
     if (before.title !== d.title) out.push("title");
     if (before.summary !== d.summary) out.push("summary");
     if (JSON.stringify(before.keywords) !== JSON.stringify(d.keywords)) out.push("keywords");
     if (before.category?.id !== d.category?.id) out.push("category");
-    if (before.body_markdown !== d.body_markdown) out.push("body");
+    if (before.body_markdown !== undefined && d.body_markdown !== undefined && before.body_markdown !== d.body_markdown) out.push("body_markdown");
     return out;
   }
 
@@ -278,7 +283,7 @@ export class FakeApi implements Api {
     d.summary = s.summary;
     d.keywords = [...s.keywords];
     d.category = s.category ? this.refOf(s.category.id) : this.refOf(1);
-    d.body_markdown = s.body_markdown;
+    if (s.body_markdown !== undefined) d.body_markdown = s.body_markdown;
     d.row_version += 1;
     d.updated_at = new Date().toISOString();
   }
@@ -295,14 +300,14 @@ export class FakeApi implements Api {
       mutate(d);
       d.row_version += 1;
       d.updated_at = new Date().toISOString();
-      this.recordVersion(d, this.changedFields(snap, d), { kind: "ai", login_id: login }, id);
+      this.recordVersion(d, snap, { kind: "ai", login_id: login }, id);
     }
     const cs: FakeChangeSet = {
       id,
       kind,
       at: opts.at ?? new Date().toISOString(),
       actor: { kind: "ai", login_id: login, on_behalf_of: login },
-      summary: opts.summary ?? `자료 ${docIds.length}건 정리`,
+      summary: opts.summary ?? (kind === "category_review" ? "category.reviewed" : "document.analyzed"),
       item_count: docIds.length,
       reverted_at: null,
       before,
@@ -531,6 +536,7 @@ export class FakeApi implements Api {
     if (patch.row_version !== d.row_version) {
       throw new ApiError(409, "document.conflict", { current: structuredClone(d) });
     }
+    const before = this.snapshotOf(d);
     if (patch.title !== undefined) { d.title = patch.title; d.locks.title = true; }
     if (patch.summary !== undefined) { d.summary = patch.summary; d.locks.summary = true; }
     if (patch.keywords !== undefined) d.keywords = patch.keywords;
@@ -543,8 +549,7 @@ export class FakeApi implements Api {
     if (patch.locks) Object.assign(d.locks, patch.locks);
     d.row_version += 1;
     d.updated_at = new Date().toISOString();
-    const changed = this.changedFields(this.versionLog.get(d.id)?.at(-1)?.snapshot ?? this.snapshotOf(d), d);
-    if (changed.length > 0) this.recordVersion(d, changed, this.me(), null);
+    if (this.changedFields(before, d).length > 0) this.recordVersion(d, before, this.me(), null);
     this.logAudit("document.updated", this.docTarget(d));
     return structuredClone(d);
   }
@@ -774,7 +779,7 @@ export class FakeApi implements Api {
     d.deleted_at = null;
     this.purgeAt.delete(id);
     this.logAudit("document.restored", this.docTarget(d));
-    return structuredClone(d);
+    return { ...structuredClone(d), restore_detail: { category_changed: false, reason: null, original_category_id: null } };
   }
 
   async purgeTrash(id: number): Promise<void> {
@@ -790,15 +795,18 @@ export class FakeApi implements Api {
   async listVersions(id: number): Promise<{ items: Version[] }> {
     this.record("listVersions", id);
     this.mustFind(id);
-    return { items: structuredClone([...(this.versionLog.get(id) ?? [])].reverse().map((r) => r.version)) };
+    const d = this.mustFind(id);
+    const list = this.versionLog.get(id) ?? [];
+    return { items: structuredClone(list.map((_, i) => this.versionView(d, list, i)).reverse()) };
   }
 
   async getVersion(id: number, versionNo: number): Promise<VersionDetail> {
     this.record("getVersion", id, versionNo);
-    this.mustFind(id);
-    const rec = this.versionLog.get(id)?.find((r) => r.version.version_no === versionNo);
-    if (!rec) throw new ApiError(404, "version.not_found");
-    return structuredClone(rec);
+    const d = this.mustFind(id);
+    const list = this.versionLog.get(id) ?? [];
+    const i = list.findIndex((r) => r.version.version_no === versionNo);
+    if (i < 0) throw new ApiError(404, "version.not_found");
+    return structuredClone({ version: this.versionView(d, list, i), snapshot: list[i].snapshot });
   }
 
   async restoreVersion(id: number, versionNo: number): Promise<DocumentDetail> {
@@ -808,9 +816,9 @@ export class FakeApi implements Api {
     if (!rec) throw new ApiError(404, "version.not_found");
     const before = this.snapshotOf(d);
     this.applySnapshot(d, rec.snapshot);
-    this.recordVersion(d, this.changedFields(before, d), this.me(), null);
-    this.logAudit("document.updated", this.docTarget(d));
-    return structuredClone(d);
+    if (this.changedFields(before, d).length > 0) this.recordVersion(d, before, this.me(), null);
+    this.logAudit("document.version_restored", this.docTarget(d));
+    return { ...structuredClone(d), restore_notes: [] };
   }
 
   async listChangeSets(query: { limit?: number; cursor?: string } = {}): Promise<ChangeSetList> {
@@ -831,10 +839,10 @@ export class FakeApi implements Api {
       if (!d) continue;
       const before = this.snapshotOf(d);
       this.applySnapshot(d, snap);
-      this.recordVersion(d, this.changedFields(before, d), this.me(), null);
+      this.recordVersion(d, before, this.me(), null);
     }
     cs.reverted_at = new Date().toISOString();
-    this.logAudit("document.updated", null);
+    this.logAudit("change_set.reverted", null);
   }
 
   // ---- 순서 3: 토큰 한도와 사용량 ----

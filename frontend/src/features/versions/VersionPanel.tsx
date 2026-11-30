@@ -11,9 +11,10 @@ import { useLoad } from "../../shared/hooks";
 import type { DocumentDetail, Version } from "../../shared/api/types";
 import { compareWithCurrent } from "./compare";
 
-const FIELD_KEYS = ["title", "summary", "keywords", "category", "body"];
+const FIELD_KEYS = ["title", "summary", "keywords", "category", "body_markdown"];
 
 function fieldLabel(t: (k: string, o?: Record<string, unknown>) => string, f: string): string {
+  if (f === "body") return t("versions.field.body_markdown");
   return FIELD_KEYS.includes(f) ? t(`versions.field.${f}`) : f;
 }
 
@@ -58,8 +59,9 @@ export function VersionPanel({ doc, onRestored }: { doc: DocumentDetail; onResto
     if (!restoring) return;
     setBusy(true);
     try {
-      await api.restoreVersion(doc.id, restoring.version_no);
+      const restored = await api.restoreVersion(doc.id, restoring.version_no);
       toast.success(t("versions.restored", { n: restoring.version_no }));
+      for (const note of restored.restore_notes ?? []) toast.info(t(`versions.notes.${note.replaceAll(".", "_")}`, { defaultValue: note }), { duration: Infinity, closeButton: true });
       setRestoring(null);
       setComparing(null);
       await onRestored();
@@ -76,6 +78,7 @@ export function VersionPanel({ doc, onRestored }: { doc: DocumentDetail; onResto
   if (list.error && !list.data) return <p role="alert" className="text-sm text-danger">{t(errorKey(codeOf(list.error)))}</p>;
   const items = list.data?.items ?? [];
   if (items.length === 0) return <p className="text-sm text-t3">{t("versions.none")}</p>;
+  // 버전 N 은 N 번째 변경 "전"의 모습이라 지금 모습은 목록에 없다. 가장 위(최근)는 "바로 전 모습"이다.
   const newest = items[0].version_no;
 
   return (
@@ -102,12 +105,10 @@ export function VersionPanel({ doc, onRestored }: { doc: DocumentDetail; onResto
                   <GitCompare className="size-3.5" aria-hidden />
                   {t("versions.compare")}
                 </Button>
-                {v.version_no !== newest && (
-                  <Button size="sm" variant="secondary" onClick={() => setRestoring(v)} aria-label={t("versions.restoreFrom", { n: v.version_no })}>
-                    <RotateCcw className="size-3.5" aria-hidden />
-                    {t("versions.restore")}
-                  </Button>
-                )}
+                <Button size="sm" variant="secondary" onClick={() => setRestoring(v)} aria-label={t("versions.restoreFrom", { n: v.version_no })}>
+                  <RotateCcw className="size-3.5" aria-hidden />
+                  {t("versions.restore")}
+                </Button>
               </div>
               {comparing === v.version_no && <Compare doc={doc} version={v.version_no} />}
             </li>
