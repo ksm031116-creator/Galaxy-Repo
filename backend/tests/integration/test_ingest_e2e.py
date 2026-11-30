@@ -1,4 +1,6 @@
 """처음부터 끝까지(FastAPI 앱 + 진짜 PostgreSQL + 진짜 변환기 + 가짜 Embedder): 올리기 -> 변환 줄 한 번 -> 조각 확인."""
+import os
+
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
@@ -15,13 +17,15 @@ HEADERS = {"origin": "http://127.0.0.1:8000", "x-requested-with": "galaxy-archiv
 
 @pytest.fixture
 def system(migrated_url, tmp_path, monkeypatch):
-    monkeypatch.setenv("GA_EMBEDDER", "fake")
+    real = os.environ.get("GA_TEST_MODELS_DIR")  # 지정하면 진짜 모델로 한 번 돌려 본다(수동 확인용)
+    if not real:
+        monkeypatch.setenv("GA_EMBEDDER", "fake")
     with psycopg.connect(migrated_url) as c:
         c.execute("DELETE FROM documents")
         c.execute("DELETE FROM jobs")
         c.execute("DELETE FROM app_settings")
         c.commit()
-    env = {"DATABASE_URL": migrated_url, "ORIGINALS_DIR": str(tmp_path / "orig"), "MODELS_DIR": str(tmp_path / "m")}
+    env = {"DATABASE_URL": migrated_url, "ORIGINALS_DIR": str(tmp_path / "orig"), "MODELS_DIR": real or str(tmp_path / "m")}
     container = build_container(load_settings(env))
     client = TestClient(create_app(container), base_url="http://127.0.0.1:8000")
     worker = build_worker(container.settings, container)
