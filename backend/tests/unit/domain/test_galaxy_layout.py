@@ -4,6 +4,9 @@ import random
 import pytest
 
 from app.domain.galaxy_layout import (
+    DEFAULT_RADIUS,
+    PENDING_RING_RADIUS,
+    PENDING_RING_SPREAD,
     category_center,
     pending_position,
     project_embedding,

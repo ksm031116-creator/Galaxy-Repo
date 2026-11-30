@@ -6,8 +6,8 @@
   임베딩은 자기 자신의 길이로 나눠(단위 벡터) 투영하고 tanh(v / 1.5)로 (-1, 1)에 누른다.
   "지금 있는 자료 중 최댓값"은 쓰지 않는다.
 - 별 위치 = 중심 + 반지름 x (a, 0.25 x b, c). 위아래는 납작하게 줄인다. 기본 반지름 40.
-- 임베딩이 없거나 비었거나 전부 0이면 자료 번호의 SHA-256에서 세 수를 만든다.
-- "처리 중" 자리: 반지름 500 +- 40 의 바깥 고리, 높이 +- 10. 자료 번호로 계산하고 저장하지 않는다.
+- 임베딩이 없거나 비었거나 NaN/무한대를 품거나 길이가 0이거나 유한하지 않으면 자료 번호의 SHA-256에서 세 수를 만든다.
+- "처리 중" 자리: 반지름 1000 +- 40 의 바깥 고리, 높이 +- 10. 자료 번호로 계산하고 저장하지 않는다.
 - 자료 번호는 int/str 어느 쪽이든 str()로 같게 다룬다.
 표준 라이브러리만 쓴다.
 """
@@ -28,7 +28,7 @@ DEFAULT_RADIUS = 40.0
 FLATTEN = 0.25
 SQUASH_SCALE = 1.5
 PROJECTION_SEED = 42
-PENDING_RING_RADIUS = 500.0
+PENDING_RING_RADIUS = 1000.0  # 카테고리 200개(자리 199, 반지름 약 846 + 별 40)까지 고리 안쪽(960) 밖으로 나가지 않는다
 PENDING_RING_SPREAD = 40.0
 PENDING_HEIGHT = 10.0
 
@@ -52,9 +52,11 @@ def project_embedding(embedding: Sequence[float]) -> Point:
     """임베딩을 고정된 투영표로 세 수로 줄이고 tanh로 (-1, 1)에 누른다."""
     if not embedding:
         raise ValueError("embedding is empty")
+    if not all(math.isfinite(v) for v in embedding):
+        raise ValueError("embedding is not finite")
     norm = math.sqrt(sum(v * v for v in embedding))
-    if norm == 0.0:
-        raise ValueError("embedding is zero")
+    if norm == 0.0 or not math.isfinite(norm):
+        raise ValueError("embedding is zero or its norm is not finite")
     rows = _matrix(len(embedding))
     a, b, c = (math.tanh(sum(w * v for w, v in zip(row, embedding)) / norm / SQUASH_SCALE) for row in rows)
     return (a, b, c)
@@ -67,8 +69,11 @@ def _hash_floats(salt: str, key: object, n: int = 3) -> list[float]:
 
 
 def _unit_offsets(document_key: object, embedding: Sequence[float] | None) -> Point:
-    if embedding and any(embedding):
-        return project_embedding(embedding)
+    if embedding:
+        try:
+            return project_embedding(embedding)
+        except ValueError:
+            pass  # 0·NaN·무한대·너무 작거나 큰 임베딩은 없는 것으로 본다
     u = _hash_floats("star", document_key)
     a, b, c = (math.tanh((2.0 * x - 1.0) * 2.0) for x in u)
     return (a, b, c)
