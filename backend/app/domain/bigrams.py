@@ -1,7 +1,7 @@
 """한국어 친화 두 글자 묶음(bigram)과 키워드 점수 함수 (설계서 §8.2).
 
 결정 사항(설계가 비워 둔 부분):
-- 정리: NFKC, 소문자, 글자·숫자가 아닌 문자(문장부호·기호)는 공백으로 바꾼다.
+- 정리: NFKC, 소문자, 글자·숫자·결합 문자(L·N·M)가 아닌 문자(문장부호·기호)는 공백으로 바꾼다.
 - 경계 표시는 ``BOUNDARY``("␣", U+2423).
 - 저장용(`text_bigrams`)은 낱말마다 앞뒤에 경계를 붙여 끊는다. 한 글자 낱말은 ``␣법``, ``법␣`` 둘.
 - 검색어용(`query_bigrams`)은 한 글자 낱말이면 ``␣법`` 하나만 만든다.
@@ -25,7 +25,7 @@ WHOLE_WORD_BONUS = 0.1
 def normalize_text(text: str) -> str:
     """NFKC, 소문자, 문장부호 제거(공백으로), 공백 정리."""
     folded = unicodedata.normalize("NFKC", text).lower()
-    cleaned = "".join(ch if (ch.isalnum() or ch.isspace()) else " " for ch in folded)
+    cleaned = "".join(ch if (unicodedata.category(ch)[0] in "LNM" or ch.isspace()) else " " for ch in folded)
     return " ".join(cleaned.split())
 
 

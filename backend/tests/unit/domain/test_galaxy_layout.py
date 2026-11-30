@@ -4,6 +4,9 @@ import random
 import pytest
 
 from app.domain.galaxy_layout import (
+    DEFAULT_RADIUS,
+    PENDING_RING_RADIUS,
+    PENDING_RING_SPREAD,
     category_center,
     pending_position,
     project_embedding,
@@ -114,3 +117,31 @@ def test_pending_position_deterministic_and_outside_categories():
 
 def test_pending_position_int_and_str_same():
     assert pending_position(5) == pending_position("5")
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), -float("inf")])
+def test_non_finite_embedding_falls_back_to_hash(bad):
+    c = category_center(1)
+    pos = star_position(c, "x", [0.1, bad, 0.3])
+    assert all(math.isfinite(v) for v in pos)
+    assert pos == star_position(c, "x", None)
+
+
+def test_tiny_embedding_falls_back_to_hash():
+    c = category_center(1)
+    assert star_position(c, "x", [1e-200] * 5) == star_position(c, "x", None)
+
+
+def test_huge_embedding_overflowing_norm_falls_back_to_hash():
+    c = category_center(1)
+    assert star_position(c, "x", [1e200] * 5) == star_position(c, "x", None)
+
+
+def test_pending_ring_clears_up_to_200_categories():
+    inner = PENDING_RING_RADIUS - PENDING_RING_SPREAD
+    for slot in range(200):
+        x, _, z = category_center(slot)
+        assert math.hypot(x, z) + DEFAULT_RADIUS < inner, slot
+    for i in range(50):
+        x, _, z = pending_position(f"doc-{i}")
+        assert math.hypot(x, z) >= inner

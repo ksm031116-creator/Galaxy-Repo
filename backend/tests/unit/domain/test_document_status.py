@@ -56,7 +56,8 @@ def test_retry_analysis_from_failed_and_done():
 @pytest.mark.parametrize(
     "a,b",
     [(S.QUEUED, S.DONE), (S.QUEUED, S.ANALYZING), (S.CONVERTING, S.DONE),
-     (S.DONE, S.CONVERTING), (S.INDEXING, S.QUEUED), (S.DONE, S.DONE)],
+     (S.DONE, S.CONVERTING), (S.DONE, S.DONE), (S.ANALYZING, S.QUEUED),
+     (S.QUEUED, S.INDEXING)],
 )
 def test_forbidden_transitions(a, b):
     assert not can_transition(a, b)
@@ -122,3 +123,30 @@ def test_ingest_retry_delays():
     assert retry_delay_seconds(3) is None
     with pytest.raises(ValueError):
         retry_delay_seconds(0)
+
+
+def _walk(path):
+    for a, b in zip(path, path[1:]):
+        assert can_transition(a, b), f"{a.value} -> {b.value}"
+
+
+def test_retry_sequence_after_failed_conversion_attempts():
+    # 변환 실패 -> 30초 뒤 재시도 -> 다시 실패 -> 120초 뒤 재시도 -> 성공
+    _walk([S.QUEUED, S.CONVERTING, S.CONVERTING, S.CONVERTING, S.INDEXING, S.ANALYZING, S.DONE])
+
+
+def test_retry_when_job_requeued_while_converting_or_indexing():
+    _walk([S.QUEUED, S.CONVERTING, S.QUEUED, S.CONVERTING])
+    _walk([S.QUEUED, S.CONVERTING, S.INDEXING, S.QUEUED, S.CONVERTING, S.INDEXING])
+
+
+def test_restart_recovery_requeues_running_jobs():
+    for stuck in (S.CONVERTING, S.INDEXING):
+        assert can_transition(stuck, S.QUEUED)
+    assert can_transition(S.INDEXING, S.CONVERTING)
+
+
+def test_job_given_up_without_running_fails_the_document():
+    assert can_transition(S.QUEUED, S.CONVERT_FAILED)
+    assert can_transition(S.CONVERTING, S.CONVERT_FAILED)
+    assert can_transition(S.INDEXING, S.CONVERT_FAILED)

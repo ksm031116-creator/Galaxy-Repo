@@ -4,6 +4,12 @@
 - 변환에 실패해도 상태는 indexing -> analyzing을 거친다(메타 조각 색인과 파일 이름만으로 한 AI 정리).
   마지막에만 `final_status(convert_failed=True, ...)`로 convert_failed가 된다.
 - 변환 줄이 끝내 포기한 경우를 위해 converting/indexing -> convert_failed도 허용한다.
+- 재시도와 재시작 복구(§5.1): 변환 줄 작업이 실패해 30초·2분 뒤 다시 돌 때 문서는 converting에 머문다
+  (converting -> converting). 워커가 시작되며 running 작업을 queued로 되돌릴 때 문서가 converting/indexing에
+  있으면 queued로 돌아가거나(-> queued) 다시 변환을 시작한다(indexing -> converting).
+  실행 한 번 없이 포기한 작업은 queued -> convert_failed.
+- **convert_failed는 파일 이름으로 검색되는 상태이므로, 처리기는 convert_failed로 바꾸기 전에 메타 조각(ord 0)을
+  먼저 만들어 두어야 한다.**
 - 다시 정리(-> analyzing)와 다시 변환(-> queued)은 done/ai_failed/convert_failed에서 허용한다.
 - 검색 가능 상태: analyzing, waiting_ai, done, convert_failed, ai_failed (색인이 끝난 뒤).
 - 시도 횟수: 꺼내는 순간 +1. +1한 값이 3을 넘으면 실행하지 않고 failed (그래서 최대 3번 실행).
@@ -46,9 +52,9 @@ class InvalidTransition(ValueError):
 S = DocumentStatus
 _RERUN = frozenset({S.QUEUED, S.ANALYZING})
 _DOC_TRANSITIONS: dict[S, frozenset[S]] = {
-    S.QUEUED: frozenset({S.CONVERTING}),
-    S.CONVERTING: frozenset({S.INDEXING, S.CONVERT_FAILED}),
-    S.INDEXING: frozenset({S.ANALYZING, S.WAITING_AI, S.CONVERT_FAILED}),
+    S.QUEUED: frozenset({S.CONVERTING, S.CONVERT_FAILED}),
+    S.CONVERTING: frozenset({S.CONVERTING, S.INDEXING, S.QUEUED, S.CONVERT_FAILED}),
+    S.INDEXING: frozenset({S.CONVERTING, S.QUEUED, S.ANALYZING, S.WAITING_AI, S.CONVERT_FAILED}),
     S.ANALYZING: frozenset({S.WAITING_AI, S.DONE, S.AI_FAILED, S.CONVERT_FAILED}),
     S.WAITING_AI: frozenset({S.ANALYZING, S.AI_FAILED, S.DONE, S.CONVERT_FAILED}),
     S.DONE: _RERUN,

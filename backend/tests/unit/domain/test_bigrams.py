@@ -130,3 +130,18 @@ def test_score_is_finite_when_df_exceeds_total():
     text, grams = _chunk("브랜드")
     df = {g: 999 for g in grams}
     assert math.isfinite(keyword_score("브랜드", text, grams, df, 5))
+
+
+def test_combining_marks_stay_inside_words():
+    assert tokenize("नमस्ते दुनिया") == ["नमस्ते", "दुनिया"]
+    assert tokenize("สวัสดี") == ["สวัสดี"]
+    assert normalize_text("café") == "café"
+
+
+def test_korean_english_fullwidth_and_nfd_hangul_unchanged():
+    import unicodedata
+
+    assert tokenize("한글, Hello!") == ["한글", "hello"]
+    assert tokenize("ＡＢＣ　１２３") == ["abc", "123"]
+    nfd = unicodedata.normalize("NFD", "한글")
+    assert tokenize(nfd) == ["한글"]
