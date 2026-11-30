@@ -1,0 +1,105 @@
+/* 디자인 토큰 (docs/DESIGN_REFERENCE.md 3장). 다크가 기본, 라이트는 최소만. */
+:root {
+  color-scheme: dark;
+  --bg-0: #07070b;
+  --bg-1: #0d0d14;
+  --bg-2: #14141d;
+  --bg-3: #1b1b27;
+  --bg-4: #242434;
+  --overlay: rgb(0 0 0 / 0.6);
+
+  --border-subtle: rgb(255 255 255 / 0.06);
+  --border: rgb(255 255 255 / 0.1);
+  --border-strong: rgb(255 255 255 / 0.18);
+
+  --text-1: #ecedf4;
+  --text-2: #b4b6c6;
+  --text-3: #8b8ea3;
+  --text-disabled: #5d6076;
+  --text-on-accent: #ffffff;
+
+  --accent: #6b74e8;
+  --accent-hover: #7b83f0;
+  --accent-text: #a5abff;
+  --accent-soft: rgb(107 116 232 / 0.16);
+  --focus-ring: #a5abff;
+
+  --success: #3ecf8e;
+  --success-soft: rgb(62 207 142 / 0.14);
+  --warning: #f5b544;
+  --warning-soft: rgb(245 181 68 / 0.14);
+  --danger: #ff6b6b;
+  --danger-soft: rgb(255 107 107 / 0.14);
+  --info: #5ab4ff;
+  --info-soft: rgb(90 180 255 / 0.14);
+
+  --cat-1: #e69f00;
+  --cat-2: #56b4e9;
+  --cat-3: #00b386;
+  --cat-4: #f0e442;
+  --cat-5: #4c8dff;
+  --cat-6: #ff7a3d;
+  --cat-7: #e58fc4;
+  --cat-8: #a78bfa;
+  --cat-9: #b7c0cc;
+  --cat-10: #c9926b;
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 9999px;
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-md: 0 4px 16px rgb(0 0 0 / 0.45), 0 0 0 1px var(--border-subtle);
+  --shadow-lg: 0 16px 48px rgb(0 0 0 / 0.6), 0 0 0 1px var(--border);
+  --glow-accent: 0 0 0 1px var(--accent), 0 0 16px rgb(107 116 232 / 0.35);
+
+  --dur-fast: 100ms;
+  --dur-base: 160ms;
+  --dur-slow: 260ms;
+  --dur-camera: 700ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  --sidebar-w: 240px;
+  --topbar-h: 48px;
+  --row-h: 36px;
+  --panel-w: 360px;
+
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif;
+  --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg-0: #fafafc;
+  --bg-1: #f3f3f8;
+  --bg-2: #ffffff;
+  --bg-3: #ececf3;
+  --bg-4: #e1e1ec;
+  --overlay: rgb(20 20 30 / 0.4);
+  --border-subtle: rgb(0 0 0 / 0.06);
+  --border: rgb(0 0 0 / 0.12);
+  --border-strong: rgb(0 0 0 / 0.22);
+  --text-1: #14141d;
+  --text-2: #3d3f52;
+  --text-3: #5d6076;
+  --accent: #4f58d6;
+  --accent-hover: #4349c2;
+  --accent-text: #4349c2;
+  --focus-ring: #4f58d6;
+  --success: #12805a;
+  --warning: #8a5a00;
+  --danger: #c8302f;
+  --info: #1d6fb8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+    --dur-slow: 0ms;
+    --dur-camera: 0ms;
+  }
+}
