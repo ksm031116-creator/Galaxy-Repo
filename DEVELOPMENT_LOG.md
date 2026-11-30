@@ -22,8 +22,8 @@
 
 | 명령 | 결과 |
 |---|---|
-| `GA_LANE=ai scripts/test.sh build-test` 뒤 `unit` | 518 passed |
-| `GA_LANE=ai scripts/test.sh integration` | 103 passed (처음부터 끝까지 시험 2개 포함) |
+| `GA_LANE=ai scripts/test.sh build-test` 뒤 `unit` | 670 passed (main의 계정 작업까지 합친 뒤) |
+| `GA_LANE=ai scripts/test.sh integration` | 113 passed (처음부터 끝까지 시험 2개 포함) |
 | `GA_LANE=ai scripts/test.sh lint` | Contracts: 4 kept, 0 broken |
 | `GA_LANE=ai scripts/test.sh fr20` | hit@5 20/20, 짧은 검색어 5/5 |
 | `GA_IMAGE=galaxy-archive-app-ai API_PUBLIC_PORT=8012 docker compose -p ga-ai up -d --build` | db·api·worker 모두 healthy (기본 프로젝트·이미지는 건드리지 않음) |
