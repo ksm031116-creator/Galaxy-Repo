@@ -7,5 +7,98 @@
     "ok": "서버가 정상으로 켜져 있습니다",
     "degraded": "서버는 켜졌지만 데이터베이스에 연결되지 않았습니다",
     "unreachable": "서버에 연결할 수 없습니다"
+  },
+  "galaxy": {
+    "title": "은하",
+    "loading": "은하를 불러오는 중…",
+    "error": "은하를 불러오지 못했습니다",
+    "retry": "다시 시도",
+    "empty": "아직 자료가 없습니다. 자료를 넣으면 별이 생깁니다.",
+    "noWebgl": "이 환경에서는 은하 보기를 쓸 수 없어요. 목록으로 볼게요.",
+    "contextLost": "그래픽 연결이 끊겼습니다. 목록으로 바꿔 보여 드립니다.",
+    "viewList": "항목 목록으로 보기",
+    "viewGalaxy": "은하로 보기",
+    "canvasLabel": "은하 화면. 방향키로 돌리고 플러스와 마이너스로 확대하며 0으로 처음 위치로 돌아갑니다. 같은 내용은 항목 목록으로 볼 수 있습니다.",
+    "search": {
+      "placeholder": "은하 안에서 검색",
+      "label": "은하 안 검색",
+      "matches": "{{count}}건 일치",
+      "none": "일치하는 자료가 없습니다",
+      "clear": "검색어 지우기",
+      "error": "검색에 실패했습니다"
+    },
+    "panel": {
+      "summaryTitle": "은하 요약",
+      "total": "전체 자료",
+      "recent": "최근 7일 추가",
+      "pending": "처리 중",
+      "categories": "카테고리별 개수",
+      "hint": "별을 누르면 자세한 내용이 여기에 나옵니다.",
+      "close": "닫기",
+      "openDocument": "문서 열기",
+      "category": "카테고리",
+      "status": "상태",
+      "summary": "요약",
+      "noSummary": "아직 요약이 없습니다",
+      "loadingDoc": "불러오는 중…",
+      "docError": "자세한 내용을 불러오지 못했습니다"
+    },
+    "status": {
+      "queued": "대기 중",
+      "converting": "변환 중",
+      "indexing": "색인 중",
+      "analyzing": "AI 정리 중",
+      "waiting_ai": "AI 대기",
+      "done": "정리 완료",
+      "convert_failed": "변환 실패",
+      "ai_failed": "정리 실패",
+      "pending": "처리 중"
+    },
+    "legend": {
+      "title": "범례",
+      "colorHelp": "색 = 카테고리",
+      "brightHelp": "밝고 큰 별일수록 최근에 넣은 자료",
+      "tier0": "7일 이내",
+      "tier1": "30일 이내",
+      "tier2": "1년 이내",
+      "tier3": "그 이상",
+      "pending": "속 빈 은회색 링 = 처리 중(분류 전)",
+      "other": "기타",
+      "hide": "{{name}} 숨기기",
+      "show": "{{name}} 다시 보이기",
+      "focus": "{{name}}만 강조"
+    },
+    "controls": {
+      "zoomIn": "확대",
+      "zoomOut": "축소",
+      "reset": "처음 위치",
+      "relayout": "다시 배치",
+      "relayoutConfirm": "모든 별의 위치를 새로 계산합니다. 지금의 모양은 달라집니다. 계속할까요?",
+      "relayoutRunning": "다시 배치하는 중…",
+      "relayoutFailed": "다시 배치에 실패했습니다",
+      "bloom": "빛 번짐",
+      "bloomHelp": "켜면 더 화려하지만 느려질 수 있습니다",
+      "bloomAutoOff": "화면이 느려져 빛 번짐을 껐습니다"
+    },
+    "tooltip": {
+      "pending": "처리 중"
+    },
+    "fps": {
+      "title": "성능 측정",
+      "now": "지금",
+      "average": "평균 {{seconds}}초",
+      "min": "최저",
+      "stars": "별 {{count}}개",
+      "renderer": "그래픽",
+      "goal": "기준 {{target}}fps 이상",
+      "pass": "기준 충족",
+      "fail": "기준 미달",
+      "demoBadge": "시험 모드"
+    },
+    "list": {
+      "title": "항목 목록",
+      "caption": "은하의 별과 같은 자료를 카테고리별로 보여 줍니다",
+      "count": "{{count}}개"
+    }
   }
 }
