@@ -13,12 +13,15 @@ _FIELDS = (("title", "title"), ("summary", "summary"), ("keywords", "keywords"),
 
 
 def snapshot_of(doc: dict) -> dict:
-    return {
+    snap = {
         "title": doc.get("title"), "summary": doc.get("summary"), "keywords": list(doc.get("keywords") or []),
-        "category_id": doc.get("category_id"), "body_markdown": doc.get("markdown") or "",
+        "category_id": doc.get("category_id"),
         "locks": {"title": bool(doc.get("title_locked")), "summary": bool(doc.get("summary_locked")),
                   "category": bool(doc.get("category_locked"))},
     }
+    if "markdown" in doc:  # 본문을 모르는 쪽(AI 정리)이 만든 스냅샷에는 본문 칸을 넣지 않는다
+        snap["body_markdown"] = doc["markdown"] or ""
+    return snap
 
 
 def changed_fields(old: dict, new: dict) -> list[str]:

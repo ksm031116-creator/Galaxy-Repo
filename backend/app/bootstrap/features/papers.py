@@ -9,6 +9,7 @@ from app.adapters.outbound.backup.archiver import PgArchiver
 from app.adapters.outbound.papers.catalog import ARXIV_INTERVAL_SECONDS, HttpPaperCatalog, HttpPdfDownloader, Throttle
 from app.adapters.outbound.system.process import SubprocessRunner
 from app.application.backup.service import BackupService
+from app.application.documents.change_sets import ChangeSetService
 from app.application.documents.related import RelatedService
 from app.application.documents.versions import VersionService
 from app.application.ingest.indexing import Indexer
@@ -24,6 +25,7 @@ def wire(container) -> None:
     archiver = PgArchiver(s.database_url, s.originals_dir, os.environ.get("BACKUPS_DIR", "/data/backups"),
                           SubprocessRunner())
     container.provide("version_service", VersionService(uow))
+    container.provide("change_set_service", ChangeSetService(uow))
     container.provide("related_service", RelatedService(uow, lambda: embedder.model_name))
     container.provide("paper_intake", PaperIntake(uow))
     container.provide("paper_fetch_service", PaperFetchService(

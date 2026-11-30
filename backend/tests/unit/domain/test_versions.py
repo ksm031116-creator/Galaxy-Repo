@@ -58,3 +58,8 @@ def test_category_only_change_needs_no_reindex():
     old = {**snapshot_of(CURRENT), "category_id": 9}
     p = plan_restore(old, CURRENT, category_exists=True, uncategorized_id=1)
     assert p.changed == ["category"] and p.reindex_scope is None
+
+
+def test_snapshot_without_markdown_has_no_body_key():
+    s = snapshot_of({"title": "t", "category_id": 1})
+    assert "body_markdown" not in s and s["locks"] == {"title": False, "summary": False, "category": False}

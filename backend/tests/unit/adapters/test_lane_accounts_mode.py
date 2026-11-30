@@ -6,6 +6,7 @@ from app.adapters.inbound.http import audit, auth, documents, health, papers, re
 from app.adapters.inbound.http.app import create_app
 from app.application.audit.writer import Actor
 from app.application.backup.service import BackupService
+from app.application.documents.change_sets import ChangeSetService
 from app.application.documents.related import RelatedService
 from app.application.documents.service import DocumentService
 from app.application.documents.versions import VersionService
@@ -32,6 +33,7 @@ class World:
         c.provide("intake_service", IntakeService(uow, blobs))
         c.provide("document_service", DocumentService(uow, blobs))
         c.provide("version_service", VersionService(uow))
+        c.provide("change_set_service", ChangeSetService(uow))
         c.provide("related_service", RelatedService(uow, lambda: "m"))
         c.provide("paper_intake", PaperIntake(uow))
         c.provide("backup_service", BackupService(uow, FakeArchiver()))
@@ -48,7 +50,8 @@ class World:
 @pytest.mark.parametrize("method,path", [("post", "/api/papers"), ("get", "/api/documents/1/versions"),
                                          ("get", "/api/documents/1/versions/1"), ("get", "/api/documents/1/related"),
                                          ("post", "/api/documents/1/versions/1/restore"),
-                                         ("get", "/api/admin/backups"), ("post", "/api/admin/backups")])
+                                         ("get", "/api/admin/backups"), ("post", "/api/admin/backups"),
+                                         ("get", "/api/change-sets"), ("post", "/api/change-sets/1/revert")])
 def test_unauthenticated_requests_get_401(method, path):
     c = World().client()
     r = c.request(method, path, headers=POST, json={"url": "https://arxiv.org/abs/2401.00001"} if method == "post" else None)

@@ -12,6 +12,7 @@ from app.adapters.outbound.postgres.documents import (
     PgDocumentRepository, PgDocumentTextRepository, PgDocumentVersionRepository,
 )
 from app.adapters.outbound.postgres.jobs import PgJobRepository
+from app.adapters.outbound.postgres.change_sets import PgChangeSetRepository
 from app.adapters.outbound.postgres.papers import PgPaperRepository
 from app.adapters.outbound.postgres.related import PgRelatedRepository
 from app.adapters.outbound.postgres.versions import PgVersionReadRepository
@@ -29,6 +30,7 @@ REPOSITORY_FACTORIES: dict = {
     "categories_read": PgCategoriesReadRepository,
     "settings_read": PgSettingsReadRepository,
     "versions_read": PgVersionReadRepository,
+    "change_sets": PgChangeSetRepository,
     "papers": PgPaperRepository,
     "related": PgRelatedRepository,
     "accounts": PgAccountRepository,

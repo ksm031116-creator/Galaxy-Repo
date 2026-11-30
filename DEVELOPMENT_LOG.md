@@ -294,3 +294,9 @@
 
 - 진짜 서버와 연결해 보지 못했다. 버전의 `fields` 값 이름(title, summary, keywords, category, body)과 논문 PDF를 "그 논문에 붙이는" 요청은 계약에 없어 화면이 정했다(PDF는 일반 업로드로 새 자료가 된다).
 - 2D 보기는 SVG라 별이 수만 개이면 느릴 수 있다(화면 밖과 너무 작은 점은 그리지 않는다).
+
+### AI 작업 묶음 되돌리기 (FR72, versions-papers-related-backup 레인 추가)
+
+- `GET /api/change-sets`(AI 묶음만, 최근 순, 종류·시각·행위자·요약 코드·항목 수·`reverted_at`), `POST /api/change-sets/{id}/revert`(204, 두 번째는 409 `change_set.already_reverted`). 규칙은 `domain/change_sets.py`: 지금 값이 AI가 쓴 값이고 잠기지 않았을 때만 `change_items`의 이전 값으로 되돌리고(자료의 제목·요약·핵심 단어·카테고리·이유, 카테고리 이름 바꾸기·합치기 풀기), 그사이 사람이 고치거나 잠근 칸은 건너뛴다(변경 로그 `skipped`에 이유). 한 트랜잭션 안에서 자료 버전 쌓기, `row_version` +1, 새 묶음(`kind=revert`)과 `change_set.reverted` 기록, 바뀐 자료의 `reindex(meta)`를 한다. AI가 새로 만든 카테고리는 지우지 않는다(`kept`).
+- AI 정리가 쌓는 버전 스냅샷은 `domain.versions.snapshot_of` 로 만들어 잠금을 담는다(본문 칸은 넣지 않는다).
+- 시험: 단위 849, 통합 127(`test_change_sets_pg.py` 포함), lint, fr20 통과.
