@@ -53,16 +53,17 @@ describe("fake api: accounts", () => {
     await expect(api.setup({ setup_code: "wrong", password: "12345678" })).rejects.toMatchObject({ status: 400, code: "setup.bad_code" });
     await expect(api.setup({ setup_code: "SETUP-CODE", password: "1234567" })).rejects.toMatchObject({ code: "password.too_short" });
     await api.setup({ setup_code: "SETUP-CODE", password: "12345678" });
-    expect((await api.getSession()).setup_required).toBe(false);
-    await api.login({ login_id: "owner", password: "12345678" });
-    expect((await api.getSession()).user).toMatchObject({ login_id: "owner", role: "owner" });
+    // 설정이 끝나면 서버가 바로 로그인시킨다
+    const session = await api.getSession();
+    expect(session.setup_required).toBe(false);
+    expect(session.user).toMatchObject({ login_id: "owner", role: "owner" });
   });
 
   it("login reports each account state with its own code", async () => {
     const api = accountsMode();
     api.addAccount({ login_id: "wait", password: "pw-12345", status: "pending" });
     api.addAccount({ login_id: "no", password: "pw-12345", status: "rejected" });
-    api.addAccount({ login_id: "lock", password: "pw-12345", status: "locked" });
+    api.addAccount({ login_id: "lock", password: "pw-12345", status: "suspended" });
     api.addAccount({ login_id: "ok", password: "pw-12345" });
     const code = async (id: string, pw = "pw-12345") => api.login({ login_id: id, password: pw }).catch((e: ApiError) => e.code);
     expect(await code("ghost")).toBe("auth.bad_credentials");
@@ -93,14 +94,14 @@ describe("fake api: accounts", () => {
   it("only the owner may list and decide accounts; the list never contains passwords", async () => {
     const api = accountsMode();
     api.addAccount({ login_id: "owner", password: "pw-12345", role: "owner" });
-    const kim = api.addAccount({ login_id: "kim", password: "pw-12345", role: "member", status: "pending" });
+    const kim = api.addAccount({ login_id: "kim", password: "pw-12345", role: "member", status: "approved" });
     await api.login({ login_id: "kim", password: "pw-12345" }).catch(() => undefined);
     await expect(api.listAccounts()).rejects.toMatchObject({ status: 403, code: "auth.forbidden" });
     await api.login({ login_id: "owner", password: "pw-12345" });
     const { items } = await api.listAccounts();
     expect(JSON.stringify(items)).not.toContain("pw-12345");
     await api.approveAccount(kim.id);
-    expect(api.accounts.find((a) => a.id === kim.id)?.status).toBe("active");
+    expect(api.accounts.find((a) => a.id === kim.id)?.status).toBe("approved");
     await expect(api.rejectAccount(999)).rejects.toMatchObject({ status: 404, code: "account.not_found" });
   });
 });

@@ -7,11 +7,11 @@ import type { FakeApi } from "../src/shared/api/fake";
 
 function team(role: "owner" | "member"): FakeApi {
   const api = makeFake({ session: { mode: "accounts", setup_required: false, user: { id: 1, login_id: role === "owner" ? "owner" : "kim", role } } });
-  api.addAccount({ login_id: "owner", role: "owner", status: "active" });
-  api.addAccount({ login_id: "kim", role: "member", status: "active" });
+  api.addAccount({ login_id: "owner", role: "owner", status: "approved" });
+  api.addAccount({ login_id: "kim", role: "member", status: "approved" });
   api.addAccount({ login_id: "park", status: "pending" });
   api.addAccount({ login_id: "choi", status: "rejected" });
-  api.addAccount({ login_id: "lee", status: "locked" });
+  api.addAccount({ login_id: "lee", status: "suspended" });
   return api;
 }
 
@@ -21,9 +21,9 @@ describe("team management", () => {
     const pending = await screen.findByRole("list", { name: ko.team.pendingTitle });
     expect(within(pending).getByText("park")).toBeInTheDocument();
     expect(pending.querySelector('[data-status="pending"]')).toHaveTextContent(ko.team.status.pending);
-    const table = screen.getByRole("table");
+    const table = screen.getByRole("table", { name: ko.team.accountsTitle });
     expect(within(table).getByText("choi").closest("tr")).toHaveTextContent(ko.team.status.rejected);
-    expect(within(table).getByText("lee").closest("tr")).toHaveTextContent(ko.team.status.locked);
+    expect(within(table).getByText("lee").closest("tr")).toHaveTextContent(ko.team.status.suspended);
     expect(within(table).getByText("owner").closest("tr")).toHaveTextContent(ko.team.role.owner);
   });
 
@@ -32,8 +32,8 @@ describe("team management", () => {
     renderApp(api, "/team");
     await userEvent.click(await screen.findByRole("button", { name: `${ko.team.approve}: park` }));
     expect(await screen.findByText(ko.team.pendingEmpty)).toBeInTheDocument();
-    expect(api.accounts.find((a) => a.login_id === "park")?.status).toBe("active");
-    expect(within(screen.getByRole("table")).getByText("park").closest("tr")).toHaveTextContent(ko.team.status.active);
+    expect(api.accounts.find((a) => a.login_id === "park")?.status).toBe("approved");
+    expect(within(screen.getByRole("table", { name: ko.team.accountsTitle })).getByText("park").closest("tr")).toHaveTextContent(ko.team.status.approved);
   });
 
   it("rejects a request", async () => {

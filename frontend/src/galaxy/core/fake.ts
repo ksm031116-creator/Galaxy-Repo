@@ -69,7 +69,8 @@ export function generateFakeGalaxy(count: number, options: FakeOptions = {}): Ga
     let position: Vec3;
     if (pending) {
       const a = rng() * Math.PI * 2;
-      const r = 150 + rng() * 25;
+      // 서버 약속과 같게, 분류된 별들에서 아주 먼 고리(반지름 약 1000)에 놓는다
+      const r = 975 + rng() * 50;
       position = [Math.cos(a) * r, (rng() - 0.5) * 6, Math.sin(a) * r];
     } else {
       const s = cat.parent_id === null ? 9 : 6;
