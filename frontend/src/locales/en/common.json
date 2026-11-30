@@ -34,7 +34,8 @@
     "settings": "Settings",
     "comingSoon": "This screen is coming soon",
     "comingSoonHelp": "It will be available soon. For now you can add and find items from Home.",
-    "goHome": "Go home"
+    "goHome": "Go home",
+    "team": "Team"
   },
   "topbar": {
     "palette": "Search or open a command",
@@ -48,11 +49,9 @@
     "failedDocs": "{{count}} items could not be organized"
   },
   "session": {
-    "loginRequired": "Sign-in required",
-    "loginRequiredHelp": "This screen is not ready yet. Run the server in single-owner mode to use the app right away.",
-    "setupRequired": "First-time setup required",
-    "setupRequiredHelp": "The owner account must be created with the setup code first. This screen is not ready yet.",
-    "user": "Signed in as {{id}}"
+    "user": "Signed in as {{id}}",
+    "logout": "Log out",
+    "checking": "Checking your account…"
   },
   "status": {
     "queued": "Queued",
@@ -89,7 +88,13 @@
     },
     "auth": {
       "required": "Sign-in required.",
-      "forbidden": "You do not have permission to do this."
+      "forbidden": "You do not have permission to do this.",
+      "bad_credentials": "The ID or password is wrong.",
+      "pending": "The owner has not approved this account yet.",
+      "rejected": "Your account request was rejected.",
+      "locked": "Too many failed attempts locked this account. Ask the owner.",
+      "id_taken": "That ID is already taken.",
+      "too_many_requests": "Too many requests. Try again later."
     },
     "request": {
       "bad_host": "Accessed through a disallowed address.",
@@ -122,6 +127,15 @@
     },
     "fetch": {
       "failed": "Could not fetch the article text"
+    },
+    "setup": {
+      "bad_code": "The setup code is wrong."
+    },
+    "password": {
+      "too_short": "The password must be at least 8 characters."
+    },
+    "account": {
+      "not_found": "Account not found."
     }
   },
   "home": {
@@ -420,5 +434,132 @@
       "caption": "The same documents as the stars, grouped by category",
       "count": "{{count}}"
     }
+  },
+  "signin": {
+    "id": "Login ID",
+    "password": "Password",
+    "passwordHint": "At least 8 characters",
+    "submitting": "Working…",
+    "login": {
+      "title": "Log in",
+      "help": "Log in with your account.",
+      "submit": "Log in",
+      "toRegister": "No account? Request one"
+    },
+    "register": {
+      "title": "Request an account",
+      "help": "You can use the app after the owner approves your request.",
+      "submit": "Send request",
+      "toLogin": "Already have an account? Log in"
+    },
+    "setup": {
+      "title": "First-time setup",
+      "help": "Enter the setup code shown when the server first started and a password for the owner account.",
+      "code": "Setup code",
+      "submit": "Create owner account",
+      "done": "The owner account was created. Log in with ID {{id}}."
+    },
+    "pending": {
+      "title": "Waiting for approval",
+      "help": "Your request was sent. You can log in once the owner approves it.",
+      "back": "Back to log in"
+    }
+  },
+  "team": {
+    "title": "Team",
+    "help": "Approve or reject account requests and see account status.",
+    "forbidden": "Only the owner can see this page",
+    "forbiddenHelp": "Log in with the owner account to manage the team.",
+    "pendingTitle": "Account requests",
+    "pendingEmpty": "No pending requests",
+    "accountsTitle": "Accounts",
+    "approve": "Approve",
+    "reject": "Reject",
+    "approved": "Approved {{id}}",
+    "rejected": "Rejected {{id}}",
+    "colId": "Login ID",
+    "colRole": "Role",
+    "colStatus": "Status",
+    "colDate": "Requested",
+    "status": {
+      "pending": "Pending",
+      "active": "Active",
+      "rejected": "Rejected",
+      "locked": "Locked"
+    },
+    "role": {
+      "owner": "Owner",
+      "member": "Member"
+    }
+  },
+  "catpage": {
+    "title": "Categories",
+    "treeLabel": "Category tree",
+    "expand": "Expand",
+    "collapse": "Collapse",
+    "newBadge": "New",
+    "count": "{{count}} items",
+    "total": "{{count}} including sub-categories",
+    "selectPrompt": "Pick a category on the left to see its documents",
+    "docsOf": "Documents in {{name}}",
+    "empty": "No documents directly in this category",
+    "descendantsHint": "Documents in sub-categories show up when you select them ({{count}} including sub-categories)",
+    "noCategories": "No categories yet",
+    "noCategoriesHelp": "When you add documents, the AI creates categories and files them.",
+    "pathLabel": "Category path",
+    "reason": "Why this category"
+  },
+  "audit": {
+    "title": "History",
+    "help": "A record of who did what and when. It cannot be edited or deleted.",
+    "filterActor": "Who",
+    "filterAction": "What",
+    "filterDocument": "Document ID",
+    "all": "All",
+    "actorKind": {
+      "user": "Person",
+      "ai": "AI",
+      "system": "System"
+    },
+    "onBehalf": "Requested by: {{id}}",
+    "systemName": "System",
+    "more": "Show more",
+    "empty": "No records match",
+    "emptyHelp": "Change or clear the filters.",
+    "listLabel": "Change records",
+    "clearFilters": "Clear filters",
+    "actions": {
+      "document_created": "Added a document",
+      "document_updated": "Edited a document",
+      "document_deleted": "Moved a document to the trash",
+      "document_restored": "Restored a document",
+      "document_purged": "Permanently deleted a document",
+      "document_analyzed": "AI organized a document",
+      "category_created": "Created a category",
+      "category_merged": "Merged categories",
+      "category_renamed": "Renamed a category",
+      "account_requested": "Requested an account",
+      "account_approved": "Approved an account",
+      "account_rejected": "Rejected an account",
+      "settings_changed": "Changed settings"
+    }
+  },
+  "trash": {
+    "title": "Trash",
+    "help": "Deleted documents are removed for good after the retention period. Until then you can restore them.",
+    "daysLeft": "Deleted for good in {{count}} days",
+    "lastDay": "Deleted for good today",
+    "restore": "Restore",
+    "purge": "Delete permanently",
+    "purgeTitle": "Delete permanently?",
+    "purgeBody": "'{{title}}' will be deleted for good. This cannot be undone.",
+    "purgeConfirm": "Delete permanently",
+    "restored": "Restored '{{title}}'",
+    "open": "Open",
+    "purged": "Deleted permanently",
+    "undo": "Undo",
+    "emptyTitle": "The trash is empty",
+    "emptyHelp": "Deleted documents collect here.",
+    "listLabel": "Trashed documents"
   }
 }

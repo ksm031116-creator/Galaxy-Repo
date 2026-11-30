@@ -1,16 +1,20 @@
 import { useCallback, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, History, Home, KeyRound, Orbit, Search, Settings, Trash2, WifiOff, FolderTree, type LucideIcon } from "lucide-react";
+import { AlertTriangle, History, Home, LogOut, Orbit, Search, Settings, Trash2, Users, WifiOff, FolderTree, type LucideIcon } from "lucide-react";
+import { toast } from "sonner";
 import { Toaster } from "../components/ui/misc";
+import { Button } from "../components/ui/button";
+import { Skeleton } from "../components/ui/misc";
 import { Kbd } from "../components/ui/tooltip";
 import { cn } from "../lib/utils";
 import { useApi } from "../shared/api/context";
-import { errorKey } from "../shared/api/errors";
+import { codeOf, errorKey } from "../shared/api/errors";
 import { usePolling, useLoad } from "../shared/hooks";
 import { CommandPalette } from "./CommandPalette";
 import { useShortcuts } from "./useShortcuts";
-import { PlaceholderPage } from "../pages/PlaceholderPage";
+import { AuthGate } from "../features/auth/AuthGate";
+import { SessionProvider, isOwner, useSession } from "./session";
 
 interface NavItem {
   to: string;
@@ -27,6 +31,7 @@ const MAIN_NAV: NavItem[] = [
   { to: "/history", key: "history", icon: History },
   { to: "/trash", key: "trash", icon: Trash2 },
 ];
+const TEAM_NAV: NavItem = { to: "/team", key: "team", icon: Users };
 const BOTTOM_NAV: NavItem[] = [{ to: "/settings", key: "settings", icon: Settings }];
 
 function SideLink({ item }: { item: NavItem }) {
@@ -49,8 +54,16 @@ function SideLink({ item }: { item: NavItem }) {
   );
 }
 
-/** 전체 틀: 사이드바, 위쪽 바, 상태 안내, 본문. 세션과 서버 상태를 여기서 한 번만 확인한다. */
+/** 전체 틀. 세션(GET /api/session)을 한 번 읽어 모든 화면이 나눠 쓰게 한다. */
 export function AppShell() {
+  return (
+    <SessionProvider>
+      <Shell />
+    </SessionProvider>
+  );
+}
+
+function Shell() {
   const { t } = useTranslation();
   const api = useApi();
   const location = useLocation();
@@ -60,14 +73,29 @@ export function AppShell() {
 
   const status = useLoad(() => api.getStatus(), [api]);
   usePolling(status.reload, true);
-  const session = useLoad(() => api.getSession(), [api]);
+  const sessionState = useSession();
+  const session = { data: sessionState.session };
+
+  const logout = async () => {
+    try {
+      await api.logout();
+      await sessionState.reload();
+    } catch (e) {
+      toast.error(t(errorKey(codeOf(e))), { duration: Infinity, closeButton: true });
+    }
+  };
 
   const s = status.data;
   const processing = s?.documents.processing ?? 0;
   const serverDown = !!status.error && !s;
-  const needsAccount = session.data && session.data.mode === "accounts" && !session.data.user;
-  const needsSetup = session.data?.setup_required;
-  const current = [...MAIN_NAV, ...BOTTOM_NAV].find((n) => (n.end ? location.pathname === n.to : location.pathname.startsWith(n.to)));
+  const accountsMode = session.data?.mode === "accounts";
+  const needsAuth = !!session.data && accountsMode && (session.data.setup_required || !session.data.user);
+  const showTeam = accountsMode && isOwner(session.data);
+  const bottomNav = showTeam ? [TEAM_NAV, ...BOTTOM_NAV] : BOTTOM_NAV;
+  const current = [...MAIN_NAV, ...bottomNav].find((n) => (n.end ? location.pathname === n.to : location.pathname.startsWith(n.to)));
+
+  // 로그인 전에는 사이드바 없이 계정 화면만 보인다. 주소는 그대로라 로그인하면 원래 가려던 화면이 열린다.
+  if (needsAuth) return <AuthGate session={session.data!} reload={sessionState.reload} />;
 
   return (
     <div className="flex h-full min-w-[1024px] bg-bg0 text-t2">
@@ -84,13 +112,21 @@ export function AppShell() {
             <SideLink key={n.key} item={n} />
           ))}
           <div className="mt-auto flex flex-col gap-0.5">
-            {BOTTOM_NAV.map((n) => (
+            {bottomNav.map((n) => (
               <SideLink key={n.key} item={n} />
             ))}
           </div>
         </nav>
         {session.data?.user && (
-          <p className="mt-3 truncate px-2 font-mono text-xs text-t3">{t("session.user", { id: session.data.user.login_id })}</p>
+          <div className="mt-3 flex items-center gap-1 px-2">
+            <p className="min-w-0 flex-1 truncate font-mono text-xs text-t3">{t("session.user", { id: session.data.user.login_id })}</p>
+            {accountsMode && (
+              <Button variant="ghost" size="sm" onClick={() => void logout()}>
+                <LogOut className="size-3.5" aria-hidden />
+                {t("session.logout")}
+              </Button>
+            )}
+          </div>
         )}
       </aside>
 
@@ -136,12 +172,11 @@ export function AppShell() {
         )}
 
         <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto">
-          {needsSetup || needsAccount ? (
-            <PlaceholderPage
-              icon={KeyRound}
-              title={needsSetup ? t("session.setupRequired") : t("session.loginRequired")}
-              help={needsSetup ? t("session.setupRequiredHelp") : t("session.loginRequiredHelp")}
-            />
+          {sessionState.loading && !session.data ? (
+            <div className="space-y-3 p-6" aria-busy aria-label={t("session.checking")}>
+              <Skeleton className="h-8 w-1/3" />
+              <Skeleton className="h-40" />
+            </div>
           ) : (
             <Outlet />
           )}

@@ -161,6 +161,51 @@ export interface SessionResponse {
   user: { id: number; login_id: string; role: string } | null;
 }
 
+/** 계약에는 `pending` 예시만 있어, 오류 코드(auth.rejected, auth.locked)에서 나머지 상태를 정했다. */
+export type AccountStatus = "pending" | "active" | "rejected" | "locked";
+
+export interface AccountItem {
+  id: number;
+  login_id: string;
+  role: "owner" | "member";
+  status: AccountStatus;
+  created_at: string;
+}
+
+export interface Credentials {
+  login_id: string;
+  password: string;
+}
+
+export type ActorKind = "user" | "ai" | "system";
+
+export interface AuditEntry {
+  id: number;
+  at: string;
+  actor: { kind: ActorKind; login_id: string | null; on_behalf_of?: string | null };
+  action: string;
+  target: { type: string; id: number | null; title: string | null } | null;
+  detail: Record<string, unknown>;
+}
+
+export interface AuditQuery {
+  /** 계약에 값 종류가 없어 행위자 종류(user, ai, system)로 쓴다 */
+  actor?: ActorKind;
+  action?: string;
+  document_id?: number;
+  limit?: number;
+  cursor?: string;
+}
+
+export interface AuditList {
+  items: AuditEntry[];
+  next_cursor: string | null;
+}
+
+export interface TrashItem extends DocumentSummary {
+  purge_at: string;
+}
+
 /** 화면이 서버와 이야기하는 유일한 약속. 진짜(http)와 가짜(fake)가 같은 모양을 구현한다. */
 export interface Api {
   getStatus(): Promise<StatusResponse>;
@@ -179,4 +224,15 @@ export interface Api {
   requestAnswer(question: string): Promise<{ job_id: number }>;
   getJob(id: number): Promise<Job>;
   listCategories(): Promise<{ items: Category[] }>;
+  setup(input: { setup_code: string; password: string }): Promise<void>;
+  register(input: Credentials): Promise<void>;
+  login(input: Credentials): Promise<void>;
+  logout(): Promise<void>;
+  listAccounts(): Promise<{ items: AccountItem[] }>;
+  approveAccount(id: number): Promise<void>;
+  rejectAccount(id: number): Promise<void>;
+  listAudit(query?: AuditQuery): Promise<AuditList>;
+  listTrash(): Promise<{ items: TrashItem[] }>;
+  restoreTrash(id: number): Promise<DocumentDetail>;
+  purgeTrash(id: number): Promise<void>;
 }

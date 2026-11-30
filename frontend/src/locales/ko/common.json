@@ -34,7 +34,8 @@
     "settings": "설정",
     "comingSoon": "이 화면은 준비 중입니다",
     "comingSoonHelp": "곧 쓸 수 있게 됩니다. 지금은 홈에서 자료를 넣고 찾을 수 있습니다.",
-    "goHome": "홈으로"
+    "goHome": "홈으로",
+    "team": "팀 관리"
   },
   "topbar": {
     "palette": "검색 또는 명령 열기",
@@ -48,11 +49,9 @@
     "failedDocs": "정리하지 못한 자료가 {{count}}건 있습니다"
   },
   "session": {
-    "loginRequired": "로그인이 필요합니다",
-    "loginRequiredHelp": "이 화면은 아직 준비 중입니다. 서버를 한 명이 쓰는 모드로 켜면 바로 쓸 수 있습니다.",
-    "setupRequired": "최초 설정이 필요합니다",
-    "setupRequiredHelp": "설정 코드로 소유자 계정을 먼저 만들어야 합니다. 이 화면은 준비 중입니다.",
-    "user": "로그인한 계정: {{id}}"
+    "user": "로그인한 계정: {{id}}",
+    "logout": "로그아웃",
+    "checking": "계정 상태를 확인하는 중입니다"
   },
   "status": {
     "queued": "대기 중",
@@ -89,7 +88,13 @@
     },
     "auth": {
       "required": "로그인이 필요합니다.",
-      "forbidden": "이 작업을 할 권한이 없습니다."
+      "forbidden": "이 작업을 할 권한이 없습니다.",
+      "bad_credentials": "아이디나 비밀번호가 맞지 않습니다.",
+      "pending": "아직 소유자가 승인하지 않았습니다.",
+      "rejected": "가입 요청이 거절되었습니다.",
+      "locked": "로그인에 여러 번 실패해 계정이 잠겼습니다. 소유자에게 문의하세요.",
+      "id_taken": "이미 있는 아이디입니다.",
+      "too_many_requests": "요청이 너무 많습니다. 잠시 뒤 다시 해 보세요."
     },
     "request": {
       "bad_host": "허용되지 않은 주소로 접속했습니다.",
@@ -122,6 +127,15 @@
     },
     "fetch": {
       "failed": "기사 본문을 가져오지 못했습니다"
+    },
+    "setup": {
+      "bad_code": "설정 코드가 맞지 않습니다."
+    },
+    "password": {
+      "too_short": "비밀번호는 8자 이상이어야 합니다."
+    },
+    "account": {
+      "not_found": "계정을 찾을 수 없습니다."
     }
   },
   "home": {
@@ -420,5 +434,132 @@
       "caption": "은하의 별과 같은 자료를 카테고리별로 보여 줍니다",
       "count": "{{count}}개"
     }
+  },
+  "signin": {
+    "id": "아이디",
+    "password": "비밀번호",
+    "passwordHint": "8자 이상",
+    "submitting": "처리 중…",
+    "login": {
+      "title": "로그인",
+      "help": "계정으로 로그인해 주세요.",
+      "submit": "로그인",
+      "toRegister": "계정이 없나요? 가입 요청하기"
+    },
+    "register": {
+      "title": "가입 요청",
+      "help": "요청을 보내면 소유자가 승인한 뒤에 쓸 수 있습니다.",
+      "submit": "가입 요청 보내기",
+      "toLogin": "이미 계정이 있나요? 로그인"
+    },
+    "setup": {
+      "title": "최초 설정",
+      "help": "서버를 처음 켤 때 안내된 설정 코드와, 소유자 계정에 쓸 비밀번호를 넣어 주세요.",
+      "code": "설정 코드",
+      "submit": "소유자 계정 만들기",
+      "done": "소유자 계정을 만들었습니다. 아이디 {{id}} 로 로그인해 주세요."
+    },
+    "pending": {
+      "title": "승인을 기다리는 중",
+      "help": "가입 요청을 보냈습니다. 소유자가 승인하면 로그인할 수 있습니다.",
+      "back": "로그인 화면으로"
+    }
+  },
+  "team": {
+    "title": "팀 관리",
+    "help": "가입 요청을 승인하거나 거절하고, 계정 상태를 봅니다.",
+    "forbidden": "이 화면은 소유자만 볼 수 있습니다",
+    "forbiddenHelp": "팀 관리는 소유자 계정으로 로그인해야 열립니다.",
+    "pendingTitle": "가입 요청",
+    "pendingEmpty": "대기 중인 가입 요청이 없습니다",
+    "accountsTitle": "계정",
+    "approve": "승인",
+    "reject": "거절",
+    "approved": "{{id}} 계정을 승인했습니다",
+    "rejected": "{{id}} 계정을 거절했습니다",
+    "colId": "아이디",
+    "colRole": "역할",
+    "colStatus": "상태",
+    "colDate": "요청한 날",
+    "status": {
+      "pending": "승인 대기",
+      "active": "사용 중",
+      "rejected": "거절됨",
+      "locked": "잠김"
+    },
+    "role": {
+      "owner": "소유자",
+      "member": "팀원"
+    }
+  },
+  "catpage": {
+    "title": "카테고리",
+    "treeLabel": "카테고리 트리",
+    "expand": "펼치기",
+    "collapse": "접기",
+    "newBadge": "새로 생김",
+    "count": "{{count}}건",
+    "total": "하위 포함 {{count}}건",
+    "selectPrompt": "왼쪽에서 카테고리를 고르면 자료가 보입니다",
+    "docsOf": "{{name}}의 자료",
+    "empty": "이 카테고리에 바로 들어 있는 자료가 없습니다",
+    "descendantsHint": "하위 카테고리의 자료는 그 카테고리를 선택하면 보입니다 (하위 포함 {{count}}건)",
+    "noCategories": "아직 카테고리가 없습니다",
+    "noCategoriesHelp": "자료를 올리면 AI가 카테고리를 만들어 분류합니다.",
+    "pathLabel": "카테고리 경로",
+    "reason": "분류 이유"
+  },
+  "audit": {
+    "title": "변경 이력",
+    "help": "누가 언제 무엇을 했는지 남은 기록입니다. 고치거나 지울 수 없습니다.",
+    "filterActor": "누가",
+    "filterAction": "무슨 일",
+    "filterDocument": "자료 번호",
+    "all": "전체",
+    "actorKind": {
+      "user": "사람",
+      "ai": "AI",
+      "system": "시스템"
+    },
+    "onBehalf": "요청한 사람: {{id}}",
+    "systemName": "시스템",
+    "more": "더 보기",
+    "empty": "조건에 맞는 기록이 없습니다",
+    "emptyHelp": "필터를 바꾸거나 지워 보세요.",
+    "listLabel": "변경 기록",
+    "clearFilters": "필터 지우기",
+    "actions": {
+      "document_created": "자료를 추가했습니다",
+      "document_updated": "자료를 고쳤습니다",
+      "document_deleted": "자료를 휴지통으로 옮겼습니다",
+      "document_restored": "자료를 복원했습니다",
+      "document_purged": "자료를 완전히 지웠습니다",
+      "document_analyzed": "AI가 자료를 정리했습니다",
+      "category_created": "카테고리를 만들었습니다",
+      "category_merged": "카테고리를 합쳤습니다",
+      "category_renamed": "카테고리 이름을 바꿨습니다",
+      "account_requested": "가입을 요청했습니다",
+      "account_approved": "가입을 승인했습니다",
+      "account_rejected": "가입을 거절했습니다",
+      "settings_changed": "설정을 바꿨습니다"
+    }
+  },
+  "trash": {
+    "title": "휴지통",
+    "help": "지운 자료는 보관 기간이 지나면 완전히 지워집니다. 그 전에는 복원할 수 있습니다.",
+    "daysLeft": "{{count}}일 후 완전히 지워짐",
+    "lastDay": "오늘 완전히 지워짐",
+    "restore": "복원",
+    "purge": "완전히 지우기",
+    "purgeTitle": "완전히 지울까요?",
+    "purgeBody": "'{{title}}' 자료를 완전히 지웁니다. 되돌릴 수 없습니다.",
+    "purgeConfirm": "완전히 지우기",
+    "restored": "'{{title}}' 자료를 복원했습니다",
+    "open": "열어 보기",
+    "purged": "완전히 지웠습니다",
+    "undo": "되돌리기",
+    "emptyTitle": "휴지통이 비어 있습니다",
+    "emptyHelp": "지운 자료가 여기에 모입니다.",
+    "listLabel": "휴지통 자료"
   }
 }

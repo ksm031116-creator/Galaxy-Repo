@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Info, Search, SearchX } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Input, Label, Select } from "../components/ui/input";
-import { CategoryBadge, StatusBadge } from "../components/badges";
+import { CategoryBadge, StatusBadge, categoryPathText } from "../components/badges";
 import { DocRowSkeleton } from "../components/doc-row";
 import { AnswerPanel } from "../features/search/AnswerPanel";
 import { highlight } from "../features/search/highlight";
@@ -160,6 +160,11 @@ function ResultCard({ result, query }: { result: SearchResult; query: string }) 
         <StatusBadge status={d.status} />
         <CategoryBadge category={d.category} />
       </div>
+      {d.category && d.category.path.length > 1 && (
+        <p className="mt-0.5 text-xs text-t3" data-testid="category-path">
+          {categoryPathText(d.category)}
+        </p>
+      )}
       {d.summary && <p className="mt-1 text-[13px] text-t2">{d.summary}</p>}
       <p className="mt-2 line-clamp-2 border-l-2 border-line-strong pl-2 text-[13px] text-t2" data-testid="excerpt">
         {highlight(result.excerpt, query)}
