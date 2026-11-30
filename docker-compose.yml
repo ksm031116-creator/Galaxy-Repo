@@ -49,6 +49,8 @@ services:
     volumes:
       - originals:/data/originals
       - models:/data/models
+      # 백업 묶음. 복원 명령(cli restore)을 api 에서 돌린다. BACKUP_DIR 에 폴더 경로를 적으면 그 폴더에 둔다.
+      - ${BACKUP_DIR:-backups}:/data/backups
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen(u.Request('http://127.0.0.1:8000/api/health', headers={'Host': '127.0.0.1:${API_PUBLIC_PORT:-8000}'}), timeout=3)"]
       interval: 10s
@@ -72,6 +74,7 @@ services:
     volumes:
       - originals:/data/originals
       - models:/data/models
+      - ${BACKUP_DIR:-backups}:/data/backups
       - claude-home:/home/app/.claude
     healthcheck:
       test: ["CMD", "python", "-c", "import os,sys,time; sys.exit(0 if time.time()-os.path.getmtime('/tmp/worker-ready')<150 else 1)"]
@@ -84,4 +87,5 @@ volumes:
   db-data:
   originals:
   models:
+  backups:
   claude-home:

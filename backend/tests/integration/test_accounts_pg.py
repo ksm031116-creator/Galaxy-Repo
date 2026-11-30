@@ -63,7 +63,7 @@ def test_sessions_table_and_head_revision(migrated_url):
         cols = {r[0] for r in c.execute("SELECT column_name FROM information_schema.columns "
                                         "WHERE table_name='sessions'").fetchall()}
         assert cols == {"token_hash", "account_id", "created_at", "last_seen_at", "expires_at"}
-        assert c.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0011"  # 0011(표 규칙)이 0010 뒤에 온다
+        assert c.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0012"  # 0012(papers)가 가장 뒤
 
 
 def test_account_repository_roundtrip(uow):

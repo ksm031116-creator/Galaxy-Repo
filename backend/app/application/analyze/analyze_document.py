@@ -39,6 +39,7 @@ from app.domain.ai_output import InvalidAiOutput, reason_copies_document, valida
 from app.domain.category_path import child_center, clamp_max_depth, resolve_path
 from app.domain.document_status import DocumentStatus, final_status
 from app.domain.galaxy_layout import category_center, star_position
+from app.domain.versions import snapshot_of
 
 MAX_INPUT_CHARS = 20_000
 MAX_DEPTH_KEY = "category_max_depth"  # app_settings. 없으면 4단계(FR12)
@@ -233,7 +234,10 @@ class AnalyzeDocument:
             for cid, name, description, parent, depth in created:
                 store.add_change_item(change_set, "category", cid, "created", None,
                                       {"name": name, "description": description, "parent_id": parent, "depth": depth})
-            store.add_version(d.id, before, "ai", ctx.requested_by, change_set)
+            snapshot = {**snapshot_of({**before, "title_locked": d.title_locked, "summary_locked": d.summary_locked,
+                                       "category_locked": d.category_locked}),
+                        "category_reason": d.category_reason}  # 잠금까지 담아 두어야 옛 버전으로 되돌릴 때 함께 돌아온다
+            store.add_version(d.id, snapshot, "ai", ctx.requested_by, change_set)
             store.write_analysis(d.id, changes, status.value, detail)
 
             final_category = changes.get("category_id", d.category_id) or uncategorized

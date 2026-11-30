@@ -393,3 +393,57 @@ def test_category_review_split_through_postgres_keeps_stars_and_locked_documents
     cats = {c["name"]: c for c in owner.get("/api/categories", headers=GET).json()["items"]}
     assert cats["큰 분류"]["document_count"] == 1 and cats["앞쪽"]["document_count"] == 9
     assert q(url, "SELECT count(*) FROM audit_log WHERE action = 'category.split' AND target_id = %s", top)[0][0] == 1
+
+
+def test_reverting_an_analyze_change_set_with_a_nested_path_restores_the_previous_category(system, capsys):
+    owner, _, _ = login_owner_and_member(system, capsys)
+    url = system.url
+    system.worker.scheduler.run_due()
+    with psycopg.connect(url) as c:
+        old = c.execute("INSERT INTO categories (name, description, slot_index, color_index, created_by_kind)"
+                        " VALUES ('이전 분류','d',1,1,'ai') RETURNING id").fetchone()[0]
+        c.commit()
+    doc = upload(owner, "revert-me.md")
+    system.drain(0)
+    with psycopg.connect(url) as c:
+        c.execute("UPDATE documents SET category_id = %s WHERE id = %s", (old, doc))
+        c.commit()
+    assert system.drain(1) == 1
+    path = [p["name"] for p in owner.get(f"/api/documents/{doc}", headers=GET).json()["category"]["path"]]
+    assert path == ["천문학", "화성"]  # 중첩 경로로 분류되고 새 노드 둘이 만들어졌다
+    sets = owner.get("/api/change-sets", headers=GET).json()["items"]
+    analyze = next(s for s in sets if s["kind"] == "analyze")
+    assert owner.post(f"/api/change-sets/{analyze['id']}/revert", headers=POST).status_code == 204
+    assert q(url, "SELECT category_id FROM documents WHERE id = %s", doc)[0][0] == old
+    # 만들어진 카테고리는 지우지 않고 그대로 둔다(되돌리기가 의도적으로 건너뛴다)
+    assert q(url, "SELECT count(*) FROM categories WHERE name IN ('천문학','화성') AND deleted_at IS NULL")[0][0] == 2
+
+
+def test_reverting_a_split_review_moves_the_documents_back(system, capsys):
+    test_category_review_split_through_postgres_keeps_stars_and_locked_documents(system, capsys)
+    owner = system.client()
+    assert owner.post("/api/auth/login", headers=POST, json={"login_id": "owner", "password": "ownerpass1"}
+                      ).status_code == 204
+    url = system.url
+    top = q(url, "SELECT id FROM categories WHERE name = '큰 분류'")[0][0]
+    review = next(s for s in owner.get("/api/change-sets", headers=GET).json()["items"]
+                  if s["kind"] == "category_review")
+    assert owner.post(f"/api/change-sets/{review['id']}/revert", headers=POST).status_code == 204
+    assert q(url, "SELECT count(*) FROM documents WHERE category_id = %s", top)[0][0] == 25
+
+
+def test_relayout_keeps_child_categories_near_their_parents(system, capsys):
+    owner, _, _ = login_owner_and_member(system, capsys)
+    system.worker.scheduler.run_due()
+    upload(owner, "relayout.md")
+    system.drain(0)
+    system.drain(1)
+    r = owner.post("/api/galaxy/relayout", headers=POST)
+    assert r.status_code == 202
+    system.drain(0)
+    assert owner.get(f"/api/jobs/{r.json()['job_id']}", headers=GET).json()["status"] == "done"
+    galaxy = {c["name"]: c for c in owner.get("/api/galaxy", headers=GET).json()["categories"]}
+    parent, child = galaxy["천문학"], galaxy["화성"]
+    assert child["parent_id"] == parent["id"]
+    near = ((child["center"][0] - parent["center"][0]) ** 2 + (child["center"][2] - parent["center"][2]) ** 2) ** 0.5
+    assert 0 < near <= 70.0 + 1e-6

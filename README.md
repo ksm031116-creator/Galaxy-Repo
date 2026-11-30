@@ -71,3 +71,23 @@ scripts/test.sh build-test    # requirements.txt / package.json 이 바뀐 뒤 �
 - `WORKER_NAME`(기본 `worker`)은 작업 표의 `locked_by` 이름이다. 켜질 때 이 이름으로 `running`인 작업을 되살린다.
 - HWP 5.x는 kordoc에 맡기고, 실패하면 "변환 실패" + 파일 이름 검색으로 둔다. 직접 만든 HWPX에서만 변환을 확인했다.
 - PyMuPDF는 AGPL 라이선스다(개인용 과제에는 문제가 없다). 걸리면 `pypdf`로 바꿀 수 있다.
+
+## 백업과 복원
+
+- `POST /api/admin/backups` 로 백업을 만들면 worker 가 `backups` 볼륨에 `backup-YYYYMMDD-HHMM.tar.gz` 하나를 만듭니다. 안에는 데이터베이스 내보내기(`db.pgdump`)와 원본 파일만 들어 있고, `.env`·Claude 토큰·모델 파일·claude-home 은 들어가지 않습니다. 목록은 `GET /api/admin/backups`.
+- 폴더로 보관하려면 `.env`에 `BACKUP_DIR=C:/백업폴더` 처럼 적습니다(기본은 도커 볼륨 `backups`).
+- **복원은 명령으로만 합니다.** 백업 뒤에 생긴 자료·계정·변경 로그는 모두 사라집니다.
+
+```bash
+docker compose stop worker
+docker compose exec api python -m app.adapters.inbound.cli restore backup-20261201-0130.tar.gz
+docker compose start worker
+```
+
+경고가 나오고 `restore` 를 입력해야 진행합니다(`--yes` 로 생략). 데이터베이스는 한 번에 되돌려지므로 중간에 실패하면 바뀌지 않습니다. 복원한 사실은 변경 로그에 남습니다.
+
+## 논문 주소 넣기의 한계
+
+- 무료로 공개된 PDF(arXiv, OpenAlex·Semantic Scholar 가 알려 주는 공개 위치)만 받습니다. 공개본이 없으면 제목·저자·초록·링크만 저장하고 "PDF를 직접 올려 주세요"라고 안내합니다. 로그인·결제 장벽을 넘거나 미러 사이트를 쓰는 일은 하지 않습니다.
+- 학교 도서관 등으로 받은 유료 논문은 직접 올리되, 팀원이 내려받을 수 있으므로 남에게 나눠 주면 안 되는 파일은 올리지 않습니다.
+- 조회 서비스에는 이메일이나 계정 이름을 보내지 않습니다. arXiv 는 3초에 한 번만 부릅니다.

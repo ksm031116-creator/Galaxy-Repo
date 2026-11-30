@@ -11,6 +11,10 @@ class LayoutStore(Protocol):
         """지우지도 합치지도 않은 카테고리 -> 휴지통 아닌 자료 수."""
         ...
 
+    def category_parents(self) -> dict[int, int | None]:
+        """지우지도 합치지도 않은 카테고리 -> 부모 번호(맨 위는 None)."""
+        ...
+
     def uncategorized_id(self) -> int | None: ...
 
     def placed_stars(self) -> list[StarInput]:

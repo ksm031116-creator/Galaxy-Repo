@@ -5,6 +5,8 @@ import json
 
 from psycopg.rows import dict_row
 
+from app.adapters.outbound.postgres.papers import PgPaperRepository
+
 _COLS = (
     "id, kind, original_name, source_url, content_hash, mime, size_bytes, title, summary, keywords, category_id, "
     "category_reason, category_by, title_locked, summary_locked, category_locked, status, status_detail, "
@@ -68,6 +70,7 @@ class PgDocumentRepository:
                         (row["id"],)).fetchone() or {}
             row["markdown"], row["converter"], row["quality_note"] = (
                 t.get("markdown"), t.get("converter"), t.get("quality_note"))
+            row["paper"] = PgPaperRepository(self._c).get(row["id"])
         return row
 
     def find_by_hash(self, content_hash: str) -> dict | None:
