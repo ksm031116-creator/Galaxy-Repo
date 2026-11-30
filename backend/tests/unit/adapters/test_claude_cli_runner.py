@@ -1,6 +1,6 @@
 """Claude CLI 어댑터: 명령 모양, 환경, 빈 폴더, 시간 제한, 결과 읽기, 실패 분류, 토큰 가리기 (설계 §6, §12.3).
 
-실제 Claude는 부르지 않는다. 가짜 CommandRunner가 저장해 둔(가정) 출력을 돌려준다.
+실제 Claude는 부르지 않는다. 가짜 ProcessRunner가 저장해 둔(가정) 출력을 돌려준다.
 """
 import json
 import os
@@ -19,7 +19,7 @@ from app.application.ports.ai_runner import (
     AiTimeout,
     AiTransientError,
 )
-from app.application.ports.command_runner import CommandResult
+from app.application.ports.ingest import ProcessResult
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "claude"
 TOKEN = "sk-ant-oat01-SECRET-TOKEN-VALUE-1234567890"
@@ -42,13 +42,15 @@ def fixture(name):
 
 class FakeCommands:
     def __init__(self, stdout="", stderr="", returncode=0, timed_out=False):
-        self.result = CommandResult(returncode, stdout, stderr, timed_out, 42)
+        self.result = ProcessResult(-9 if returncode is None else returncode, stdout.encode(), stderr.encode(),
+                                    timed_out)
         self.calls = []
 
-    def run(self, argv, *, stdin, env, cwd, timeout_seconds):
+    def run(self, argv, *, timeout, memory_limit_bytes=None, env=None, cwd=None, stdin=None):
         self.calls.append({
-            "argv": list(argv), "stdin": stdin, "env": dict(env), "cwd": cwd,
-            "cwd_entries": os.listdir(cwd), "cwd_existed": os.path.isdir(cwd), "timeout": timeout_seconds,
+            "argv": list(argv), "stdin": stdin.decode("utf-8"), "env": dict(env), "cwd": cwd,
+            "cwd_entries": os.listdir(cwd), "cwd_existed": os.path.isdir(cwd), "timeout": timeout,
+            "memory_limit": memory_limit_bytes,
         })
         return self.result
 
