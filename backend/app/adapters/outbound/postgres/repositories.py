@@ -12,6 +12,10 @@ from app.adapters.outbound.postgres.documents import (
     PgDocumentRepository, PgDocumentTextRepository, PgDocumentVersionRepository,
 )
 from app.adapters.outbound.postgres.jobs import PgJobRepository
+from app.adapters.outbound.postgres.change_sets import PgChangeSetRepository
+from app.adapters.outbound.postgres.papers import PgPaperRepository
+from app.adapters.outbound.postgres.related import PgRelatedRepository
+from app.adapters.outbound.postgres.versions import PgVersionReadRepository
 from app.adapters.outbound.postgres.layout import PgLayoutStore
 from app.adapters.outbound.postgres.search_index import PgSearchIndex
 from app.adapters.outbound.postgres.trash import PgAuditReadRepository, PgCategoryTreeRepository, PgTrashRepository
@@ -25,6 +29,10 @@ REPOSITORY_FACTORIES: dict = {
     "audit": PgAuditRepository,
     "categories_read": PgCategoriesReadRepository,
     "settings_read": PgSettingsReadRepository,
+    "versions_read": PgVersionReadRepository,
+    "change_sets": PgChangeSetRepository,
+    "papers": PgPaperRepository,
+    "related": PgRelatedRepository,
     "accounts": PgAccountRepository,
     "sessions": PgSessionRepository,
     "trash": PgTrashRepository,

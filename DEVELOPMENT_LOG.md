@@ -258,6 +258,23 @@
 - 계정 정지·삭제·비밀번호 변경/초기화(FR56~58), 변경 로그의 기간 필터는 범위 밖이라 넣지 않았다.
 - 복구할 때 카테고리가 바뀌어도 버전 기록은 새로 쌓지 않는다.
 
+## 버전 되돌리기·논문 주소·관련 자료·백업 (feature/versions-papers-related-backup, 2026-11-30)
+
+### 한 것
+
+- 버전(FR71): `GET /api/documents/{id}/versions`, `.../versions/{no}`, `POST .../restore`. 되돌리기는 편집과 같은 길(현재 상태를 새 버전으로 저장, `row_version` +1, 변경 로그 `document.version_restored`, `reindex`)로 쓰고, 스냅샷에 본문이 있으면 본문도 되돌린다. 잠금은 스냅샷의 값으로(스냅샷에 `locks`가 없는 옛 버전은 그대로 둔다). 카테고리가 사라졌으면 "미분류"로 두고 응답의 `restore_notes`와 변경 로그에 `version.category_missing`을 남긴다. 편집 경로(`DocumentService.patch`)가 스냅샷에 `locks`를 넣도록 바뀌었다.
+- 논문(FR80~82, NFR11): `POST /api/papers` -> `paper_fetch`(변환 줄). 주소 규칙(arXiv·DOI·소개 페이지 메타 태그)은 `domain/paper_ids.py`, 응답 읽기는 `domain/paper_records.py`. 조회 순서 arXiv, OpenAlex, Semantic Scholar. 이메일·계정 이름 없이 `galaxy-archive/0.1`. 모든 요청은 `SafeWebFetcher.fetch_resource`(공개 주소 검사, 넘겨주기 검사, 100MB)를 지난다. 공개본이 없으면 `paper.no_open_access`, 못 찾으면 `paper.not_found`. 같은 PDF가 이미 있으면 기존 자료에 논문 정보를 붙이고 자리 표시 자료는 지운다. `papers` 표(`0010_papers`), `DocumentDetail.paper`.
+- 관련 자료(FR33): `GET /api/documents/{id}/related`. 코사인 0.55 이상인 쌍을 양쪽에 보여 준다(기준 점수는 어림값).
+- 백업(FR73): `POST/GET /api/admin/backups`(소유자 전용), `backup` 작업이 `db.pgdump`, `manifest.json`, `originals/`만 `backups` 볼륨의 `.tar.gz`로 만든다. 복원은 `python -m app.adapters.inbound.cli restore <묶음>`(경고·확인·변경 로그 `backup.restored`).
+
+### 확인한 것
+
+단위 464개, 통합 78개(백업 왕복 포함), 의존 방향 검사 통과. 실제 arXiv·OpenAlex·Semantic Scholar 응답으로는 확인하지 못했다(시험의 응답은 공개 문서를 보고 손으로 쓴 것이다).
+
+### 남은 것
+
+- 합칠 때 마이그레이션 머리가 둘 이상이 되므로 병합 마이그레이션이 필요하다.
+- 복원 중에는 worker 를 멈춰야 한다(명령이 안내한다).
 
 ## 화면 3차 (feature/frontend-step3)
 
@@ -277,3 +294,9 @@
 
 - 진짜 서버와 연결해 보지 못했다. 버전의 `fields` 값 이름(title, summary, keywords, category, body)과 논문 PDF를 "그 논문에 붙이는" 요청은 계약에 없어 화면이 정했다(PDF는 일반 업로드로 새 자료가 된다).
 - 2D 보기는 SVG라 별이 수만 개이면 느릴 수 있다(화면 밖과 너무 작은 점은 그리지 않는다).
+
+### AI 작업 묶음 되돌리기 (FR72, versions-papers-related-backup 레인 추가)
+
+- `GET /api/change-sets`(AI 묶음만, 최근 순, 종류·시각·행위자·요약 코드·항목 수·`reverted_at`), `POST /api/change-sets/{id}/revert`(204, 두 번째는 409 `change_set.already_reverted`). 규칙은 `domain/change_sets.py`: 지금 값이 AI가 쓴 값이고 잠기지 않았을 때만 `change_items`의 이전 값으로 되돌리고(자료의 제목·요약·핵심 단어·카테고리·이유, 카테고리 이름 바꾸기·합치기 풀기), 그사이 사람이 고치거나 잠근 칸은 건너뛴다(변경 로그 `skipped`에 이유). 한 트랜잭션 안에서 자료 버전 쌓기, `row_version` +1, 새 묶음(`kind=revert`)과 `change_set.reverted` 기록, 바뀐 자료의 `reindex(meta)`를 한다. AI가 새로 만든 카테고리는 지우지 않는다(`kept`).
+- AI 정리가 쌓는 버전 스냅샷은 `domain.versions.snapshot_of` 로 만들어 잠금을 담는다(본문 칸은 넣지 않는다).
+- 시험: 단위 849, 통합 127(`test_change_sets_pg.py` 포함), lint, fr20 통과.
