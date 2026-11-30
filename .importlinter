@@ -62,6 +62,7 @@ type = independence
 ignore_imports =
     app.bootstrap.container -> app.adapters.outbound.**
     app.bootstrap.database -> app.adapters.outbound.**
+    app.bootstrap.features.* -> app.adapters.outbound.**
 modules =
     app.adapters.inbound
     app.adapters.outbound

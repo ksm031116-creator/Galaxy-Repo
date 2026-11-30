@@ -71,6 +71,15 @@ async def _scheduler_loop(worker: Worker) -> None:
         await asyncio.sleep(SCHEDULER_SECONDS)
 
 
+def recover_running_jobs(container: Container) -> None:
+    """켜질 때, 이 worker 이름으로 running 인 채 남은 작업을 줄에 되돌린다(NFR05, 설계 §5.1)."""
+    queue = container.get_optional("job_queue")
+    if queue is not None and hasattr(queue, "requeue_running"):
+        n = queue.requeue_running()
+        if n:
+            log.warning("requeued %s jobs left running by the previous worker", n)
+
+
 def wait_for_database(container: Container, attempts: int = 30, delay: float = 2.0) -> None:
     for _ in range(attempts):
         if container.database_is_up():
@@ -93,6 +102,7 @@ def main() -> None:
     container = build_container(settings)
     worker = build_worker(settings, container)
     wait_for_database(container)
+    recover_running_jobs(container)
     log.info("worker ready: lanes=ingest,ai handlers=%s", "none" if worker.registry.is_empty() else "registered")
     if not worker.ai_enabled:
         log.warning("AI work is waiting: CLAUDE_CODE_OAUTH_TOKEN is not set (ai lane idle, ingest lane running)")
