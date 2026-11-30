@@ -8,11 +8,12 @@ import { useApi } from "../../shared/api/context";
 import { codeOf, errorKey, isNetworkError } from "../../shared/api/errors";
 
 /** 기사 주소(URL)와 메모를 넣는 카드. 입력 오류는 입력창 아래에 아이콘과 글자로 보여 준다. */
-export function AddCard({ initialTab, onAdded }: { initialTab: "url" | "memo"; onAdded: () => void }) {
+export function AddCard({ initialTab, onAdded }: { initialTab: "url" | "memo" | "paper"; onAdded: () => void }) {
   const { t } = useTranslation();
   const api = useApi();
-  const [tab, setTab] = useState<"url" | "memo">(initialTab);
+  const [tab, setTab] = useState<"url" | "memo" | "paper">(initialTab);
   const [url, setUrl] = useState("");
+  const [paperUrl, setPaperUrl] = useState("");
   const [memoTitle, setMemoTitle] = useState("");
   const [memo, setMemo] = useState("");
   const [busy, setBusy] = useState(false);
@@ -46,6 +47,22 @@ export function AddCard({ initialTab, onAdded }: { initialTab: "url" | "memo"; o
     }
   };
 
+  const submitPaper = async (ev: FormEvent) => {
+    ev.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.addPaper(paperUrl.trim());
+      setPaperUrl("");
+      toast.success(t("home.add.paperAdded"));
+      onAdded();
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const submitMemo = async (ev: FormEvent) => {
     ev.preventDefault();
     setBusy(true);
@@ -69,13 +86,14 @@ export function AddCard({ initialTab, onAdded }: { initialTab: "url" | "memo"; o
       <Tabs
         value={tab}
         onValueChange={(v) => {
-          setTab(v as "url" | "memo");
+          setTab(v as "url" | "memo" | "paper");
           setError(null);
         }}
       >
         <TabsList>
           <TabsTrigger value="url">{t("home.add.tabUrl")}</TabsTrigger>
           <TabsTrigger value="memo">{t("home.add.tabMemo")}</TabsTrigger>
+          <TabsTrigger value="paper">{t("home.add.tabPaper")}</TabsTrigger>
         </TabsList>
         <TabsContent value="url" className="pt-3">
           <form onSubmit={submitUrl} noValidate>
@@ -95,6 +113,27 @@ export function AddCard({ initialTab, onAdded }: { initialTab: "url" | "memo"; o
                 {t("home.add.urlSubmit")}
               </Button>
             </div>
+            {error && <FieldError id="add-error">{t(error)}</FieldError>}
+          </form>
+        </TabsContent>
+        <TabsContent value="paper" className="pt-3">
+          <form onSubmit={submitPaper} noValidate>
+            <Label htmlFor="add-paper">{t("home.add.paperLabel")}</Label>
+            <div className="flex gap-2">
+              <Input
+                id="add-paper"
+                value={paperUrl}
+                onChange={(e) => setPaperUrl(e.target.value)}
+                placeholder={t("home.add.paperPlaceholder")}
+                invalid={!!error}
+                aria-describedby={error ? "add-error" : undefined}
+                className="font-mono"
+              />
+              <Button type="submit" variant="primary" loading={busy} disabled={!paperUrl.trim()}>
+                {t("home.add.paperSubmit")}
+              </Button>
+            </div>
+            <p className="mt-1 text-xs text-t3">{t("home.add.paperHelp")}</p>
             {error && <FieldError id="add-error">{t(error)}</FieldError>}
           </form>
         </TabsContent>

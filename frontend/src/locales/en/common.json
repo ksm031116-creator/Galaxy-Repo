@@ -187,7 +187,13 @@
       "memoLabel": "Memo text",
       "memoPlaceholder": "Write what you want to keep",
       "memoSubmit": "Save memo",
-      "memoAdded": "Memo saved"
+      "memoAdded": "Memo saved",
+      "tabPaper": "Paper link",
+      "paperLabel": "Paper link (arXiv, DOI, etc.)",
+      "paperPlaceholder": "https://arxiv.org/abs/2401.00001",
+      "paperSubmit": "Add paper",
+      "paperHelp": "Only freely available PDFs are downloaded.",
+      "paperAdded": "Paper added. Looking up its details."
     },
     "recent": {
       "title": "Recent items",
@@ -592,5 +598,22 @@
     "emptyTitle": "The trash is empty",
     "emptyHelp": "Deleted documents collect here.",
     "listLabel": "Trashed documents"
+  },
+  "papers": {
+    "title": "Paper details",
+    "authors": "Authors",
+    "year": "Year",
+    "venue": "Venue",
+    "doi": "DOI",
+    "landing": "Paper page",
+    "pdf": "PDF link",
+    "access": "Access",
+    "openAccess": "Open access",
+    "closedAccess": "No free copy",
+    "license": "Licence",
+    "noOpenAccessNotice": "Only freely available PDFs are downloaded. No free copy of this paper was found, so only its details were saved. Please upload the PDF yourself.",
+    "uploadPdf": "Upload the PDF",
+    "uploadInput": "PDF file to upload",
+    "uploaded": "PDF uploaded. It will be processed as a new document."
   }
 }

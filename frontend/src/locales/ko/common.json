@@ -187,7 +187,13 @@
       "memoLabel": "메모 내용",
       "memoPlaceholder": "적어 둘 내용을 입력하세요",
       "memoSubmit": "메모 저장",
-      "memoAdded": "메모를 저장했습니다"
+      "memoAdded": "메모를 저장했습니다",
+      "tabPaper": "논문 주소",
+      "paperLabel": "논문 주소 (arXiv, DOI 등)",
+      "paperPlaceholder": "https://arxiv.org/abs/2401.00001",
+      "paperSubmit": "논문 추가",
+      "paperHelp": "무료로 공개된 PDF만 내려받습니다.",
+      "paperAdded": "논문을 추가했습니다. 정보를 찾는 중입니다."
     },
     "recent": {
       "title": "최근 항목",
@@ -592,5 +598,22 @@
     "emptyTitle": "휴지통이 비어 있습니다",
     "emptyHelp": "지운 자료가 여기에 모입니다.",
     "listLabel": "휴지통 자료"
+  },
+  "papers": {
+    "title": "논문 정보",
+    "authors": "저자",
+    "year": "연도",
+    "venue": "게재처",
+    "doi": "DOI",
+    "landing": "논문 페이지",
+    "pdf": "PDF 주소",
+    "access": "공개 여부",
+    "openAccess": "무료 공개",
+    "closedAccess": "공개본 없음",
+    "license": "라이선스",
+    "noOpenAccessNotice": "무료로 공개된 PDF만 내려받습니다. 이 논문은 공개본을 찾지 못해 정보만 저장했습니다. 가지고 있는 PDF를 직접 올려 주세요.",
+    "uploadPdf": "PDF 직접 올리기",
+    "uploadInput": "올릴 PDF 파일",
+    "uploaded": "PDF를 올렸습니다. 새 자료로 처리됩니다."
   }
 }

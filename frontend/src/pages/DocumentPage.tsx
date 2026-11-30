@@ -22,6 +22,7 @@ import { useApi } from "../shared/api/context";
 import { codeOf, errorKey } from "../shared/api/errors";
 import { isUnfinished, useLoad, usePolling } from "../shared/hooks";
 import { notifyDeleted } from "../features/trash/restore";
+import { PaperBlock } from "../features/papers/PaperBlock";
 
 export function ManualBadge({ label }: { label: string }) {
   const { t } = useTranslation();
@@ -179,6 +180,8 @@ export function DocumentPage() {
 
       <div className="grid grid-cols-[minmax(0,1fr)_320px] gap-8">
         <div className="min-w-0 space-y-6">
+          <PaperBlock doc={doc} />
+
           <details open className="rounded-[var(--radius-md)] border border-line-subtle bg-bg2 p-4">
             <summary className="flex cursor-pointer items-center gap-2 text-base font-semibold leading-6 text-t1">
               {t("doc.summary")}

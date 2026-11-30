@@ -67,7 +67,7 @@ describe("2D hierarchy view", () => {
     const api = createDemoApi(40);
     const first = render(<GalaxyPage api={api} />);
     fireEvent.click(await screen.findByRole("button", { name: ko.galaxy.view2d.view2d }));
-    expect(window.localStorage.getItem("galaxy.view")).toBe("2d");
+    expect(window.localStorage.getItem("galaxy-view")).toBe("2d");
     const pendingBtn = await screen.findByRole("button", { name: /처리 중 \d+개/ });
     fireEvent.click(pendingBtn);
     await waitFor(() => expect(screen.getByTestId("galaxy-2d")).toHaveAttribute("data-focus", "pending"));

@@ -217,7 +217,7 @@ describe("first-view framing ignores pending stars", () => {
 
 describe("remembered view", () => {
   const store = (initial: string | null) => {
-    const data = new Map<string, string>(initial ? [["galaxy.view", initial]] : []);
+    const data = new Map<string, string>(initial ? [["galaxy-view", initial]] : []);
     return { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
   };
   it("defaults to 3d, remembers 2d, and ignores junk", () => {
