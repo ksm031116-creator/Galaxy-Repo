@@ -10,10 +10,14 @@ from app.bootstrap.feature_registry import FEATURE_MODULES
 from app.bootstrap.settings import Settings
 
 
+CONNECT_TIMEOUT = 5  # 초
+
+
 class Container:
     def __init__(self, settings: Settings, connect: Callable[[], Any] | None = None) -> None:
         self.settings = settings
-        self._connect = connect or (lambda: psycopg.connect(settings.database_url))
+        # 연결 시간 제한: 데이터베이스가 응답하지 않아도 /api/health 가 멈춰 있지 않는다.
+        self._connect = connect or (lambda: psycopg.connect(settings.database_url, connect_timeout=CONNECT_TIMEOUT))
         self._provided: dict[str, Any] = {}
 
     def connect(self):

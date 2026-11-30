@@ -9,5 +9,5 @@ from app.bootstrap.settings import Settings
 def prepare_database(settings: Settings) -> bool:
     """표를 최신으로 만들고 소유자 줄을 보장한다. 소유자 줄을 새로 만들었으면 True."""
     upgrade_to_head(settings.database_url)
-    with psycopg.connect(settings.database_url) as conn:
+    with psycopg.connect(settings.database_url, connect_timeout=5) as conn:
         return ensure_owner(conn, settings.owner_login_id)
