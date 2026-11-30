@@ -43,7 +43,8 @@ export PATH="/c/Program Files/Docker/Docker/resources/bin:$PATH" MSYS_NO_PATHCON
 - 의미 단위로 잘게 나눈다. Git 이력도 평가 대상이다.
 - 제목은 영어 `type(scope): 설명` 형식, 본문은 한국어로 무엇을 왜 했는지 적는다. 테스트를 먼저 넣는 커밋은 제목 끝에 `(RED)`를 붙인다.
 - 버그 수정 커밋의 본문과 `BUGFIX_LOG.md`에는 **증상 · 원인 · 수정 · 검증**을 적는다.
-- 커밋 메시지 끝에 다음 줄을 넣는다: `Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>`
+- 커밋 메시지 끝에 `Co-Authored-By` 줄을 넣는다. 시스템 안내가 알려 주는, 지금 작업 중인 Claude 모델의 줄을 그대로 쓴다(모델 이름을 바꿔 적지 않는다).
+- 스테이징은 자기가 고친 파일만 한다. `git add -A`, `git add .`은 쓰지 않는다. 여러 작업이 동시에 진행되기 때문이다.
 - 단계가 끝나면 `DEVELOPMENT_LOG.md`에 한 것, 확인한 것, 남은 것을 적는다.
 
 ## 보고
