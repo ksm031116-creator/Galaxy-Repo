@@ -12,6 +12,11 @@ import { codeOf, errorKey } from "../shared/api/errors";
 import { useLoad } from "../shared/hooks";
 import type { ChangeSet } from "../shared/api/types";
 
+/** 서버는 `summary` 에 문장이 아니라 코드를 준다. 모르는 코드는 그대로 보여 준다. */
+function summaryText(t: (k: string, o?: Record<string, unknown>) => string, code: string): string {
+  return t(`changes.summary.${code.replaceAll(".", "_")}`, { defaultValue: code });
+}
+
 /** AI 변경 묶음(FR72): AI가 한 번에 한 일을 묶음째 되돌린다 */
 export function ChangesPage() {
   const { t, i18n } = useTranslation();
@@ -68,7 +73,7 @@ export function ChangesPage() {
                 {t(`changes.kind.${c.kind}`)}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-t1">{c.summary}</span>
+                <span className="block truncate text-t1">{summaryText(t, c.summary)}</span>
                 <span className="block text-xs text-t3">
                   {t("changes.items", { count: c.item_count })}
                   {c.actor.on_behalf_of && ` · ${t("audit.onBehalf", { id: c.actor.on_behalf_of })}`}
@@ -80,7 +85,7 @@ export function ChangesPage() {
               {c.reverted_at ? (
                 <span className="w-28 shrink-0 text-right text-xs text-t3">{t("changes.alreadyReverted", { when: formatDate(c.reverted_at, i18n.language) })}</span>
               ) : (
-                <Button size="sm" variant="secondary" onClick={() => setTarget(c)} aria-label={`${t("changes.revert")}: ${c.summary}`}>
+                <Button size="sm" variant="secondary" onClick={() => setTarget(c)} aria-label={`${t("changes.revert")}: ${summaryText(t, c.summary)}`}>
                   <Undo2 className="size-3.5" aria-hidden />
                   {t("changes.revert")}
                 </Button>

@@ -1,0 +1,51 @@
+{
+  "id": 1,
+  "kind": "file",
+  "title": "내가 고친 제목",
+  "original_name": "mars.md",
+  "mime": "text/markdown",
+  "size_bytes": 236,
+  "status": "done",
+  "status_detail": null,
+  "summary": "화성 먼지 폭풍 탐사에 대한 요약이다.\n핵심만 짧게 적었다.",
+  "keywords": [
+    "화성",
+    "먼지 폭풍"
+  ],
+  "partial_summary": false,
+  "category": {
+    "id": 1,
+    "name": "미분류",
+    "color_index": 0,
+    "path": [
+      {
+        "id": 1,
+        "name": "미분류"
+      }
+    ]
+  },
+  "uploaded_by": {
+    "id": 1,
+    "login_id": "owner"
+  },
+  "created_at": "2026-12-01T09:00:00Z",
+  "updated_at": "2026-12-01T09:00:00Z",
+  "deleted_at": null,
+  "body_markdown": "# 고친 본문\n\n화성 먼지 폭풍 기록을 다시 썼다. # 고친 본문\n\n화성 먼지 폭풍 기록을 다시 썼다. # 고친 본문\n\n화성 먼지 폭풍 기록을 다시 썼다. ",
+  "source_url": null,
+  "category_reason": "천문학 내용이라 분류",
+  "category_by": "user",
+  "locks": {
+    "title": true,
+    "summary": false,
+    "category": false
+  },
+  "row_version": 5,
+  "has_original": true,
+  "paper": null,
+  "converter": "text",
+  "quality_note": "convert.short",
+  "restore_notes": [
+    "version.category_missing"
+  ]
+}

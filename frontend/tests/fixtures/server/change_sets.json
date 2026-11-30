@@ -1,0 +1,57 @@
+{
+  "items": [
+    {
+      "id": 4,
+      "kind": "analyze",
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner",
+        "on_behalf_of": "owner"
+      },
+      "summary": "document.analyzed",
+      "item_count": 5,
+      "reverted_at": null
+    },
+    {
+      "id": 3,
+      "kind": "analyze",
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner",
+        "on_behalf_of": "owner"
+      },
+      "summary": "document.analyzed",
+      "item_count": 6,
+      "reverted_at": null
+    },
+    {
+      "id": 2,
+      "kind": "analyze",
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner",
+        "on_behalf_of": "owner"
+      },
+      "summary": "document.analyzed",
+      "item_count": 6,
+      "reverted_at": null
+    },
+    {
+      "id": 1,
+      "kind": "analyze",
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner",
+        "on_behalf_of": "owner"
+      },
+      "summary": "document.analyzed",
+      "item_count": 6,
+      "reverted_at": null
+    }
+  ],
+  "next_cursor": null
+}

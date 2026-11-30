@@ -1,0 +1,62 @@
+{
+  "id": 5,
+  "kind": "paper",
+  "title": "교착 상태와 해결",
+  "original_name": "arXiv-2401.00001.pdf",
+  "mime": "application/pdf",
+  "size_bytes": 990,
+  "status": "done",
+  "status_detail": null,
+  "summary": "교착 상태와 해결에 대한 요약이다.\n핵심만 짧게 적었다.",
+  "keywords": [
+    "교착 상태",
+    "운영체제"
+  ],
+  "partial_summary": false,
+  "category": {
+    "id": 4,
+    "name": "컴퓨터",
+    "color_index": 2,
+    "path": [
+      {
+        "id": 4,
+        "name": "컴퓨터"
+      }
+    ]
+  },
+  "uploaded_by": {
+    "id": 1,
+    "login_id": "owner"
+  },
+  "created_at": "2026-12-01T09:00:00Z",
+  "updated_at": "2026-12-01T09:00:00Z",
+  "deleted_at": null,
+  "body_markdown": "Interstellar dust survey. We measured dust grains between the stars and found size peaks.\nInterstellar dust survey. We measured dust grains between the stars and found size peaks.\nInterstellar dust survey. We measured dust grains between the stars and found size peaks.\nInterstellar dust survey. We measured dust grains between the stars and found size peaks.\nInterstellar dust survey. We measured dust grains between the stars and found size peaks.\nInterstellar dust survey. We measured dust grains between the stars and found size peaks.\nInterstellar dust survey. We measured dust grains between the stars and found size peaks.\nInterstellar dust survey. We measured dust grains between the stars and found size peaks.\nInterstellar dust survey. We measured dust grains between the stars and found size peaks.\nInterstellar dust survey. We measured dust grains between the stars and found size peaks.\nInterstellar dust survey. We measured dust grains between the stars and found size peaks.\nInterstellar dust survey. We measured dust grains between the stars and found size peaks.\n\n\n",
+  "source_url": "https://arxiv.org/abs/2401.00001",
+  "category_reason": "운영체제 내용이라 분류",
+  "category_by": "ai",
+  "locks": {
+    "title": false,
+    "summary": false,
+    "category": false
+  },
+  "row_version": 2,
+  "has_original": true,
+  "paper": {
+    "title": "Interstellar Dust Survey",
+    "year": 2024,
+    "venue": "arXiv",
+    "doi": "10.1000/dust",
+    "arxiv_id": "2401.00001",
+    "landing_url": "https://arxiv.org/abs/2401.00001",
+    "pdf_url": "https://arxiv.org/pdf/2401.00001",
+    "license": null,
+    "authors": [
+      "Alice Kim",
+      "Bob Lee"
+    ],
+    "open_access": true
+  },
+  "converter": "pymupdf4llm",
+  "quality_note": null
+}

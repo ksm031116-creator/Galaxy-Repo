@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "id": 1,
+      "kind": "file",
+      "title": "mars",
+      "original_name": "mars.md",
+      "mime": "text/markdown",
+      "size_bytes": 236,
+      "status": "analyzing",
+      "status_detail": null,
+      "summary": null,
+      "keywords": [],
+      "partial_summary": false,
+      "category": {
+        "id": 1,
+        "name": "미분류",
+        "color_index": 0,
+        "path": [
+          {
+            "id": 1,
+            "name": "미분류"
+          }
+        ]
+      },
+      "uploaded_by": {
+        "id": 2,
+        "login_id": "kim"
+      },
+      "created_at": "2026-12-01T09:00:00Z",
+      "updated_at": "2026-12-01T09:00:00Z",
+      "deleted_at": null
+    }
+  ],
+  "next_cursor": null,
+  "total": 1
+}

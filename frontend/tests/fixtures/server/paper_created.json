@@ -1,0 +1,33 @@
+{
+  "document": {
+    "id": 5,
+    "kind": "paper",
+    "title": "2401.00001",
+    "original_name": null,
+    "mime": null,
+    "size_bytes": null,
+    "status": "queued",
+    "status_detail": null,
+    "summary": null,
+    "keywords": [],
+    "partial_summary": false,
+    "category": {
+      "id": 1,
+      "name": "미분류",
+      "color_index": 0,
+      "path": [
+        {
+          "id": 1,
+          "name": "미분류"
+        }
+      ]
+    },
+    "uploaded_by": {
+      "id": 1,
+      "login_id": "owner"
+    },
+    "created_at": "2026-12-01T09:00:00Z",
+    "updated_at": "2026-12-01T09:00:00Z",
+    "deleted_at": null
+  }
+}

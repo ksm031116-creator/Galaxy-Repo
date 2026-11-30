@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "request.missing_header",
+    "detail": {}
+  }
+}

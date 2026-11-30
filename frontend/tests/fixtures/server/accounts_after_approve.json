@@ -1,0 +1,18 @@
+{
+  "items": [
+    {
+      "id": 1,
+      "login_id": "owner",
+      "role": "owner",
+      "status": "approved",
+      "created_at": "2026-12-01T09:00:00Z"
+    },
+    {
+      "id": 2,
+      "login_id": "kim",
+      "role": "member",
+      "status": "approved",
+      "created_at": "2026-12-01T09:00:00Z"
+    }
+  ]
+}

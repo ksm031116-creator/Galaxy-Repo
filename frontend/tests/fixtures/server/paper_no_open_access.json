@@ -1,0 +1,61 @@
+{
+  "id": 6,
+  "kind": "paper",
+  "title": "교착 상태와 해결",
+  "original_name": null,
+  "mime": null,
+  "size_bytes": null,
+  "status": "convert_failed",
+  "status_detail": "paper.no_open_access",
+  "summary": "교착 상태와 해결에 대한 요약이다.\n핵심만 짧게 적었다.",
+  "keywords": [
+    "교착 상태",
+    "운영체제"
+  ],
+  "partial_summary": false,
+  "category": {
+    "id": 4,
+    "name": "컴퓨터",
+    "color_index": 2,
+    "path": [
+      {
+        "id": 4,
+        "name": "컴퓨터"
+      }
+    ]
+  },
+  "uploaded_by": {
+    "id": 1,
+    "login_id": "owner"
+  },
+  "created_at": "2026-12-01T09:00:00Z",
+  "updated_at": "2026-12-01T09:00:00Z",
+  "deleted_at": null,
+  "body_markdown": "# Closed Journal Paper\n\n- Authors: Zed\n- Year: 2020\n- DOI: 10.1000/closed\n- Link: https://doi.org/10.1000/closed\n",
+  "source_url": "https://doi.org/10.1000/closed",
+  "category_reason": "운영체제 내용이라 분류",
+  "category_by": "ai",
+  "locks": {
+    "title": false,
+    "summary": false,
+    "category": false
+  },
+  "row_version": 2,
+  "has_original": false,
+  "paper": {
+    "title": "Closed Journal Paper",
+    "year": 2020,
+    "venue": null,
+    "doi": "10.1000/closed",
+    "arxiv_id": null,
+    "landing_url": "https://doi.org/10.1000/closed",
+    "pdf_url": null,
+    "license": null,
+    "authors": [
+      "Zed"
+    ],
+    "open_access": false
+  },
+  "converter": "paper-metadata",
+  "quality_note": null
+}

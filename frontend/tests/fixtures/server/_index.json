@@ -1,0 +1,317 @@
+{
+  "answer_request": {
+    "method": "POST",
+    "path": "/api/answers",
+    "status": 202
+  },
+  "audit": {
+    "method": "GET",
+    "path": "/api/audit?limit=200",
+    "status": 200
+  },
+  "audit_ai": {
+    "method": "GET",
+    "path": "/api/audit?actor=ai",
+    "status": 200
+  },
+  "audit_login": {
+    "method": "GET",
+    "path": "/api/audit?login_id=owner&action=document.updated",
+    "status": 200
+  },
+  "audit_page": {
+    "method": "GET",
+    "path": "/api/audit?limit=3",
+    "status": 200
+  },
+  "backups": {
+    "method": "GET",
+    "path": "/api/admin/backups",
+    "status": 200
+  },
+  "categories": {
+    "method": "GET",
+    "path": "/api/categories",
+    "status": 200
+  },
+  "change_set_revert": {
+    "method": "POST",
+    "path": "/api/change-sets/1/revert",
+    "status": 204
+  },
+  "change_sets": {
+    "method": "GET",
+    "path": "/api/change-sets",
+    "status": 200
+  },
+  "change_sets_reverted": {
+    "method": "GET",
+    "path": "/api/change-sets",
+    "status": 200
+  },
+  "document": {
+    "method": "GET",
+    "path": "/api/documents/1",
+    "status": 200
+  },
+  "document_patched": {
+    "method": "PATCH",
+    "path": "/api/documents/1",
+    "status": 200
+  },
+  "documents": {
+    "method": "GET",
+    "path": "/api/documents",
+    "status": 200
+  },
+  "documents_by_category": {
+    "method": "GET",
+    "path": "/api/documents?category_id=3",
+    "status": 200
+  },
+  "documents_filtered": {
+    "method": "GET",
+    "path": "/api/documents?status=done&kind=file",
+    "status": 200
+  },
+  "documents_page": {
+    "method": "GET",
+    "path": "/api/documents?limit=2",
+    "status": 200
+  },
+  "documents_papers": {
+    "method": "GET",
+    "path": "/api/documents?kind=paper",
+    "status": 200
+  },
+  "documents_processing": {
+    "method": "GET",
+    "path": "/api/documents",
+    "status": 200
+  },
+  "documents_with_descendants": {
+    "method": "GET",
+    "path": "/api/documents?category_id=3&include_descendants=true",
+    "status": 200
+  },
+  "error_change_set_reverted": {
+    "method": "POST",
+    "path": "/api/change-sets/1/revert",
+    "status": 409
+  },
+  "error_conflict": {
+    "method": "PATCH",
+    "path": "/api/documents/1",
+    "status": 409
+  },
+  "error_cursor_invalid": {
+    "method": "GET",
+    "path": "/api/documents?cursor=zzz",
+    "status": 400
+  },
+  "error_memo_empty": {
+    "method": "POST",
+    "path": "/api/documents/memo",
+    "status": 400
+  },
+  "error_missing_header": {
+    "method": "POST",
+    "path": "/api/documents/memo",
+    "status": 403
+  },
+  "error_not_found": {
+    "method": "GET",
+    "path": "/api/documents/99999",
+    "status": 404
+  },
+  "error_search_invalid": {
+    "method": "GET",
+    "path": "/api/search?q=",
+    "status": 400
+  },
+  "error_url_invalid": {
+    "method": "POST",
+    "path": "/api/papers",
+    "status": 400
+  },
+  "error_version_not_found": {
+    "method": "GET",
+    "path": "/api/documents/1/versions/999",
+    "status": 404
+  },
+  "galaxy": {
+    "method": "GET",
+    "path": "/api/galaxy",
+    "status": 200
+  },
+  "galaxy_pending": {
+    "method": "GET",
+    "path": "/api/galaxy",
+    "status": 200
+  },
+  "galaxy_relayout": {
+    "method": "GET",
+    "path": "/api/galaxy",
+    "status": 200
+  },
+  "health": {
+    "method": "GET",
+    "path": "/api/health",
+    "status": 200
+  },
+  "job_answer": {
+    "method": "GET",
+    "path": "/api/jobs/14",
+    "status": 200
+  },
+  "job_reanalyze": {
+    "method": "GET",
+    "path": "/api/jobs/21",
+    "status": 200
+  },
+  "job_relayout": {
+    "method": "GET",
+    "path": "/api/jobs/33",
+    "status": 200
+  },
+  "memo": {
+    "method": "POST",
+    "path": "/api/documents/memo",
+    "status": 201
+  },
+  "paper_created": {
+    "method": "POST",
+    "path": "/api/papers",
+    "status": 201
+  },
+  "paper_created_closed": {
+    "method": "POST",
+    "path": "/api/papers",
+    "status": 201
+  },
+  "paper_document": {
+    "method": "GET",
+    "path": "/api/documents/5",
+    "status": 200
+  },
+  "paper_no_open_access": {
+    "method": "GET",
+    "path": "/api/documents/6",
+    "status": 200
+  },
+  "reanalyze": {
+    "method": "POST",
+    "path": "/api/documents/3/reanalyze",
+    "status": 202
+  },
+  "related": {
+    "method": "GET",
+    "path": "/api/documents/1/related",
+    "status": 200
+  },
+  "relayout": {
+    "method": "POST",
+    "path": "/api/galaxy/relayout",
+    "status": 202
+  },
+  "retry": {
+    "method": "POST",
+    "path": "/api/documents/3/retry",
+    "status": 202
+  },
+  "search": {
+    "method": "GET",
+    "path": "/api/search?q=%EB%A8%BC%EC%A7%80+%ED%8F%AD%ED%92%8D",
+    "status": 200
+  },
+  "search_category": {
+    "method": "GET",
+    "path": "/api/search?q=%EB%B0%9C%ED%9A%A8&limit=5",
+    "status": 200
+  },
+  "session": {
+    "method": "GET",
+    "path": "/api/session",
+    "status": 200
+  },
+  "status": {
+    "method": "GET",
+    "path": "/api/status",
+    "status": 200
+  },
+  "status_busy": {
+    "method": "GET",
+    "path": "/api/status",
+    "status": 200
+  },
+  "status_no_token": {
+    "method": "GET",
+    "path": "/api/status",
+    "status": 200
+  },
+  "trash": {
+    "method": "GET",
+    "path": "/api/trash",
+    "status": 200
+  },
+  "trash_purge": {
+    "method": "DELETE",
+    "path": "/api/trash/4",
+    "status": 204
+  },
+  "trash_restore": {
+    "method": "POST",
+    "path": "/api/trash/3/restore",
+    "status": 200
+  },
+  "trash_restore_moved": {
+    "method": "POST",
+    "path": "/api/trash/2/restore",
+    "status": 200
+  },
+  "upload_bread": {
+    "method": "POST",
+    "path": "/api/documents/files",
+    "status": 200
+  },
+  "upload_deadlock": {
+    "method": "POST",
+    "path": "/api/documents/files",
+    "status": 200
+  },
+  "upload_duplicate": {
+    "method": "POST",
+    "path": "/api/documents/files",
+    "status": 200
+  },
+  "upload_mars": {
+    "method": "POST",
+    "path": "/api/documents/files",
+    "status": 200
+  },
+  "upload_rejected": {
+    "method": "POST",
+    "path": "/api/documents/files",
+    "status": 200
+  },
+  "version": {
+    "method": "GET",
+    "path": "/api/documents/1/versions/1",
+    "status": 200
+  },
+  "version_restore": {
+    "method": "POST",
+    "path": "/api/documents/1/versions/1/restore",
+    "status": 200
+  },
+  "version_restore_notes": {
+    "method": "POST",
+    "path": "/api/documents/1/versions/3/restore",
+    "status": 200
+  },
+  "versions": {
+    "method": "GET",
+    "path": "/api/documents/1/versions",
+    "status": 200
+  }
+}

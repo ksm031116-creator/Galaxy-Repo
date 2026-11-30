@@ -1,0 +1,18 @@
+{
+  "id": 14,
+  "kind": "answer",
+  "status": "done",
+  "error_code": null,
+  "result": {
+    "found": true,
+    "answer": "먼지 폭풍은 사흘 동안 이어졌습니다.",
+    "citations": [
+      {
+        "quote": "화성 궤도에서 측정한 먼지 폭풍 자료를 정리했다. 폭풍",
+        "title": "화성 먼지 폭풍 탐사",
+        "document_id": 1,
+        "heading_path": "탐사 기록"
+      }
+    ]
+  }
+}

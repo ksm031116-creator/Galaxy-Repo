@@ -32,8 +32,9 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export const realApi: GalaxyApi = {
   getGalaxy: () => apiFetch<Galaxy>("/api/galaxy"),
 
+  // 서버는 limit 을 50 으로 자른다(계약 "검색과 AI 답변")
   async search(query) {
-    const res = await apiFetch<SearchResponse>(`/api/search?q=${encodeURIComponent(query)}&limit=100`);
+    const res = await apiFetch<SearchResponse>(`/api/search?q=${encodeURIComponent(query)}&limit=50`);
     return [...new Set(res.results.map((r) => r.document.id))];
   },
 

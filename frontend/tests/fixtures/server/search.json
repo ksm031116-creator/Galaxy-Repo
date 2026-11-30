@@ -1,0 +1,86 @@
+{
+  "query": "먼지 폭풍",
+  "semantic_available": true,
+  "results": [
+    {
+      "document": {
+        "id": 1,
+        "kind": "file",
+        "title": "화성 먼지 폭풍 탐사",
+        "original_name": "mars.md",
+        "mime": "text/markdown",
+        "size_bytes": 236,
+        "status": "done",
+        "status_detail": null,
+        "summary": "화성 먼지 폭풍 탐사에 대한 요약이다.\n핵심만 짧게 적었다.",
+        "keywords": [
+          "화성",
+          "먼지 폭풍"
+        ],
+        "partial_summary": false,
+        "category": {
+          "id": 2,
+          "name": "천문학",
+          "color_index": 0,
+          "path": [
+            {
+              "id": 2,
+              "name": "천문학"
+            }
+          ]
+        },
+        "uploaded_by": {
+          "id": 1,
+          "login_id": "owner"
+        },
+        "created_at": "2026-12-01T09:00:00Z",
+        "updated_at": "2026-12-01T09:00:00Z",
+        "deleted_at": null
+      },
+      "score": 1.0,
+      "excerpt": "화성 먼지 폭풍 탐사에 대한 요약이다.\n핵심만 짧게 적었다.",
+      "excerpt_from": "meta",
+      "heading_path": null
+    },
+    {
+      "document": {
+        "id": 4,
+        "kind": "memo",
+        "title": "교착 상태와 해결",
+        "original_name": null,
+        "mime": "text/plain",
+        "size_bytes": 30,
+        "status": "done",
+        "status_detail": null,
+        "summary": "교착 상태와 해결에 대한 요약이다.\n핵심만 짧게 적었다.",
+        "keywords": [
+          "교착 상태",
+          "운영체제"
+        ],
+        "partial_summary": false,
+        "category": {
+          "id": 4,
+          "name": "컴퓨터",
+          "color_index": 2,
+          "path": [
+            {
+              "id": 4,
+              "name": "컴퓨터"
+            }
+          ]
+        },
+        "uploaded_by": {
+          "id": 1,
+          "login_id": "owner"
+        },
+        "created_at": "2026-12-01T09:00:00Z",
+        "updated_at": "2026-12-01T09:00:00Z",
+        "deleted_at": null
+      },
+      "score": 0.5,
+      "excerpt": "장보기 목록 우유 달걀",
+      "excerpt_from": "body",
+      "heading_path": null
+    }
+  ]
+}

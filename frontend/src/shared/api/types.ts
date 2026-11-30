@@ -75,6 +75,17 @@ export interface DocumentDetail extends DocumentSummary {
   has_original: boolean;
   converter: string | null;
   quality_note: string | null;
+  /** 버전 되돌리기 응답에만 있다: 되돌리면서 생긴 알림 코드(예: `version.category_missing`) */
+  restore_notes?: string[];
+  /** 휴지통 복원 응답에만 있다: 분류가 바뀌었는지와 이유 */
+  restore_detail?: RestoreDetail;
+}
+
+export interface RestoreDetail {
+  category_changed: boolean;
+  /** merged | ancestor | uncategorized */
+  reason: string | null;
+  original_category_id: number | null;
 }
 
 export interface DocumentList {
@@ -234,7 +245,10 @@ export interface Version {
   version_no: number;
   at: string;
   changed_by: { kind: ActorKind; login_id: string | null };
-  /** 바뀐 항목. 이 화면은 title, summary, keywords, category, body 를 안다(다른 값은 그대로 보여 준다). */
+  /**
+   * 이 버전(= 바뀌기 "전"의 모습) 다음에 바뀐 항목: title, summary, keywords, category, body_markdown.
+   * 버전 번호 N 은 N 번째 변경이 일어나기 전의 모습이다. 지금 모습은 목록에 없다.
+   */
   fields: string[];
   change_set_id: number | null;
 }
@@ -244,7 +258,11 @@ export interface VersionSnapshot {
   summary: string | null;
   keywords: string[];
   category: CategoryRef | null;
-  body_markdown: string;
+  /** AI 정리가 남긴 버전에는 본문이 없다(본문을 모르는 쪽이 만든 스냅샷) */
+  body_markdown?: string;
+  category_id?: number | null;
+  category_reason?: string | null;
+  locks?: Locks;
 }
 
 export interface VersionDetail {
@@ -252,13 +270,15 @@ export interface VersionDetail {
   snapshot: VersionSnapshot;
 }
 
-export type ChangeSetKind = "analyze" | "category_review" | "reanalyze";
+/** 서버는 analyze(다시 정리도 포함), category_review, revert 를 준다 */
+export type ChangeSetKind = "analyze" | "category_review" | "revert" | "reanalyze";
 
 export interface ChangeSet {
   id: number;
   kind: ChangeSetKind;
   at: string;
   actor: { kind: ActorKind; login_id: string | null; on_behalf_of?: string | null };
+  /** 문장이 아니라 코드(예: `document.analyzed`, `category.reviewed`, `change_set.reverted`). 화면이 문장으로 바꾼다 */
   summary: string;
   item_count: number;
   reverted_at: string | null;

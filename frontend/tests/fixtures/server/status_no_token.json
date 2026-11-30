@@ -1,0 +1,15 @@
+{
+  "ai": {
+    "available": false,
+    "reason": "ai.no_token"
+  },
+  "queue": {
+    "ingest": 0,
+    "ai": 0
+  },
+  "documents": {
+    "total": 0,
+    "processing": 0,
+    "failed": 0
+  }
+}

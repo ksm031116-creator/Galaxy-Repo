@@ -1,0 +1,53 @@
+{
+  "id": 2,
+  "kind": "file",
+  "title": "통밀빵 굽는 법",
+  "original_name": "bread.md",
+  "mime": "text/markdown",
+  "size_bytes": 147,
+  "status": "done",
+  "status_detail": null,
+  "summary": "통밀빵 굽는 법에 대한 요약이다.\n핵심만 짧게 적었다.",
+  "keywords": [
+    "빵",
+    "발효"
+  ],
+  "partial_summary": false,
+  "category": {
+    "id": 1,
+    "name": "미분류",
+    "color_index": 0,
+    "path": [
+      {
+        "id": 1,
+        "name": "미분류"
+      }
+    ]
+  },
+  "uploaded_by": {
+    "id": 1,
+    "login_id": "owner"
+  },
+  "created_at": "2026-12-01T09:00:00Z",
+  "updated_at": "2026-12-01T09:00:00Z",
+  "deleted_at": null,
+  "body_markdown": "# 통밀빵\n\n통밀가루와 물, 소금, 이스트를 섞어 반죽한다. 한 시간 발효한 뒤 이백 도 오븐에서 삼십 분 굽는다.\n",
+  "source_url": null,
+  "category_reason": "제빵 내용이라 분류",
+  "category_by": "ai",
+  "locks": {
+    "title": false,
+    "summary": false,
+    "category": false
+  },
+  "row_version": 2,
+  "has_original": true,
+  "paper": null,
+  "converter": "text",
+  "quality_note": "convert.short",
+  "restore_detail": {
+    "category_changed": true,
+    "reason": "uncategorized",
+    "original_category_id": 3
+  }
+}

@@ -10,7 +10,7 @@ import { Kbd } from "../components/ui/tooltip";
 import { cn } from "../lib/utils";
 import { useApi } from "../shared/api/context";
 import { codeOf, errorKey } from "../shared/api/errors";
-import { usePolling, useLoad } from "../shared/hooks";
+import { useStatus } from "../shared/status";
 import { CommandPalette } from "./CommandPalette";
 import { useShortcuts } from "./useShortcuts";
 import { AuthGate } from "../features/auth/AuthGate";
@@ -73,8 +73,7 @@ function Shell() {
   const openPalette = useCallback(() => setPaletteOpen(true), []);
   useShortcuts(openPalette);
 
-  const status = useLoad(() => api.getStatus(), [api]);
-  usePolling(status.reload, true);
+  const status = useStatus(api);
   const sessionState = useSession();
   const session = { data: sessionState.session };
 

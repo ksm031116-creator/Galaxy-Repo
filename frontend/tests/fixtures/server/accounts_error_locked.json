@@ -1,0 +1,9 @@
+{
+  "error": {
+    "code": "auth.locked",
+    "detail": {
+      "retry_after_seconds": 2,
+      "delay": true
+    }
+  }
+}

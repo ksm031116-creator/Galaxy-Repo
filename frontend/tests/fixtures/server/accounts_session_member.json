@@ -1,0 +1,9 @@
+{
+  "mode": "accounts",
+  "setup_required": false,
+  "user": {
+    "id": 2,
+    "login_id": "kim",
+    "role": "member"
+  }
+}

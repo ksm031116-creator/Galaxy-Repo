@@ -39,8 +39,8 @@ describe("version panel", () => {
     await open(api, doc.id);
     const list = await screen.findByRole("list", { name: ko.versions.title });
     const rows = within(list).getAllByRole("listitem");
-    expect(rows).toHaveLength(3);
-    expect(rows[0]).toHaveAttribute("data-version", "3");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveAttribute("data-version", "2");
     expect(rows[0]).toHaveTextContent(ko.versions.byAi);
     expect(rows[0]).toHaveTextContent(ko.versions.field.summary);
     expect(rows[1]).toHaveTextContent("owner");
@@ -71,7 +71,7 @@ describe("version panel", () => {
     expect(api.calls.some((c) => c.method === "restoreVersion" && c.args[1] === 1)).toBe(true);
     // 되돌린 것도 새 버전으로 남는다
     expect(await screen.findAllByRole("listitem", {}, { timeout: 4000 })).toBeTruthy();
-    await waitFor(() => expect(api.versionLog.get(doc.id)).toHaveLength(3));
+    await waitFor(() => expect(api.versionLog.get(doc.id)).toHaveLength(2));
   });
 
   it("cancelling the confirmation changes nothing", async () => {

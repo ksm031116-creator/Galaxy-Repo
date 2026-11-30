@@ -1,0 +1,32 @@
+{
+  "items": [
+    {
+      "version_no": 2,
+      "at": "2026-12-01T09:00:00Z",
+      "changed_by": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "fields": [
+        "title",
+        "body_markdown"
+      ],
+      "change_set_id": null
+    },
+    {
+      "version_no": 1,
+      "at": "2026-12-01T09:00:00Z",
+      "changed_by": {
+        "kind": "ai",
+        "login_id": "owner"
+      },
+      "fields": [
+        "title",
+        "summary",
+        "keywords",
+        "category"
+      ],
+      "change_set_id": 1
+    }
+  ]
+}

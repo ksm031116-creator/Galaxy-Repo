@@ -1,0 +1,132 @@
+{
+  "accounts": {
+    "method": "GET",
+    "path": "/api/admin/accounts",
+    "status": 200
+  },
+  "accounts_after_approve": {
+    "method": "GET",
+    "path": "/api/admin/accounts",
+    "status": 200
+  },
+  "accounts_approve": {
+    "method": "POST",
+    "path": "/api/admin/accounts/2/approve",
+    "status": 204
+  },
+  "accounts_audit": {
+    "method": "GET",
+    "path": "/api/audit?limit=50",
+    "status": 200
+  },
+  "accounts_audit_member": {
+    "method": "GET",
+    "path": "/api/audit",
+    "status": 200
+  },
+  "accounts_documents_member": {
+    "method": "GET",
+    "path": "/api/documents",
+    "status": 200
+  },
+  "accounts_error_bad_credentials": {
+    "method": "POST",
+    "path": "/api/auth/login",
+    "status": 401
+  },
+  "accounts_error_forbidden": {
+    "method": "GET",
+    "path": "/api/admin/accounts",
+    "status": 403
+  },
+  "accounts_error_forbidden_backups": {
+    "method": "GET",
+    "path": "/api/admin/backups",
+    "status": 403
+  },
+  "accounts_error_id_taken": {
+    "method": "POST",
+    "path": "/api/auth/register",
+    "status": 409
+  },
+  "accounts_error_invalid_state": {
+    "method": "POST",
+    "path": "/api/admin/accounts/2/approve",
+    "status": 409
+  },
+  "accounts_error_locked": {
+    "method": "POST",
+    "path": "/api/auth/login",
+    "status": 401
+  },
+  "accounts_error_login_id_invalid": {
+    "method": "POST",
+    "path": "/api/auth/register",
+    "status": 400
+  },
+  "accounts_error_password_short": {
+    "method": "POST",
+    "path": "/api/auth/register",
+    "status": 400
+  },
+  "accounts_error_pending": {
+    "method": "POST",
+    "path": "/api/auth/login",
+    "status": 401
+  },
+  "accounts_error_required": {
+    "method": "GET",
+    "path": "/api/documents",
+    "status": 401
+  },
+  "accounts_error_setup_bad_code": {
+    "method": "POST",
+    "path": "/api/setup",
+    "status": 400
+  },
+  "accounts_login": {
+    "method": "POST",
+    "path": "/api/auth/login",
+    "status": 204
+  },
+  "accounts_logout": {
+    "method": "POST",
+    "path": "/api/auth/logout",
+    "status": 204
+  },
+  "accounts_register": {
+    "method": "POST",
+    "path": "/api/auth/register",
+    "status": 202
+  },
+  "accounts_session_member": {
+    "method": "GET",
+    "path": "/api/session",
+    "status": 200
+  },
+  "accounts_session_owner": {
+    "method": "GET",
+    "path": "/api/session",
+    "status": 200
+  },
+  "accounts_session_setup": {
+    "method": "GET",
+    "path": "/api/session",
+    "status": 200
+  },
+  "accounts_setup": {
+    "method": "POST",
+    "path": "/api/setup",
+    "status": 204
+  },
+  "accounts_trash_member": {
+    "method": "GET",
+    "path": "/api/trash",
+    "status": 200
+  },
+  "accounts_upload_member": {
+    "method": "POST",
+    "path": "/api/documents/files",
+    "status": 200
+  }
+}

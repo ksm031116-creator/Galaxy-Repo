@@ -5,6 +5,12 @@
 
 결정 사항:
 - 뜻 검색 기준값(코사인 유사도) 기본 0.40. S5에서 실제 모델로 다시 정한다.
+- 뜻 검색 잡음을 줄이는 일반 규칙 셋(값과 이유는 tests/eval/RESULTS.md):
+  1) 검색어가 두 글자 이하면 뜻 검색을 쓰지 않는다(뜻이 거의 없어 아무 글에나 가깝게 나온다).
+  2) 글이 너무 짧은 조각(파일 이름만 있는 조각, 제목만 있는 빈 조각)은 뜻 검색 후보에서 뺀다. 이런 조각은 어떤
+     검색어에도 높은 유사도가 나오는 "허브"다.
+  3) 키워드로 걸리지 않은 자료는 뜻만으로 들어오려면 더 높은 기준값(0.50)을 넘고, 뜻 1등과의 차이가 0.12 이내여야 한다.
+     키워드로 이미 걸린 자료의 다른 조각은 기본 기준값(0.40)만 넘으면 된다.
 - 키워드 후보는 겹친 idf 합이 큰 순으로 500개까지 받아 domain 함수로 다시 점수를 매긴다.
   점수 매길 글은 색인 쪽과 같은 `Chunk.index_text`(제목 경로 + 본문)다.
 - 점수는 RRF 점수를 "두 순위표 모두 1등"(2/61)으로 나눠 0~1로 만든다(넘으면 1).
@@ -28,6 +34,10 @@ SEMANTIC_TOP = 30
 CANDIDATE_LIMIT = 500
 DEFAULT_MIN_SIMILARITY = 0.40
 MIN_KEYWORD_RATIO = 0.35
+SEMANTIC_ONLY_MIN_SIMILARITY = 0.50
+SEMANTIC_MARGIN = 0.12
+MIN_SEMANTIC_CHARS = 15
+NO_SEMANTIC_MAX_QUERY_CHARS = 2
 META_SUBSTITUTES = 2
 MAX_QUERY_LEN = 500
 _BEST_POSSIBLE = 2.0 / (RRF_K + 1)
@@ -68,6 +78,10 @@ class SearchDocuments:
         keyword_top: int = KEYWORD_TOP,
         semantic_top: int = SEMANTIC_TOP,
         candidate_limit: int = CANDIDATE_LIMIT,
+        semantic_only_min: float = SEMANTIC_ONLY_MIN_SIMILARITY,
+        semantic_margin: float = SEMANTIC_MARGIN,
+        min_semantic_chars: int = MIN_SEMANTIC_CHARS,
+        no_semantic_max_query_chars: int = NO_SEMANTIC_MAX_QUERY_CHARS,
     ) -> None:
         self._uow_factory = uow_factory
         self._embedder_provider = embedder_provider
@@ -76,6 +90,10 @@ class SearchDocuments:
         self._keyword_top = keyword_top
         self._semantic_top = semantic_top
         self._candidate_limit = candidate_limit
+        self._semantic_only_min = semantic_only_min
+        self._semantic_margin = semantic_margin
+        self._min_semantic_chars = min_semantic_chars
+        self._no_semantic_max_query_chars = no_semantic_max_query_chars
 
     def _embed(self, query: str) -> tuple[Sequence[float] | None, str | None]:
         embedder = self._embedder_provider()
@@ -105,9 +123,16 @@ class SearchDocuments:
                 scored = [t for t in scored if t[1] >= floor]
             keyword = [c for c, _ in scored[: self._keyword_top]]
         semantic: list[IndexedChunk] = []
-        if vector is not None:
+        if vector is not None and len("".join(query.split())) > self._no_semantic_max_query_chars:
             near = index.nearest_chunks(vector, model, filters, self._semantic_top)
-            semantic = [c for c, sim in near if sim >= self._min_similarity]
+            near = [(c, sim) for c, sim in near if len(c.text.strip()) >= self._min_semantic_chars]
+            best = max((sim for _, sim in near), default=0.0)
+            keyword_docs = {c.document_id for c in keyword}
+            for c, sim in near:
+                if sim < self._min_similarity:
+                    continue
+                if c.document_id in keyword_docs or (sim >= self._semantic_only_min and sim >= best - self._semantic_margin):
+                    semantic.append(c)
         return keyword, semantic
 
     def search(self, query: str, limit: int = 20, filters: SearchFilters | None = None) -> SearchOutcome:

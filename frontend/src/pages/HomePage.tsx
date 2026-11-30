@@ -1,4 +1,4 @@
-import { useMemo, useRef, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Inbox, Search } from "lucide-react";
@@ -38,13 +38,14 @@ export function HomePage() {
   }, [list.data]);
   const unfinished = items.some((d) => isUnfinished(d.status));
 
-  usePolling(
-    async () => {
-      await list.reload();
-      await categories.reload();
-    },
-    unfinished,
-  );
+  usePolling(() => list.reload(), unfinished);
+  // 처리 중이던 것이 모두 끝났을 때만 카테고리를 다시 읽는다(간격마다 읽지 않는다)
+  const wasUnfinished = useRef(false);
+  useEffect(() => {
+    if (wasUnfinished.current && !unfinished) void categories.reload();
+    wasUnfinished.current = unfinished;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unfinished]);
 
   const refresh = () => {
     void list.reload();

@@ -39,12 +39,28 @@ scripts/test.sh integration   # 서버 통합 테스트 (db 컨테이너를 켜�
 scripts/test.sh lint          # 폴더 의존 방향 검사 (import-linter, 설정은 .importlinter)
 scripts/test.sh frontend      # 화면 테스트 (vitest)
 scripts/test.sh fr20          # 검색 품질 채점: 합성 자료 102건에 질문 20개, hit@5 (결과는 backend/tests/eval/RESULTS.md)
+scripts/test.sh record-fixtures  # 서버가 실제로 주는 응답을 frontend/tests/fixtures/server/*.json 에 다시 기록 (아래 "서버와 화면의 약속 시험")
 scripts/s1_claude_probe.sh    # (토큰을 넣은 뒤 한 번) 진짜 Claude 출력 모양을 backend/tests/fixtures/claude/s1_*.json 에 저장
 scripts/test.sh all           # 위 넷을 차례로
 scripts/test.sh build-test    # requirements.txt / package.json 이 바뀐 뒤 테스트용 이미지를 다시 만들 때
 ```
 
 화면 테스트는 진짜 서버 없이, 계약을 그대로 따르는 메모리 속 가짜 서버(`frontend/src/shared/api/fake.ts`)로 돕니다. 서버 없이 화면만 둘러보려면 `frontend/`를 컨테이너 안에서 `VITE_FAKE_API=1 npm run dev` 로 띄웁니다.
+
+### 서버와 화면의 약속 시험 (계약 시험)
+
+서버와 화면이 따로 만들어져도 어긋나지 않게 두 시험이 같은 파일을 나눠 씁니다.
+
+- `backend/tests/integration/test_contract_fixtures.py`: 진짜 FastAPI 앱 + PostgreSQL + 가짜 Embedder + 대본대로 답하는 가짜 `claude`로 올리기 → 정리 → 검색 → 편집 → 버전 → 휴지통 → 변경 묶음 → 논문 → 다시 배치 → 계정(가입·승인·권한·로그인 지연)까지 한 순서로 돌고 엔드포인트마다 응답을 `frontend/tests/fixtures/server/*.json`으로 남깁니다. 평소(`scripts/test.sh integration`)에는 파일을 쓰지 않고, **지금 서버의 응답 모양(키와 값의 종류)이 커밋된 파일과 같은지** 견줍니다. 서버가 응답을 몰래 바꾸면 여기서 실패합니다.
+- `frontend/tests/server-fixtures.test.tsx`: 같은 파일을 진짜 클라이언트(`httpApi`)와 주요 화면(홈, 검색, 자료 보기와 버전·논문, 카테고리, 은하, 변경 이력, 휴지통, 팀, AI 변경 묶음)에 먹여, 화면 형식(`types.ts`)과 문구가 서버 응답과 맞는지 봅니다.
+
+서버 응답을 일부러 바꾼 뒤에는 `docs/API_CONTRACT.md`와 화면을 고치고 파일을 다시 만듭니다.
+
+```bash
+scripts/test.sh record-fixtures   # db 컨테이너를 켜고 위 순서를 돌아 frontend/tests/fixtures/server/*.json 을 덮어쓴다
+git diff frontend/tests/fixtures  # 무엇이 바뀌었는지 확인하고 커밋한다 (날짜는 고정값, 번호는 새 데이터베이스 기준이라 같게 나온다)
+scripts/test.sh frontend          # 화면 시험이 새 파일로도 통과하는지
+```
 
 처음 한 번은 테스트용 이미지를 만드느라 몇 분 걸립니다. 전체 서비스는 `docker compose up -d --build`로 켭니다.
 

@@ -1,0 +1,10 @@
+{
+  "items": [
+    {
+      "file_name": "empty.md",
+      "result": "rejected",
+      "document": null,
+      "error_code": "upload.empty"
+    }
+  ]
+}

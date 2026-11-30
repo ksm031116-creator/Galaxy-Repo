@@ -4,6 +4,7 @@
 #   scripts/test.sh integration   백엔드 통합 테스트 (db 컨테이너를 켠다)
 #   scripts/test.sh lint          폴더 의존 방향 검사 (import-linter)
 #   scripts/test.sh frontend      화면 테스트
+#   scripts/test.sh record-fixtures  서버 응답을 frontend/tests/fixtures/server 에 다시 기록한다
 #   scripts/test.sh fr20          검색 품질 채점(합성 자료 100건, hit@5)
 #   scripts/test.sh all           위 네 가지를 차례로
 #   scripts/test.sh build-test    테스트용 이미지를 다시 만든다 (requirements 가 바뀐 뒤)
@@ -38,10 +39,20 @@ case "${1:-}" in
     docker run --rm --network "$NETWORK" -v "$ROOT:/repo:ro" -w /repo/backend \
       -e TEST_ADMIN_DATABASE_URL="postgresql://${POSTGRES_USER:-galaxy}:${POSTGRES_PASSWORD:-galaxy-local}@db:5432/postgres" \
       "$TEST_IMAGE" python -m pytest tests/integration -q ;;
+  record-fixtures)
+    ensure_image "$TEST_IMAGE" test
+    docker compose up -d --wait db
+    mkdir -p frontend/tests/fixtures/server
+    docker run --rm --network "$NETWORK" -v "$ROOT:/repo:ro" -v "$ROOT/frontend/tests/fixtures/server:/out" -w /repo/backend       -e GA_RECORD_FIXTURES=/out       -e TEST_ADMIN_DATABASE_URL="postgresql://${POSTGRES_USER:-galaxy}:${POSTGRES_PASSWORD:-galaxy-local}@db:5432/postgres"       "$TEST_IMAGE" python -m pytest tests/integration/test_contract_fixtures.py -q ;;
   fr20)
     ensure_image "$TEST_IMAGE" test
     docker compose up -d --wait db
-    docker run --rm --network "$NETWORK" -v "$ROOT:/repo:ro" -w /repo/backend \
+    # 진짜 뜻 검색 모델 볼륨(서비스가 내려받아 둔 것)이 있으면 읽기 전용으로 붙여 "뜻 검색 포함" 결과도 잰다
+    MODEL_ARGS=()
+    if docker volume inspect "${GA_MODELS_VOLUME:-galaxy-archive_models}" >/dev/null 2>&1; then
+      MODEL_ARGS=(-v "${GA_MODELS_VOLUME:-galaxy-archive_models}:/models:ro" -e GA_EVAL_MODELS_DIR=/models)
+    fi
+    docker run --rm --network "$NETWORK" -v "$ROOT:/repo:ro" -w /repo/backend "${MODEL_ARGS[@]}" \
       -e TEST_ADMIN_DATABASE_URL="postgresql://${POSTGRES_USER:-galaxy}:${POSTGRES_PASSWORD:-galaxy-local}@db:5432/postgres" \
       "$TEST_IMAGE" python -m tests.eval.run_eval ;;
   frontend)

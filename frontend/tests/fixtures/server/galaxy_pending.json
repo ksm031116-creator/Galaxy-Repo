@@ -1,0 +1,58 @@
+{
+  "layout_version": 1,
+  "categories": [
+    {
+      "id": 1,
+      "parent_id": null,
+      "name": "미분류",
+      "color_index": 0,
+      "center": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "document_count": 3
+    }
+  ],
+  "stars": [
+    {
+      "document_id": 1,
+      "title": "mars",
+      "category_id": 1,
+      "position": [
+        -962.574,
+        6.079,
+        -87.155
+      ],
+      "pending": true,
+      "status": "queued",
+      "created_at": "2026-12-01T09:00:00Z"
+    },
+    {
+      "document_id": 2,
+      "title": "bread",
+      "category_id": 1,
+      "position": [
+        594.96,
+        -5.825,
+        -777.735
+      ],
+      "pending": true,
+      "status": "queued",
+      "created_at": "2026-12-01T09:00:00Z"
+    },
+    {
+      "document_id": 3,
+      "title": "deadlock",
+      "category_id": 1,
+      "position": [
+        910.437,
+        9.468,
+        -496.74
+      ],
+      "pending": true,
+      "status": "queued",
+      "created_at": "2026-12-01T09:00:00Z"
+    }
+  ]
+}
