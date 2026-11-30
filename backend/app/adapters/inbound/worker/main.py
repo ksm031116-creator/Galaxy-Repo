@@ -2,6 +2,7 @@
 import asyncio
 import logging
 import os
+import signal
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,6 +19,7 @@ log = logging.getLogger("worker")
 HEARTBEAT_FILE = Path(os.environ.get("WORKER_HEARTBEAT_FILE", "/tmp/worker-ready"))
 LANE_IDLE_SECONDS = 2.0
 SCHEDULER_SECONDS = 60.0
+MAX_BACKOFF_SECONDS = 30.0
 
 
 class IdleQueue:
@@ -57,18 +59,47 @@ def touch_heartbeat() -> None:
     HEARTBEAT_FILE.write_text(str(time.time()))
 
 
-async def _lane_loop(runner: LaneRunner, enabled: bool) -> None:
-    while True:
-        worked = await asyncio.to_thread(runner.run_once) if enabled else False
+async def _sleep_or_stop(stop: asyncio.Event, seconds: float) -> None:
+    try:
+        await asyncio.wait_for(stop.wait(), timeout=seconds)
+    except asyncio.TimeoutError:
+        pass
+
+
+async def _lane_loop(runner: LaneRunner, enabled: bool, stop: asyncio.Event, idle: float = LANE_IDLE_SECONDS,
+                     max_backoff: float = MAX_BACKOFF_SECONDS) -> None:
+    """멈추라는 신호가 올 때까지 돈다. 하던 작업은 끝까지 하고 멈춘다. 예상 못 한 오류는 기록하고 쉬었다 다시."""
+    backoff = idle
+    while not stop.is_set():
+        try:
+            worked = await asyncio.to_thread(runner.run_once) if enabled else False
+            backoff = idle
+        except Exception:
+            log.exception("lane %s loop error; retrying in %.1fs", getattr(runner, "lane", "?"), backoff)
+            await _sleep_or_stop(stop, backoff)
+            backoff = min(backoff * 2, max_backoff)
+            continue
         if not worked:
-            await asyncio.sleep(LANE_IDLE_SECONDS)
+            await _sleep_or_stop(stop, idle)
 
 
-async def _scheduler_loop(worker: Worker) -> None:
-    while True:
-        await asyncio.to_thread(worker.scheduler.run_due)
-        touch_heartbeat()
-        await asyncio.sleep(SCHEDULER_SECONDS)
+async def _scheduler_loop(worker: Worker, stop: asyncio.Event, interval: float = SCHEDULER_SECONDS) -> None:
+    while not stop.is_set():
+        try:
+            await asyncio.to_thread(worker.scheduler.run_due)
+            touch_heartbeat()
+        except Exception:
+            log.exception("scheduler loop error")
+        await _sleep_or_stop(stop, interval)
+
+
+def install_stop_handlers(loop: asyncio.AbstractEventLoop, stop: asyncio.Event) -> None:
+    """SIGTERM·SIGINT가 오면 새 작업을 꺼내지 않고, 지금 작업을 끝낸 뒤 멈춘다(docker compose stop)."""
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        try:
+            loop.add_signal_handler(sig, stop.set)
+        except (NotImplementedError, RuntimeError):  # 윈도우 등
+            signal.signal(sig, lambda *_: loop.call_soon_threadsafe(stop.set))
 
 
 def recover_running_jobs(container: Container) -> None:
@@ -88,12 +119,15 @@ def wait_for_database(container: Container, attempts: int = 30, delay: float = 2
     raise RuntimeError("database is not reachable")
 
 
-async def run(worker: Worker) -> None:
+async def run(worker: Worker, stop: asyncio.Event | None = None) -> None:
+    stop = stop or asyncio.Event()
+    install_stop_handlers(asyncio.get_running_loop(), stop)
     await asyncio.gather(
-        _lane_loop(worker.lanes[0], enabled=True),
-        _lane_loop(worker.lanes[1], enabled=worker.ai_enabled),
-        _scheduler_loop(worker),
+        _lane_loop(worker.lanes[0], True, stop),
+        _lane_loop(worker.lanes[1], worker.ai_enabled, stop),
+        _scheduler_loop(worker, stop),
     )
+    log.info("worker stopped")
 
 
 def main() -> None:

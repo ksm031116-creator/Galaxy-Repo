@@ -59,7 +59,7 @@ class PgJobRepository:
 
     def complete(self, job_id: int, result: dict | None) -> None:
         self._c.execute(
-            "UPDATE jobs SET status = 'done', result = %s::jsonb, locked_at = NULL, locked_by = NULL WHERE id = %s",
+            "UPDATE jobs SET status = 'done', result = COALESCE(%s::jsonb, result), locked_at = NULL, locked_by = NULL WHERE id = %s",
             (json.dumps(result) if result is not None else None, job_id))
 
     def fail(self, job: Job, error: str) -> None:

@@ -1,0 +1,7 @@
+{
+  "_assumed": "NOT a real output. Login failure guess; the probe captures the real text with a deliberately invalid token.",
+  "type": "result",
+  "subtype": "success",
+  "is_error": true,
+  "result": "Invalid API key · Please run /login"
+}

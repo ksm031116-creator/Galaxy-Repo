@@ -101,5 +101,9 @@ class ProcessResult:
 
 
 class ProcessRunner(Protocol):
+    """바깥 프로그램 실행 기반 포트(설계 §3.3). 변환기와 Claude 어댑터가 함께 쓴다.
+    stdin 을 주면 표준 입력으로 넣고, 없으면 빈 입력(DEVNULL)이다."""
+
     def run(self, args: list[str], *, timeout: float, memory_limit_bytes: int | None = None,
-            env: dict[str, str] | None = None, cwd: str | None = None) -> ProcessResult: ...
+            env: dict[str, str] | None = None, cwd: str | None = None,
+            stdin: bytes | None = None) -> ProcessResult: ...

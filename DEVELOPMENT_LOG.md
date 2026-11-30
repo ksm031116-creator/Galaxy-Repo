@@ -2,6 +2,88 @@
 
 단계가 끝날 때마다 한 것, 확인한 것, 남은 것을 적는다. 새 기록은 위에 쌓는다.
 
+## 두 서버 작업 줄 합치기와 처음부터 끝까지 확인 (2026-11-30, 브랜치 `feature/search-ai`)
+
+### 한 것
+
+- `main`(변환 줄, 화면, 도메인 리뷰 수정)을 합치고 겹치던 장치를 하나로 정리했다.
+  - AI 상태: `ai.token_present`(worker가 1분마다), `ai_paused_until`, `ai_paused_reason` 하나만. `/api/status`, `POST /api/answers`(503 판단), AI 실패 때의 멈춤 기록이 모두 이것을 쓴다. `ai.worker_state`, `ai.pause_reason`은 지웠다.
+  - 기다리던 작업 되돌리기: `JobQueue.release_due_waiting`(변환 줄 예약 일) 하나만.
+  - DocumentSummary: `application/documents/views.summary_view` 하나만. 검색 결과도 같은 줄 모양으로 만든다.
+  - 바깥 프로그램 실행: `ProcessRunner`(+`stdin`) 하나만. Claude 어댑터도 이것을 쓴다.
+  - 오류 모양: 요청 검사 403, `/api` 404(그리고 `/api` 자체), 405, 입력 오류 400 `request.invalid`까지 모두 `{"error": {"code", "detail"}}`. HEAD는 GET처럼.
+- `Chunk.index_text`(제목 경로 + 본문)를 색인의 두 글자 묶음·뜻 숫자와 검색의 낱말 일치에 함께 쓴다. 본문 빈 조각은 발췌로 제목 경로를 보이고 답변에는 보내지 않는다.
+- 색 번호 0~9, 변환 실패 여부·이유는 analyze payload에서 먼저 읽는다, 카테고리 자리 번호가 겹치면 다음 번호로 다시.
+- 새 주소: `POST /api/galaxy/relayout`(변환 줄 `relayout` 작업, `domain/relayout.py`), (`GET /api/session`은 main의 계정 작업 것을 쓴다).
+- 코드 리뷰 수정(`BUGFIX_LOG.md`): 작업 끝내기가 답변 결과를 지움, worker 고리가 예외 하나에 멈춤·SIGTERM 처리 없음(`init: true`, `stop_grace_period: 135s`), `/%00` 500, DB 주소 인코딩·연결 시간 제한, 표 규칙 0011(자리 번호 유일, 미분류 하나·보호, 파일 지문, 로그인 ID 대소문자), 포기한 변환의 메타 조각.
+- 처음부터 끝까지 시험 `tests/integration/test_full_flow_e2e.py`(가짜 Claude 대본, 가짜 Embedder).
+
+### 확인한 것
+
+| 명령 | 결과 |
+|---|---|
+| `GA_LANE=ai scripts/test.sh build-test` 뒤 `unit` | 670 passed (main의 계정 작업까지 합친 뒤) |
+| `GA_LANE=ai scripts/test.sh integration` | 113 passed (처음부터 끝까지 시험 2개 포함) |
+| `GA_LANE=ai scripts/test.sh lint` | Contracts: 4 kept, 0 broken |
+| `GA_LANE=ai scripts/test.sh fr20` | hit@5 20/20, 짧은 검색어 5/5 |
+| `GA_IMAGE=galaxy-archive-app-ai API_PUBLIC_PORT=8012 docker compose -p ga-ai up -d --build` | db·api·worker 모두 healthy (기본 프로젝트·이미지는 건드리지 않음) |
+| `/api/health` | `{"status":"ok","database":"up"}` |
+| Markdown·DOCX·HWPX 올리기 | 세 건 `created`, 약 35초 뒤(모델 첫 내려받기 포함) 모두 `waiting_ai` + `ai.no_token` |
+| 한국어 검색(컨테이너 안에서 UTF-8로) | "감귤 수확"→HWPX 1등, "브랜드의"→DOCX 1등, "먼지 폭풍은 며칠"→MD 1등, HWPX 표 안 낱말 "표머리"도 찾음, `semantic_available: true` |
+| `POST /api/answers` | 503 `ai.unavailable` |
+| `/api/status` | `ai.reason = ai.no_token`, queue ai 3 |
+| `GET /` | 빌드된 화면 index.html (`<title>은하 보관함</title>`) |
+| `docker compose stop worker` | 4초, 로그 "worker stopped", 종료 코드 0 |
+
+- 주의: Git Bash의 curl에 한글 검색어를 직접 넣으면 글자가 깨져 결과가 비었다(서버 문제 아님). 컨테이너 안 python으로 다시 재서 위 결과를 얻었다.
+
+**S7 메모리(`docker stats --no-stream`, 자료 3건, 모델을 읽은 뒤)**: api 803 MiB, worker 730 MiB, db 41 MiB. 이미지 2.53 GB.
+**뜻 검색 모델**: fastembed가 `Qdrant/paraphrase-multilingual-MiniLM-L12-v2-onnx-Q`(384차원)를 처음 쓸 때 Hugging Face에서 받는다. models 볼륨 241 MB, 받는 데 약 24초. api와 worker가 각자 모델을 메모리에 올린다.
+**FR20**: 키워드만 20/20, 뜻만 17/20, 합친 것(0.3/0.4/0.5) 20/20, 짧은 검색어 5/5. 기준값 0.40 유지(`backend/tests/eval/RESULTS.md`).
+
+### 남은 것
+
+- 진짜 Claude 호출은 여전히 하지 않았다(S1). 가짜 대본으로만 흐름을 확인했다.
+- 2단계 이후 약속(`/api/auth/*`, `/api/audit`, `/api/trash`, 버전, 사용량, 논문, 백업, 관련 자료, 설정)은 서버에 없다.
+- 다시 배치의 주성분 분석은 하지 않았다(고정 투영을 그대로 씀).
+
+## 단계 3·4·5. 검색과 AI 작업 줄 (2026-11-30, 브랜치 `feature/search-ai`)
+
+같은 날 `feature/ingest-documents`(올리기·변환·색인·작업 표·문서 주소)가 따로 만들어지고 있어서,
+그쪽 파일과 이름을 건드리지 않고 이 줄만의 포트와 PostgreSQL 어댑터(SQL 직접)를 두었다.
+
+### 한 것
+
+- 검색(FR20, FR21): `application/search/search_documents.py`, `adapters/outbound/postgres/search_index.py`,
+  `GET /api/search`. 두 글자 묶음 GIN 후보 -> 묶음별 조각 수로 idf -> domain `keyword_score` 위 30개
+  -> (Embedder가 있으면) pgvector 위 30개 중 코사인 0.40 이상 -> `fuse_and_group` -> 자료별 결과.
+  휴지통 제외, `category_id`·`kind` 거르기(카테고리가 비어 있으면 "미분류"로 본다). 모델이 없거나 실패하면 `semantic_available: false`.
+  일반 규칙 하나를 더했다: 키워드 조각은 1등 조각 점수의 35% 이상만 쓴다(흔한 묶음 하나만 겹친 조각들이 여러 조각 보너스로 정답을 밀어내는 일 방지).
+- 채점(설계 §8.5): `backend/tests/eval/` 합성 자료 102건, 질문 20개, 두 글자 이하 검색어 5개, 참고용 바꿔 말한 질문 5개. `scripts/test.sh fr20`.
+- Claude 호출(§6): `AiRunner` 포트, `adapters/outbound/claude/cli_runner.py`(명령 한 모양, 표준 입력, 허용 환경변수 4개, 호출마다 빈 폴더, 120/45초, schema/text_json, 사용량 읽기·어림, §6.4 분류, 토큰 가리기), `CommandRunner` 포트와 subprocess 구현. 가정 출력 저장본 `backend/tests/fixtures/claude/assumed_*`, S1 확인 스크립트 `scripts/s1_claude_probe.sh`.
+- `analyze`(FR10, FR11, FR14, AI08): 앞 2만 자 + 제목 목록, 카테고리 목록과 설명, 무작위 표시로 감싼 자료, 묶음 밖 호출 -> FOR UPDATE로 다시 읽고 잠긴 칸 건너뛰기,
+  새 카테고리(한 단계, `is_new`, 자리 번호, 저장 중심, 색 번호), 처음 별 자리, 버전, 작업 묶음·항목, 사용량, 변경 로그 `document.analyzed`(actor ai), 계수기, `reindex`(meta), `final_status`.
+- `category_review`(FR17): 계수기 10에서 예약, 합치기·이름 고치기, 잠긴 자료는 옮기지 않음, 작업 묶음 하나, 별 자리 그대로(합쳐진 카테고리는 `merged_into_id`만).
+- 답변(FR22): `POST /api/answers`(맨 앞 우선순위 100, worker 토큰이 없으면 503 `ai.unavailable`), `answer` 처리(본문 조각 6개만, 인용 검사, 없으면 found=false), `GET /api/jobs/{id}`.
+- worker: AI 줄 처리기 3개, 예약 일 3개(토큰 상태 알리기와 `ai.no_token` 표시, 한도 대기 풀기, 점검 계수기). 처리기가 작업 상태를 스스로 적었을 때 줄 처리기가 건드리지 않도록 `JobStateRecorded` 신호.
+
+### 확인한 것 (모두 컨테이너 안, `GA_LANE=ai`)
+
+| 명령 | 결과 |
+|---|---|
+| `scripts/test.sh unit` | 339 passed |
+| `scripts/test.sh integration` | 40 passed |
+| `scripts/test.sh lint` | Contracts: 4 kept, 0 broken |
+| `scripts/test.sh fr20` | 키워드만 hit@5 20/20, 짧은 검색어 5/5 (합성 자료라 낙관적. `backend/tests/eval/RESULTS.md`) |
+| 이미지 안 `claude --help` | 쓰는 옵션이 모두 있음, `--effort`의 값에 `low`가 있음 |
+
+### 확인하지 못한 것 / 남은 것
+
+- **진짜 Claude 호출은 한 번도 하지 않았다**(토큰 없음). 출력 모양·오류 문구·사용량 칸·`--tools ""`와 `--json-schema`를 함께 쓸 때 `structured_output`이 오는지는 모두 가정이다. 토큰을 넣고 `scripts/s1_claude_probe.sh`를 돌린 뒤 `adapters/outbound/claude/output.py`와 저장본을 맞춘다.
+- 뜻 검색은 가짜 숫자로만 확인했다. 진짜 Embedder가 붙은 뒤 기준값 0.40과 hit@5(뜻만, 합친 것)를 다시 잰다(S5).
+- 두 작업 줄을 합친 뒤 연결할 것: `job_queue`의 claim이 `priority` 큰 것부터·`run_after`가 지난 것만 꺼내는지, `complete`가 `jobs.result`를 지우지 않는지, `embedder`의 모델 이름 칸, 문서 상태 흐름(`analyzing`으로 analyze를 넣는지).
+- 문서 화면용 DocumentSummary 만들기가 이 줄(`adapters/inbound/http/search.py`)과 문서 주소 묶음에 따로 있다. 합친 뒤 하나로 정리한다.
+
 ## 은하 화면 (단계 8·10, 브랜치 feature/galaxy-view, 2026-11-30)
 
 ### 한 것

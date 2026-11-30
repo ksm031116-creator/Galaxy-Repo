@@ -6,8 +6,11 @@ x-app: &app
   build:
     context: .
     target: runtime
-  image: galaxy-archive-app
+  # 다른 프로젝트 이름(-p)으로 시험할 때는 GA_IMAGE 로 이미지 이름을 바꿔 기본 이미지를 덮어쓰지 않는다.
+  image: ${GA_IMAGE:-galaxy-archive-app}
   restart: unless-stopped
+  # 작은 init 이 신호를 앱에 전하고 좀비 프로세스(변환기·claude)를 거둔다.
+  init: true
 
 services:
   db:
@@ -56,6 +59,8 @@ services:
   worker:
     <<: *app
     command: ["python", "-m", "app.adapters.inbound.worker"]
+    # SIGTERM 을 받으면 지금 작업(Claude 최대 120초)을 끝내고 멈춘다. 그동안 기다려 줘야 시도 횟수가 헛되이 늘지 않는다.
+    stop_grace_period: 135s
     depends_on:
       api:
         condition: service_healthy
