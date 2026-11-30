@@ -11,8 +11,9 @@ set -euo pipefail
 export PATH="/c/Program Files/Docker/Docker/resources/bin:$PATH" MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")/.."
 ROOT="$(pwd -W 2>/dev/null || pwd)"
-TEST_IMAGE=galaxy-archive-test
-FRONT_IMAGE=galaxy-archive-frontend-deps
+# 여러 작업을 동시에 할 때 이미지가 섞이지 않게, GA_LANE 을 주면 이미지 이름 뒤에 붙인다.
+TEST_IMAGE=galaxy-archive-test${GA_LANE:+-$GA_LANE}
+FRONT_IMAGE=galaxy-archive-frontend-deps${GA_LANE:+-$GA_LANE}
 NETWORK=galaxy-archive_default
 
 ensure_image() { docker image inspect "$1" >/dev/null 2>&1 || build_"$2"; }
