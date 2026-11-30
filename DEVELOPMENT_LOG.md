@@ -152,3 +152,21 @@
 - 변경 로그의 날짜별 묶음 머리글, 카테고리 이름 바꾸기·이동·병합·삭제, 휴지통 "비우기"는 이번 범위(FR 목록)에 없어 넣지 않았다.
 - 로그인 중에 세션이 끊겨 401 이 오는 경우의 자동 처리는 하지 않았다(화면을 새로 고치면 로그인 화면이 나온다).
 - 전체 시험을 기본 병렬로 돌리면 느린 컴퓨터에서 `edit.test.tsx` 가 시간 초과로 흔들린 적이 있다(단독 실행은 통과). 동시 실행 수를 4로 제한(`vite.config.ts` 의 `maxWorkers`)하자 모두 통과했다.
+
+## 버전 되돌리기·논문 주소·관련 자료·백업 (feature/versions-papers-related-backup, 2026-11-30)
+
+### 한 것
+
+- 버전(FR71): `GET /api/documents/{id}/versions`, `.../versions/{no}`, `POST .../restore`. 되돌리기는 편집과 같은 길(현재 상태를 새 버전으로 저장, `row_version` +1, 변경 로그 `document.version_restored`, `reindex`)로 쓰고, 스냅샷에 본문이 있으면 본문도 되돌린다. 잠금은 스냅샷의 값으로(스냅샷에 `locks`가 없는 옛 버전은 그대로 둔다). 카테고리가 사라졌으면 "미분류"로 두고 응답의 `restore_notes`와 변경 로그에 `version.category_missing`을 남긴다. 편집 경로(`DocumentService.patch`)가 스냅샷에 `locks`를 넣도록 바뀌었다.
+- 논문(FR80~82, NFR11): `POST /api/papers` -> `paper_fetch`(변환 줄). 주소 규칙(arXiv·DOI·소개 페이지 메타 태그)은 `domain/paper_ids.py`, 응답 읽기는 `domain/paper_records.py`. 조회 순서 arXiv, OpenAlex, Semantic Scholar. 이메일·계정 이름 없이 `galaxy-archive/0.1`. 모든 요청은 `SafeWebFetcher.fetch_resource`(공개 주소 검사, 넘겨주기 검사, 100MB)를 지난다. 공개본이 없으면 `paper.no_open_access`, 못 찾으면 `paper.not_found`. 같은 PDF가 이미 있으면 기존 자료에 논문 정보를 붙이고 자리 표시 자료는 지운다. `papers` 표(`0010_papers`), `DocumentDetail.paper`.
+- 관련 자료(FR33): `GET /api/documents/{id}/related`. 코사인 0.55 이상인 쌍을 양쪽에 보여 준다(기준 점수는 어림값).
+- 백업(FR73): `POST/GET /api/admin/backups`(소유자 전용), `backup` 작업이 `db.pgdump`, `manifest.json`, `originals/`만 `backups` 볼륨의 `.tar.gz`로 만든다. 복원은 `python -m app.adapters.inbound.cli restore <묶음>`(경고·확인·변경 로그 `backup.restored`).
+
+### 확인한 것
+
+단위 464개, 통합 78개(백업 왕복 포함), 의존 방향 검사 통과. 실제 arXiv·OpenAlex·Semantic Scholar 응답으로는 확인하지 못했다(시험의 응답은 공개 문서를 보고 손으로 쓴 것이다).
+
+### 남은 것
+
+- 합칠 때 마이그레이션 머리가 둘 이상이 되므로 병합 마이그레이션이 필요하다.
+- 복원 중에는 worker 를 멈춰야 한다(명령이 안내한다).
