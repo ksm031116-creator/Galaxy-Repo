@@ -623,5 +623,12 @@ export function createDemoFake(): FakeApi {
   fake.seedDocument({ title: "브랜드 리뉴얼 사례 모음", category_id: brand.id, keywords: ["브랜드", "리뉴얼"], category_reason: "브랜드 리뉴얼 사례를 다뤄 브랜드로 분류" });
   fake.seedDocument({ title: "은하 형성 이론", category_id: sci.id, keywords: ["은하"] });
   fake.seedDocument({ title: "회의 메모", kind: "memo", category_id: 1, original_name: null });
+  // 카테고리와 변경 로그, 휴지통 화면을 둘러볼 수 있게 4단계 나무와 기록을 넣어 둔다
+  const cases = fake.addCategory({ name: "사례", parent_id: brand.id, is_new: true });
+  const abroad = fake.addCategory({ name: "해외", parent_id: cases.id });
+  fake.seedDocument({ title: "해외 리뉴얼 사례", category_id: abroad.id, category_reason: "해외 사례를 다뤄 분류" });
+  const old = fake.seedDocument({ title: "오래된 초안", category_id: sci.id });
+  void fake.deleteDocument(old.id);
+  fake.logAudit("document.analyzed", { type: "document", id: 1, title: "브랜드 리뉴얼 사례 모음" }, { kind: "ai", login_id: "owner", on_behalf_of: "owner" });
   return fake;
 }
