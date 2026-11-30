@@ -2,6 +2,51 @@
 
 단계가 끝날 때마다 한 것, 확인한 것, 남은 것을 적는다. 새 기록은 위에 쌓는다.
 
+## 두 서버 작업 줄 합치기와 처음부터 끝까지 확인 (2026-11-30, 브랜치 `feature/search-ai`)
+
+### 한 것
+
+- `main`(변환 줄, 화면, 도메인 리뷰 수정)을 합치고 겹치던 장치를 하나로 정리했다.
+  - AI 상태: `ai.token_present`(worker가 1분마다), `ai_paused_until`, `ai_paused_reason` 하나만. `/api/status`, `POST /api/answers`(503 판단), AI 실패 때의 멈춤 기록이 모두 이것을 쓴다. `ai.worker_state`, `ai.pause_reason`은 지웠다.
+  - 기다리던 작업 되돌리기: `JobQueue.release_due_waiting`(변환 줄 예약 일) 하나만.
+  - DocumentSummary: `application/documents/views.summary_view` 하나만. 검색 결과도 같은 줄 모양으로 만든다.
+  - 바깥 프로그램 실행: `ProcessRunner`(+`stdin`) 하나만. Claude 어댑터도 이것을 쓴다.
+  - 오류 모양: 요청 검사 403, `/api` 404(그리고 `/api` 자체), 405, 입력 오류 400 `request.invalid`까지 모두 `{"error": {"code", "detail"}}`. HEAD는 GET처럼.
+- `Chunk.index_text`(제목 경로 + 본문)를 색인의 두 글자 묶음·뜻 숫자와 검색의 낱말 일치에 함께 쓴다. 본문 빈 조각은 발췌로 제목 경로를 보이고 답변에는 보내지 않는다.
+- 색 번호 0~9, 변환 실패 여부·이유는 analyze payload에서 먼저 읽는다, 카테고리 자리 번호가 겹치면 다음 번호로 다시.
+- 새 주소: `POST /api/galaxy/relayout`(변환 줄 `relayout` 작업, `domain/relayout.py`), `GET /api/session`(소유자 한 명 모드).
+- 코드 리뷰 수정(`BUGFIX_LOG.md`): 작업 끝내기가 답변 결과를 지움, worker 고리가 예외 하나에 멈춤·SIGTERM 처리 없음(`init: true`, `stop_grace_period: 135s`), `/%00` 500, DB 주소 인코딩·연결 시간 제한, 표 규칙 0002(자리 번호 유일, 미분류 하나·보호, 파일 지문, 로그인 ID 대소문자), 포기한 변환의 메타 조각.
+- 처음부터 끝까지 시험 `tests/integration/test_full_flow_e2e.py`(가짜 Claude 대본, 가짜 Embedder).
+
+### 확인한 것
+
+| 명령 | 결과 |
+|---|---|
+| `GA_LANE=ai scripts/test.sh build-test` 뒤 `unit` | 518 passed |
+| `GA_LANE=ai scripts/test.sh integration` | 103 passed (처음부터 끝까지 시험 2개 포함) |
+| `GA_LANE=ai scripts/test.sh lint` | Contracts: 4 kept, 0 broken |
+| `GA_LANE=ai scripts/test.sh fr20` | hit@5 20/20, 짧은 검색어 5/5 |
+| `GA_IMAGE=galaxy-archive-app-ai API_PUBLIC_PORT=8012 docker compose -p ga-ai up -d --build` | db·api·worker 모두 healthy (기본 프로젝트·이미지는 건드리지 않음) |
+| `/api/health` | `{"status":"ok","database":"up"}` |
+| Markdown·DOCX·HWPX 올리기 | 세 건 `created`, 약 35초 뒤(모델 첫 내려받기 포함) 모두 `waiting_ai` + `ai.no_token` |
+| 한국어 검색(컨테이너 안에서 UTF-8로) | "감귤 수확"→HWPX 1등, "브랜드의"→DOCX 1등, "먼지 폭풍은 며칠"→MD 1등, HWPX 표 안 낱말 "표머리"도 찾음, `semantic_available: true` |
+| `POST /api/answers` | 503 `ai.unavailable` |
+| `/api/status` | `ai.reason = ai.no_token`, queue ai 3 |
+| `GET /` | 빌드된 화면 index.html (`<title>은하 보관함</title>`) |
+| `docker compose stop worker` | 4초, 로그 "worker stopped", 종료 코드 0 |
+
+- 주의: Git Bash의 curl에 한글 검색어를 직접 넣으면 글자가 깨져 결과가 비었다(서버 문제 아님). 컨테이너 안 python으로 다시 재서 위 결과를 얻었다.
+
+**S7 메모리(`docker stats --no-stream`, 자료 3건, 모델을 읽은 뒤)**: api 803 MiB, worker 730 MiB, db 41 MiB. 이미지 2.53 GB.
+**뜻 검색 모델**: fastembed가 `Qdrant/paraphrase-multilingual-MiniLM-L12-v2-onnx-Q`(384차원)를 처음 쓸 때 Hugging Face에서 받는다. models 볼륨 241 MB, 받는 데 약 24초. api와 worker가 각자 모델을 메모리에 올린다.
+**FR20**: 키워드만 20/20, 뜻만 17/20, 합친 것(0.3/0.4/0.5) 20/20, 짧은 검색어 5/5. 기준값 0.40 유지(`backend/tests/eval/RESULTS.md`).
+
+### 남은 것
+
+- 진짜 Claude 호출은 여전히 하지 않았다(S1). 가짜 대본으로만 흐름을 확인했다.
+- 2단계 이후 약속(`/api/auth/*`, `/api/audit`, `/api/trash`, 버전, 사용량, 논문, 백업, 관련 자료, 설정)은 서버에 없다.
+- 다시 배치의 주성분 분석은 하지 않았다(고정 투영을 그대로 씀).
+
 ## 단계 3·4·5. 검색과 AI 작업 줄 (2026-11-30, 브랜치 `feature/search-ai`)
 
 같은 날 `feature/ingest-documents`(올리기·변환·색인·작업 표·문서 주소)가 따로 만들어지고 있어서,
