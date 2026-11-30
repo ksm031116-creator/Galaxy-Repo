@@ -8,6 +8,7 @@ class Actor:
     account_id: int | None
     login_id: str | None
     on_behalf_of: str | None = None
+    role: str | None = None  # owner | member (로그인한 계정일 때)
 
 
 SYSTEM_ACTOR = Actor(kind="system", account_id=None, login_id=None)
