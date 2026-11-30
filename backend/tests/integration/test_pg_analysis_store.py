@@ -17,6 +17,7 @@ from app.application.ports.analysis_store import AuditEntry
 from app.application.search.answers import AnswerQuestion, GetJob, RequestAnswer
 from app.application.search.search_documents import SearchDocuments
 from app.domain import galaxy_layout
+from tests.integration.fresh_db import own_db_url  # noqa: F401  (모듈 전용 시험용 데이터베이스)
 from tests.eval.seed import insert_category, insert_document, owner_id, uncategorized_id
 
 NOW = datetime(2026, 11, 30, 12, 0, tzinfo=UTC)
@@ -141,17 +142,17 @@ def test_job_store_enqueue_defer_fail_release(conn, jobs):
     assert jobs.owner_account_id() == owner and jobs.get(-1) is None
 
 
-def test_for_update_serialises_two_writers(migrated_url):
-    with psycopg.connect(migrated_url) as setup:
+def test_for_update_serialises_two_writers(own_db_url):
+    with psycopg.connect(own_db_url) as setup:
         d, _ = insert_document(setup, "잠금", "x")
         setup.commit()
-    first = psycopg.connect(migrated_url)
+    first = psycopg.connect(own_db_url)
     try:
         PgAnalysisStore(first).load_document(d, for_update=True)
         outcome = {}
 
         def second_writer():
-            with psycopg.connect(migrated_url) as c:
+            with psycopg.connect(own_db_url) as c:
                 c.execute("SET lock_timeout = '300ms'")
                 try:
                     PgAnalysisStore(c).load_document(d, for_update=True)
@@ -184,8 +185,8 @@ def uow_factory(url):
     return lambda: PostgresUnitOfWork(lambda: psycopg.connect(url), REPOSITORY_FACTORIES)
 
 
-def test_analyze_end_to_end_on_postgres(migrated_url):
-    with psycopg.connect(migrated_url) as c:
+def test_analyze_end_to_end_on_postgres(own_db_url):
+    with psycopg.connect(own_db_url) as c:
         owner = owner_id(c)
         d, _ = insert_document(c, "brand", "# 사례\n\n커피 회사 리브랜딩", ai_title=False, status="analyzing",
                                uploaded_by=owner)
@@ -195,9 +196,9 @@ def test_analyze_end_to_end_on_postgres(migrated_url):
         c.commit()
     answer = {"title": "리브랜딩 사례", "summary": "AI 요약", "keywords": ["브랜드"], "category_id": None,
               "new_category_path": ["브랜드 전략"], "new_category_description": "브랜드", "reason": "브랜드 이야기"}
-    svc = AnalyzeDocument(uow_factory(migrated_url), FakeAi(answer), clock=lambda: NOW)
+    svc = AnalyzeDocument(uow_factory(own_db_url), FakeAi(answer), clock=lambda: NOW)
     assert svc.run(job, {"document_id": d}) == "done"
-    with psycopg.connect(migrated_url) as c:
+    with psycopg.connect(own_db_url) as c:
         row = c.execute("SELECT title, summary, status, row_version, category_id, category_by FROM documents"
                         " WHERE id = %s", (d,)).fetchone()
         assert row[0] == "리브랜딩 사례" and row[1] == "사람 요약" and row[2] == "done" and row[5] == "ai"
@@ -216,8 +217,8 @@ def test_analyze_end_to_end_on_postgres(migrated_url):
         assert c.execute("SELECT count(*) FROM ai_usage WHERE job_id = %s", (job,)).fetchone()[0] == 1
 
 
-def test_review_answer_and_scheduler_end_to_end_on_postgres(migrated_url):
-    with psycopg.connect(migrated_url) as c:
+def test_review_answer_and_scheduler_end_to_end_on_postgres(own_db_url):
+    with psycopg.connect(own_db_url) as c:
         owner = owner_id(c)
         a = insert_category(c, "여행기록", slot_index=50, center=(1.0, 0.0, 1.0))
         b = insert_category(c, "여행 기록", slot_index=51, center=(2.0, 0.0, 2.0))
@@ -225,10 +226,10 @@ def test_review_answer_and_scheduler_end_to_end_on_postgres(migrated_url):
         c.execute("INSERT INTO star_positions (document_id, x, y, z) VALUES (%s, 5, 5, 5)", (d,))
         review = PgAiJobStore(c).enqueue("category_review", "ai", {}, requested_by=owner)
         c.commit()
-    factory = uow_factory(migrated_url)
+    factory = uow_factory(own_db_url)
     merge = {"actions": [{"type": "merge", "category_ids": [b], "into_id": a, "new_name": None, "reason": "같음"}]}
     assert ReviewCategories(factory, FakeAi(merge), clock=lambda: NOW).run(review, {}) == "done"
-    with psycopg.connect(migrated_url) as c:
+    with psycopg.connect(own_db_url) as c:
         assert c.execute("SELECT category_id FROM documents WHERE id = %s", (d,)).fetchone()[0] == a
         assert c.execute("SELECT merged_into_id FROM categories WHERE id = %s", (b,)).fetchone()[0] == a
         assert c.execute("SELECT x, y, z FROM star_positions WHERE document_id = %s", (d,)).fetchone() == (5, 5, 5)
@@ -242,14 +243,14 @@ def test_review_answer_and_scheduler_end_to_end_on_postgres(migrated_url):
     assert AnswerQuestion(factory, search, ai, clock=lambda: NOW).run(job, {}) == "done"
     view = GetJob(factory).run(job)
     assert view["kind"] == "answer" and view["result"] is None  # 아직 줄 처리기가 done으로 바꾸지 않았다
-    with psycopg.connect(migrated_url) as c:
+    with psycopg.connect(own_db_url) as c:
         c.execute("UPDATE jobs SET status = 'done' WHERE id = %s", (job,))
         c.commit()
     result = GetJob(factory).run(job)["result"]
     assert result["found"] is True and result["citations"][0]["document_id"] == d
 
     # 예약 고리: 계수기 10 -> 점검 하나
-    with psycopg.connect(migrated_url) as c:
+    with psycopg.connect(own_db_url) as c:
         c.execute("UPDATE jobs SET status = 'done' WHERE kind = 'category_review'")
         c.execute("INSERT INTO app_settings (key, value) VALUES ('docs_since_review', '12')"
                   " ON CONFLICT (key) DO UPDATE SET value = '12'")
