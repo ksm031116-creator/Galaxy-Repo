@@ -4,6 +4,7 @@
   search.documents, search.request_answer, search.get_job            (api가 쓴다)
   ai.runner, ai.analyze_document, ai.review_categories, ai.answer_question,
   ai.check_category_review                                          (worker가 쓴다)
+  galaxy.request_relayout(api), galaxy.relayout(worker)              다시 배치
 쓰는 이름: `embedder`(다른 작업 줄이 내놓는다. 없으면 키워드 검색만). 부를 때마다 찾으므로 조립 순서와 상관없다.
 설정(app_settings): ai.model(기본 sonnet), ai.output_mode(schema | text_json), ai.output_language(기본 ko).
 """
@@ -16,6 +17,7 @@ from app.adapters.outbound.system.process import SubprocessRunner
 from app.application.analyze.analyze_document import AnalyzeDocument
 from app.application.analyze.category_review import ReviewCategories
 from app.application.analyze.scheduled import CheckCategoryReview
+from app.application.galaxy.relayout import RelayoutGalaxy, RequestRelayout
 from app.application.search.answers import AnswerQuestion, GetJob, RequestAnswer
 from app.application.search.search_documents import SearchDocuments
 
@@ -71,3 +73,5 @@ def wire(container, env: Mapping[str, str] | None = None) -> None:
     container.provide("ai.review_categories", ReviewCategories(uow, runner, clock=utc_now))
     container.provide("ai.answer_question", AnswerQuestion(uow, search, runner, clock=utc_now))
     container.provide("ai.check_category_review", CheckCategoryReview(uow))
+    container.provide("galaxy.request_relayout", RequestRelayout(uow))
+    container.provide("galaxy.relayout", RelayoutGalaxy(uow))
