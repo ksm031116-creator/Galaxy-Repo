@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, History, Home, LogOut, Orbit, Search, Settings, Trash2, Users, WifiOff, FolderTree, type LucideIcon } from "lucide-react";
+import { AlertTriangle, History, Home, LogOut, Orbit, Search, Settings, Trash2, Users, WifiOff, FolderTree, Undo2, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Toaster } from "../components/ui/misc";
 import { Button } from "../components/ui/button";
@@ -29,6 +29,7 @@ const MAIN_NAV: NavItem[] = [
   { to: "/galaxy", key: "galaxy", icon: Orbit },
   { to: "/categories", key: "categories", icon: FolderTree },
   { to: "/history", key: "history", icon: History },
+  { to: "/changes", key: "changes", icon: Undo2 },
   { to: "/trash", key: "trash", icon: Trash2 },
 ];
 const TEAM_NAV: NavItem = { to: "/team", key: "team", icon: Users };

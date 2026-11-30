@@ -35,7 +35,8 @@
     "comingSoon": "이 화면은 준비 중입니다",
     "comingSoonHelp": "곧 쓸 수 있게 됩니다. 지금은 홈에서 자료를 넣고 찾을 수 있습니다.",
     "goHome": "홈으로",
-    "team": "팀 관리"
+    "team": "팀 관리",
+    "changes": "AI 변경 묶음"
   },
   "topbar": {
     "palette": "검색 또는 명령 열기",
@@ -579,7 +580,8 @@
       "account_rejected": "가입을 거절했습니다",
       "settings_changed": "설정을 바꿨습니다"
     },
-    "filterLoginId": "아이디"
+    "filterLoginId": "아이디",
+    "toChanges": "AI가 한 번에 한 변경 묶음 보기 (되돌리기)"
   },
   "trash": {
     "title": "휴지통",
@@ -615,5 +617,52 @@
     "uploadPdf": "PDF 직접 올리기",
     "uploadInput": "올릴 PDF 파일",
     "uploaded": "PDF를 올렸습니다. 새 자료로 처리됩니다."
+  },
+  "versions": {
+    "tab": "버전",
+    "title": "버전 목록",
+    "help": "고칠 때마다 이전 모습이 남습니다. 견주어 보고, 마음에 드는 버전으로 되돌릴 수 있습니다.",
+    "none": "아직 남은 버전이 없습니다",
+    "byAi": "AI",
+    "bySystem": "시스템",
+    "latest": "가장 최근",
+    "compare": "지금과 견주기",
+    "compareWith": "{{n}}번 버전과 지금 견주기",
+    "restore": "이 버전으로 되돌리기",
+    "restoreFrom": "{{n}}번 버전으로 되돌리기",
+    "restoreTitle": "{{n}}번 버전으로 되돌릴까요?",
+    "restoreBody": "지금 내용이 그 버전의 내용으로 바뀝니다. 지금 내용도 새 버전으로 남으니 다시 되돌릴 수 있습니다.",
+    "restoreConfirm": "되돌리기",
+    "restored": "{{n}}번 버전으로 되돌렸습니다",
+    "thatVersion": "{{n}}번 버전",
+    "current": "지금",
+    "changed": "달라짐",
+    "empty": "(비어 있음)",
+    "field": {
+      "title": "제목",
+      "summary": "요약",
+      "keywords": "핵심 단어",
+      "category": "카테고리",
+      "body": "본문"
+    }
+  },
+  "changes": {
+    "title": "AI 변경 묶음",
+    "help": "AI가 한 번에 한 일을 묶음으로 보여 줍니다. 마음에 들지 않으면 묶음째 되돌릴 수 있습니다.",
+    "toHistory": "변경 이력으로",
+    "listLabel": "변경 묶음 목록",
+    "empty": "아직 AI가 바꾼 묶음이 없습니다",
+    "emptyHelp": "AI가 자료를 정리하거나 카테고리를 손보면 여기에 나타납니다.",
+    "kind": {
+      "analyze": "자료 정리",
+      "category_review": "카테고리 정리",
+      "reanalyze": "다시 정리"
+    },
+    "items": "{{count}}건",
+    "revert": "되돌리기",
+    "alreadyReverted": "되돌림 ({{when}})",
+    "reverted": "되돌렸습니다",
+    "confirmTitle": "이 변경을 되돌릴까요?",
+    "confirmBody": "AI가 바꾼 자료 {{count}}건이 바꾸기 전 모습으로 돌아갑니다."
   }
 }

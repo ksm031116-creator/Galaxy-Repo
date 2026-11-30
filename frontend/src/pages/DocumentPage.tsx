@@ -23,6 +23,7 @@ import { codeOf, errorKey } from "../shared/api/errors";
 import { isUnfinished, useLoad, usePolling } from "../shared/hooks";
 import { notifyDeleted } from "../features/trash/restore";
 import { PaperBlock } from "../features/papers/PaperBlock";
+import { VersionPanel } from "../features/versions/VersionPanel";
 
 export function ManualBadge({ label }: { label: string }) {
   const { t } = useTranslation();
@@ -204,9 +205,13 @@ export function DocumentPage() {
             <TabsList>
               <TabsTrigger value="text">{t("doc.tabText")}</TabsTrigger>
               <TabsTrigger value="original">{t("doc.tabOriginal")}</TabsTrigger>
+              <TabsTrigger value="versions">{t("versions.tab")}</TabsTrigger>
             </TabsList>
             <TabsContent value="text" className="pt-4">
               {doc.body_markdown.trim() ? <Markdown>{doc.body_markdown}</Markdown> : <p className="text-sm text-t3">{t("doc.bodyEmpty")}</p>}
+            </TabsContent>
+            <TabsContent value="versions" className="pt-4">
+              <VersionPanel doc={doc} onRestored={reload} />
             </TabsContent>
             <TabsContent value="original" className="pt-4">
               {doc.has_original ? (

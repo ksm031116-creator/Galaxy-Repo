@@ -125,6 +125,9 @@ export function HistoryPage() {
       <header>
         <h1 className="text-2xl font-[650] leading-8 text-t1">{t("audit.title")}</h1>
         <p className="mt-1 text-sm text-t3">{t("audit.help")}</p>
+        <Link to="/changes" className="mt-1 inline-block text-[13px] text-accent-text underline">
+          {t("audit.toChanges")}
+        </Link>
       </header>
 
       <div className="flex flex-wrap items-end gap-3">

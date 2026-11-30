@@ -35,7 +35,8 @@
     "comingSoon": "This screen is coming soon",
     "comingSoonHelp": "It will be available soon. For now you can add and find items from Home.",
     "goHome": "Go home",
-    "team": "Team"
+    "team": "Team",
+    "changes": "AI changes"
   },
   "topbar": {
     "palette": "Search or open a command",
@@ -579,7 +580,8 @@
       "account_rejected": "Rejected an account",
       "settings_changed": "Changed settings"
     },
-    "filterLoginId": "Login ID"
+    "filterLoginId": "Login ID",
+    "toChanges": "See the change sets the AI made (undo)"
   },
   "trash": {
     "title": "Trash",
@@ -615,5 +617,52 @@
     "uploadPdf": "Upload the PDF",
     "uploadInput": "PDF file to upload",
     "uploaded": "PDF uploaded. It will be processed as a new document."
+  },
+  "versions": {
+    "tab": "Versions",
+    "title": "Version list",
+    "help": "Each edit keeps the earlier state. Compare it and go back to any version.",
+    "none": "No versions yet",
+    "byAi": "AI",
+    "bySystem": "System",
+    "latest": "Latest",
+    "compare": "Compare with now",
+    "compareWith": "Compare version {{n}} with now",
+    "restore": "Restore this version",
+    "restoreFrom": "Restore version {{n}}",
+    "restoreTitle": "Restore version {{n}}?",
+    "restoreBody": "The current content will be replaced by that version. The current content is kept as a new version, so you can go back again.",
+    "restoreConfirm": "Restore",
+    "restored": "Restored version {{n}}",
+    "thatVersion": "Version {{n}}",
+    "current": "Now",
+    "changed": "Changed",
+    "empty": "(empty)",
+    "field": {
+      "title": "Title",
+      "summary": "Summary",
+      "keywords": "Keywords",
+      "category": "Category",
+      "body": "Body"
+    }
+  },
+  "changes": {
+    "title": "AI change sets",
+    "help": "What the AI did in one go, grouped. Undo a whole set if you do not like it.",
+    "toHistory": "To the change log",
+    "listLabel": "Change sets",
+    "empty": "The AI has not changed anything yet",
+    "emptyHelp": "When the AI organises documents or tidies categories, it shows up here.",
+    "kind": {
+      "analyze": "Document analysis",
+      "category_review": "Category review",
+      "reanalyze": "Re-analysis"
+    },
+    "items": "{{count}} items",
+    "revert": "Undo",
+    "alreadyReverted": "Undone ({{when}})",
+    "reverted": "Undone",
+    "confirmTitle": "Undo this change?",
+    "confirmBody": "{{count}} documents changed by the AI go back to how they were."
   }
 }
