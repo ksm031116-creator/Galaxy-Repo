@@ -30,10 +30,11 @@ def idx(conn):
 
 def test_candidates_need_a_shared_bigram_and_skip_trash(conn, idx):
     a, _ = insert_document(conn, "브랜드 사례", "커피 회사의 브랜드 이야기")
-    insert_document(conn, "삭제됨", "브랜드 브랜드", deleted=True)
-    insert_document(conn, "여행", "제주 바다")
+    b, _ = insert_document(conn, "삭제됨", "브랜드 브랜드", deleted=True)
+    c, _ = insert_document(conn, "여행", "제주 바다")
     got = idx.keyword_candidates({"브랜": 1.0}, NONE, 50)
-    assert {c.document_id for c in got} == {a}
+    # 같은 시험용 데이터베이스에 다른 테스트가 남긴 자료가 있을 수 있어 이 테스트의 자료만 본다
+    assert {d.document_id for d in got} & {a, b, c} == {a}
 
 
 def test_candidates_are_ordered_by_matched_weight(conn, idx):
