@@ -21,6 +21,7 @@ import { ApiError } from "../shared/api/client";
 import { useApi } from "../shared/api/context";
 import { codeOf, errorKey } from "../shared/api/errors";
 import { isUnfinished, useLoad, usePolling } from "../shared/hooks";
+import { notifyDeleted } from "../features/trash/restore";
 
 export function ManualBadge({ label }: { label: string }) {
   const { t } = useTranslation();
@@ -108,7 +109,8 @@ export function DocumentPage() {
     setBusy("delete");
     try {
       await api.deleteDocument(doc.id);
-      toast.success(t("doc.deleted"));
+      setConfirmDelete(false);
+      notifyDeleted(api, t, doc);
       navigate("/");
     } catch (e) {
       setBusy(null);
