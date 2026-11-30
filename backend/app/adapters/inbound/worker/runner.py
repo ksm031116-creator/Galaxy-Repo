@@ -3,6 +3,7 @@ import logging
 from collections.abc import Callable
 
 from app.adapters.inbound.worker.registry_core import JobHandlerRegistry
+from app.application.ports.job_control import JobStateRecorded
 from app.application.ports.jobs import JobQueue
 
 log = logging.getLogger("worker")
@@ -25,6 +26,8 @@ class LaneRunner:
             return True
         try:
             handler(job)
+        except JobStateRecorded as recorded:  # 처리기가 작업 상태(미룸·포기)를 이미 적었다
+            log.info("job %s/%s #%s: %s", self.lane, job.kind, job.id, recorded.outcome)
         except Exception as exc:  # 한 작업이 줄 전체를 멈추지 않게 한다
             log.exception("job failed: %s/%s #%s", self.lane, job.kind, job.id)
             self._queue.fail(job, str(exc))
