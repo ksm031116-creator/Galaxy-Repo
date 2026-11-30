@@ -175,7 +175,7 @@ def test_runner_uses_the_queue_end_to_end(connect, queue):
     assert runner.run_once() and runner.run_once() and not runner.run_once()
     assert row(connect, ok)["status"] == "done"
     r = row(connect, bad)
-    assert r["status"] == "queued" and r["last_error"] == "nope"  # 재시도 대기
+    assert r["status"] == "queued" and r["last_error"] == "RuntimeError: nope"  # 재시도 대기(예외 종류 이름도 남긴다)
 
 
 def test_daily_job_is_enqueued_once_per_day(connect, queue):

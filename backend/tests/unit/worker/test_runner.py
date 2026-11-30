@@ -82,7 +82,7 @@ def test_handler_error_marks_job_failed_and_lane_survives():
     r.handler("convert", "ingest", boom)
     q = FakeQueue([job()])
     assert LaneRunner("ingest", q, r).run_once() is True
-    assert q.failed[0][1] == "bad" and not q.done
+    assert q.failed[0][1] == "RuntimeError: bad" and not q.done  # 예외 종류 이름도 남긴다
 
 
 def test_job_without_handler_is_failed_with_clear_error():
