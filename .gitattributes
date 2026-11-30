@@ -1,0 +1,15 @@
+# 컨테이너(리눅스) 안에서 도는 스크립트가 깨지지 않게 줄바꿈을 LF로 통일한다.
+* text=auto eol=lf
+
+# 글자가 아닌 파일은 그대로 둔다.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.hwp binary
+*.hwpx binary
+*.docx binary
+*.woff binary
+*.woff2 binary
