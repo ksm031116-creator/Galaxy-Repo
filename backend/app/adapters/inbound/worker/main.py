@@ -1,0 +1,104 @@
+"""worker 진입점. 두 줄(ingest, ai)과 1분 예약 고리를 돌린다(설계 §5.1)."""
+import asyncio
+import logging
+import os
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+from app.adapters.inbound.worker.preflight import AiLaneState, ai_lane_state
+from app.adapters.inbound.worker.registry import HANDLER_MODULES
+from app.adapters.inbound.worker.registry_core import JobHandlerRegistry, load_handlers
+from app.adapters.inbound.worker.runner import LaneRunner, Scheduler
+from app.application.ports.jobs import Job
+from app.bootstrap.container import Container, build_container
+from app.bootstrap.settings import Settings, load_settings
+
+log = logging.getLogger("worker")
+HEARTBEAT_FILE = Path(os.environ.get("WORKER_HEARTBEAT_FILE", "/tmp/worker-ready"))
+LANE_IDLE_SECONDS = 2.0
+SCHEDULER_SECONDS = 60.0
+
+
+class IdleQueue:
+    """작업 표 어댑터가 붙기 전(단계 1 이전)에는 아무 일도 꺼내지 않는다."""
+
+    def claim_next(self, lane: str) -> Job | None:
+        return None
+
+    def complete(self, job: Job) -> None: ...
+
+    def fail(self, job: Job, error: str) -> None: ...
+
+
+@dataclass
+class Worker:
+    lanes: list[LaneRunner]
+    scheduler: Scheduler
+    registry: JobHandlerRegistry
+    ai_enabled: bool
+
+
+def build_worker(settings: Settings, container: Container | None) -> Worker:
+    state = ai_lane_state(settings)  # API 키가 있으면 여기서 막힌다
+    registry = JobHandlerRegistry()
+    load_handlers(registry, HANDLER_MODULES, container)
+    queue = (container.get_optional("job_queue") if container else None) or IdleQueue()
+    scheduler = Scheduler(registry.scheduled, on_error=lambda name, e: log.error("scheduled task %s failed: %s", name, e))
+    return Worker(
+        lanes=[LaneRunner("ingest", queue, registry), LaneRunner("ai", queue, registry)],
+        scheduler=scheduler,
+        registry=registry,
+        ai_enabled=state is AiLaneState.READY,
+    )
+
+
+def touch_heartbeat() -> None:
+    HEARTBEAT_FILE.write_text(str(time.time()))
+
+
+async def _lane_loop(runner: LaneRunner, enabled: bool) -> None:
+    while True:
+        worked = await asyncio.to_thread(runner.run_once) if enabled else False
+        if not worked:
+            await asyncio.sleep(LANE_IDLE_SECONDS)
+
+
+async def _scheduler_loop(worker: Worker) -> None:
+    while True:
+        await asyncio.to_thread(worker.scheduler.run_due)
+        touch_heartbeat()
+        await asyncio.sleep(SCHEDULER_SECONDS)
+
+
+def wait_for_database(container: Container, attempts: int = 30, delay: float = 2.0) -> None:
+    for _ in range(attempts):
+        if container.database_is_up():
+            return
+        time.sleep(delay)
+    raise RuntimeError("database is not reachable")
+
+
+async def run(worker: Worker) -> None:
+    await asyncio.gather(
+        _lane_loop(worker.lanes[0], enabled=True),
+        _lane_loop(worker.lanes[1], enabled=worker.ai_enabled),
+        _scheduler_loop(worker),
+    )
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+    settings = load_settings(os.environ)
+    container = build_container(settings)
+    worker = build_worker(settings, container)
+    wait_for_database(container)
+    log.info("worker ready: lanes=ingest,ai handlers=%s", "none" if worker.registry.is_empty() else "registered")
+    if not worker.ai_enabled:
+        log.warning("AI work is waiting: CLAUDE_CODE_OAUTH_TOKEN is not set (ai lane idle, ingest lane running)")
+    touch_heartbeat()
+    asyncio.run(run(worker))
+
+
+if __name__ == "__main__":
+    main()
