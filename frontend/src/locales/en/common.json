@@ -457,7 +457,7 @@
       "help": "Enter the setup code shown when the server first started and a password for the owner account.",
       "code": "Setup code",
       "submit": "Create owner account",
-      "done": "The owner account was created. Log in with ID {{id}}."
+      "ownerId": "Owner ID: {{id}}"
     },
     "pending": {
       "title": "Waiting for approval",
@@ -483,9 +483,11 @@
     "colDate": "Requested",
     "status": {
       "pending": "Pending",
-      "active": "Active",
       "rejected": "Rejected",
-      "locked": "Locked"
+      "approved": "In use",
+      "suspended": "Suspended",
+      "setup_pending": "Awaiting setup",
+      "deleted": "Deleted"
     },
     "role": {
       "owner": "Owner",
@@ -503,11 +505,11 @@
     "selectPrompt": "Pick a category on the left to see its documents",
     "docsOf": "Documents in {{name}}",
     "empty": "No documents directly in this category",
-    "descendantsHint": "Documents in sub-categories show up when you select them ({{count}} including sub-categories)",
     "noCategories": "No categories yet",
     "noCategoriesHelp": "When you add documents, the AI creates categories and files them.",
     "pathLabel": "Category path",
-    "reason": "Why this category"
+    "reason": "Why this category",
+    "includeDescendants": "Also show documents in subcategories ({{count}} in total)"
   },
   "audit": {
     "title": "History",
@@ -542,7 +544,8 @@
       "account_approved": "Approved an account",
       "account_rejected": "Rejected an account",
       "settings_changed": "Changed settings"
-    }
+    },
+    "filterLoginId": "Login ID"
   },
   "trash": {
     "title": "Trash",

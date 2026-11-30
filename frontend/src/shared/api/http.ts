@@ -1,7 +1,7 @@
 import { apiFetch, jsonInit } from "./client";
 import type { Api } from "./types";
 
-function qs(params: Record<string, string | number | undefined>): string {
+function qs(params: Record<string, string | number | boolean | undefined>): string {
   const sp = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") sp.set(k, String(v));
   const s = sp.toString();

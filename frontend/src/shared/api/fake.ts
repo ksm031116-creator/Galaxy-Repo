@@ -52,6 +52,9 @@ interface FakeAccount extends AccountItem {
   password: string;
 }
 
+/** 로그인 없이도 부를 수 있는 요청(health 는 Api 에 없다) */
+const OPEN_METHODS = new Set(["getSession", "setup", "register", "login", "logout"]);
+
 const TRASH_DAYS = 30;
 const MAX_BAD_LOGINS = 5;
 const MAX_REGISTERS = 5;
@@ -177,7 +180,7 @@ export class FakeApi implements Api {
       login_id: a.login_id,
       password: a.password ?? "password-1",
       role: a.role ?? "member",
-      status: a.status ?? "active",
+      status: a.status ?? "approved",
       created_at: a.created_at ?? new Date().toISOString(),
     };
     this.accounts.push(acc);
@@ -215,6 +218,10 @@ export class FakeApi implements Api {
   // ---- 내부 ----
   private record(method: string, ...args: unknown[]) {
     this.calls.push({ method, args });
+    // 계정 모드에서 로그인이 없으면 로그인·세션·최초 설정을 뺀 모든 요청이 401 auth.required (계약 "계정에 대한 보충")
+    if (this.options.session.mode === "accounts" && !this.options.session.user && !OPEN_METHODS.has(method)) {
+      throw new ApiError(401, "auth.required");
+    }
     if (this.failNext && this.failNext.method === method) {
       const e = this.failNext.error;
       this.failNext = null;
@@ -307,11 +314,28 @@ export class FakeApi implements Api {
     this.record("listDocuments", query);
     this.readTick();
     let items = this.documents.filter((d) => !d.deleted_at);
-    if (query.category_id !== undefined) items = items.filter((d) => d.category?.id === query.category_id);
+    if (query.category_id !== undefined) {
+      const ids = query.include_descendants ? this.descendantIds(query.category_id) : new Set([query.category_id]);
+      items = items.filter((d) => d.category !== null && ids.has(d.category.id));
+    }
     if (query.status) items = items.filter((d) => d.status === query.status);
     if (query.kind) items = items.filter((d) => d.kind === query.kind);
     const limit = Math.min(query.limit ?? 50, 200);
     return { items: items.slice(0, limit).map((d) => this.summaryOf(d)), next_cursor: null, total: items.length };
+  }
+
+  private descendantIds(rootId: number): Set<number> {
+    const ids = new Set([rootId]);
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const c of this.categories) {
+        if (c.parent_id !== null && ids.has(c.parent_id) && !ids.has(c.id)) {
+          ids.add(c.id);
+          grew = true;
+        }
+      }
+    }
+    return ids;
   }
 
   async getDocument(id: number): Promise<DocumentDetail> {
@@ -508,8 +532,12 @@ export class FakeApi implements Api {
     if (!this.options.session.setup_required) throw new ApiError(400, "setup.bad_code");
     if (input.setup_code !== this.options.setupCode) throw new ApiError(400, "setup.bad_code");
     if (input.password.length < MIN_PASSWORD) throw new ApiError(400, "password.too_short");
-    this.addAccount({ login_id: "owner", password: input.password, role: "owner", status: "active" });
+    // 설정이 끝나면 서버가 바로 로그인시킨다(계약)
+    const loginId = this.options.session.setup_owner_login_id ?? "owner";
+    const owner = this.addAccount({ login_id: loginId, password: input.password, role: "owner", status: "approved" });
     this.options.session.setup_required = false;
+    delete this.options.session.setup_owner_login_id;
+    this.options.session.user = { id: owner.id, login_id: owner.login_id, role: owner.role };
   }
 
   async register(input: Credentials): Promise<void> {
@@ -525,11 +553,11 @@ export class FakeApi implements Api {
     this.record("login", input);
     const acc = this.accounts.find((a) => a.login_id === input.login_id);
     if (!acc) throw new ApiError(401, "auth.bad_credentials");
-    if (acc.status === "locked") throw new ApiError(401, "auth.locked");
+    if (acc.status === "suspended") throw new ApiError(401, "auth.locked");
     if (acc.password !== input.password) {
       const n = (this.badLogins.get(acc.login_id) ?? 0) + 1;
       this.badLogins.set(acc.login_id, n);
-      if (n >= MAX_BAD_LOGINS) acc.status = "locked";
+      if (n >= MAX_BAD_LOGINS) acc.status = "suspended";
       throw new ApiError(401, "auth.bad_credentials");
     }
     if (acc.status === "pending") throw new ApiError(401, "auth.pending");
@@ -549,17 +577,17 @@ export class FakeApi implements Api {
     return { items: this.accounts.map(({ password, ...a }) => { void password; return { ...a }; }) };
   }
 
-  private decide(id: number, to: "active" | "rejected"): void {
+  private decide(id: number, to: "approved" | "rejected"): void {
     this.requireOwner();
     const acc = this.accounts.find((a) => a.id === id);
     if (!acc) throw new ApiError(404, "account.not_found");
     acc.status = to;
-    this.logAudit(to === "active" ? "account.approved" : "account.rejected", { type: "account", id: acc.id, title: acc.login_id });
+    this.logAudit(to === "approved" ? "account.approved" : "account.rejected", { type: "account", id: acc.id, title: acc.login_id });
   }
 
   async approveAccount(id: number): Promise<void> {
     this.record("approveAccount", id);
-    this.decide(id, "active");
+    this.decide(id, "approved");
   }
 
   async rejectAccount(id: number): Promise<void> {
@@ -572,6 +600,7 @@ export class FakeApi implements Api {
     this.record("listAudit", query);
     let rows = [...this.audit].sort((a, b) => b.at.localeCompare(a.at) || b.id - a.id);
     if (query.actor) rows = rows.filter((r) => r.actor.kind === query.actor);
+    if (query.login_id) rows = rows.filter((r) => r.actor.login_id === query.login_id);
     if (query.action) rows = rows.filter((r) => r.action === query.action);
     if (query.document_id !== undefined) rows = rows.filter((r) => r.target?.type === "document" && r.target.id === query.document_id);
     const start = query.cursor ? Number(query.cursor) : 0;

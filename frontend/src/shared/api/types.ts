@@ -69,6 +69,8 @@ export interface DocumentList {
 
 export interface DocumentQuery {
   category_id?: number;
+  /** true 이면 아래 카테고리의 자료도 함께 받는다 */
+  include_descendants?: boolean;
   status?: DocumentStatus;
   kind?: DocumentKind;
   limit?: number;
@@ -158,11 +160,13 @@ export interface StatusResponse {
 export interface SessionResponse {
   mode: "single_owner" | "accounts";
   setup_required: boolean;
+  /** 최초 설정이 필요할 때만 서버가 알려 주는 소유자 아이디 */
+  setup_owner_login_id?: string;
   user: { id: number; login_id: string; role: string } | null;
 }
 
-/** 계약에는 `pending` 예시만 있어, 오류 코드(auth.rejected, auth.locked)에서 나머지 상태를 정했다. */
-export type AccountStatus = "pending" | "active" | "rejected" | "locked";
+/** 계약 "계정에 대한 보충"의 상태 값(설계서 §4.1). */
+export type AccountStatus = "setup_pending" | "pending" | "approved" | "rejected" | "suspended" | "deleted";
 
 export interface AccountItem {
   id: number;
@@ -189,8 +193,10 @@ export interface AuditEntry {
 }
 
 export interface AuditQuery {
-  /** 계약에 값 종류가 없어 행위자 종류(user, ai, system)로 쓴다 */
+  /** 행위자 종류(user, ai, system) */
   actor?: ActorKind;
+  /** 로그인 아이디로 거른다 */
+  login_id?: string;
   action?: string;
   document_id?: number;
   limit?: number;

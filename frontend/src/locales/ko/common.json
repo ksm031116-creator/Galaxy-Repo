@@ -457,7 +457,7 @@
       "help": "서버를 처음 켤 때 안내된 설정 코드와, 소유자 계정에 쓸 비밀번호를 넣어 주세요.",
       "code": "설정 코드",
       "submit": "소유자 계정 만들기",
-      "done": "소유자 계정을 만들었습니다. 아이디 {{id}} 로 로그인해 주세요."
+      "ownerId": "소유자 아이디: {{id}}"
     },
     "pending": {
       "title": "승인을 기다리는 중",
@@ -483,9 +483,11 @@
     "colDate": "요청한 날",
     "status": {
       "pending": "승인 대기",
-      "active": "사용 중",
       "rejected": "거절됨",
-      "locked": "잠김"
+      "approved": "사용 중",
+      "suspended": "정지됨",
+      "setup_pending": "설정 대기",
+      "deleted": "삭제됨"
     },
     "role": {
       "owner": "소유자",
@@ -503,11 +505,11 @@
     "selectPrompt": "왼쪽에서 카테고리를 고르면 자료가 보입니다",
     "docsOf": "{{name}}의 자료",
     "empty": "이 카테고리에 바로 들어 있는 자료가 없습니다",
-    "descendantsHint": "하위 카테고리의 자료는 그 카테고리를 선택하면 보입니다 (하위 포함 {{count}}건)",
     "noCategories": "아직 카테고리가 없습니다",
     "noCategoriesHelp": "자료를 올리면 AI가 카테고리를 만들어 분류합니다.",
     "pathLabel": "카테고리 경로",
-    "reason": "분류 이유"
+    "reason": "분류 이유",
+    "includeDescendants": "하위 카테고리의 자료도 함께 보기 (모두 {{count}}건)"
   },
   "audit": {
     "title": "변경 이력",
@@ -542,7 +544,8 @@
       "account_approved": "가입을 승인했습니다",
       "account_rejected": "가입을 거절했습니다",
       "settings_changed": "설정을 바꿨습니다"
-    }
+    },
+    "filterLoginId": "아이디"
   },
   "trash": {
     "title": "휴지통",

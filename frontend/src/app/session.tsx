@@ -1,4 +1,5 @@
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
+import { onAuthRequired } from "../shared/api/authEvents";
 import { useApi } from "../shared/api/context";
 import { useLoad } from "../shared/hooks";
 import type { SessionResponse } from "../shared/api/types";
@@ -16,6 +17,11 @@ const SessionContext = createContext<SessionState>({ session: null, loading: tru
 export function SessionProvider({ children }: { children: ReactNode }) {
   const api = useApi();
   const s = useLoad(() => api.getSession(), [api]);
+  // 로그인이 풀린 뒤 어떤 요청이 401 을 받으면, 새로 고침 없이 세션을 다시 읽어 로그인 화면으로 바꾼다
+  const hasUser = useRef(false);
+  hasUser.current = !!s.data?.user;
+  const reload = s.reload;
+  useEffect(() => onAuthRequired(() => hasUser.current && void reload()), [reload]);
   return <SessionContext.Provider value={{ session: s.data, loading: s.loading, reload: s.reload }}>{children}</SessionContext.Provider>;
 }
 

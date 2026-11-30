@@ -52,7 +52,7 @@ describe("source code and locale files agree", () => {
       ...["queued", "converting", "indexing", "analyzing", "waiting_ai", "done", "convert_failed", "ai_failed"].map((s) => `status.${s}`),
       ...["file", "url", "memo", "paper"].map((s) => `kind.${s}`),
       ...["created", "duplicate", "in_trash", "rejected"].map((s) => `home.upload.${s}`),
-      ...["pending", "active", "rejected", "locked"].map((s) => `team.status.${s}`),
+      ...["setup_pending", "pending", "approved", "rejected", "suspended", "deleted"].map((s) => `team.status.${s}`),
       ...["owner", "member"].map((s) => `team.role.${s}`),
       ...["user", "ai", "system"].map((s) => `audit.actorKind.${s}`),
       // 변경 로그 행동 코드는 점(.) 대신 밑줄(_)로 적는다

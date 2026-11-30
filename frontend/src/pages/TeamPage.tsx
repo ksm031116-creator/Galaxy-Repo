@@ -14,9 +14,11 @@ import type { AccountItem, AccountStatus } from "../shared/api/types";
 
 const STATUS_STYLE: Record<AccountStatus, { icon: LucideIcon; cls: string }> = {
   pending: { icon: Clock, cls: "bg-warning-soft text-warning" },
-  active: { icon: Check, cls: "bg-success-soft text-success" },
+  approved: { icon: Check, cls: "bg-success-soft text-success" },
   rejected: { icon: XCircle, cls: "bg-danger-soft text-danger" },
-  locked: { icon: Lock, cls: "bg-danger-soft text-danger" },
+  suspended: { icon: Lock, cls: "bg-danger-soft text-danger" },
+  setup_pending: { icon: Clock, cls: "bg-warning-soft text-warning" },
+  deleted: { icon: XCircle, cls: "bg-bg3 text-t3" },
 };
 
 function AccountStatusBadge({ status }: { status: AccountStatus }) {
