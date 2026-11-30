@@ -697,5 +697,12 @@
     "team": "Whole team today: {{used}} / {{limit}} tokens",
     "today": "Today",
     "week": "This week"
+  },
+  "related": {
+    "title": "Related documents",
+    "empty": "No similar documents yet",
+    "similarity": "Similarity",
+    "similarityHelp": "The closer to 100%, the more similar the content",
+    "percent": "{{value}}% similar"
   }
 }

@@ -697,5 +697,12 @@
     "team": "팀 전체 오늘 {{used}} / {{limit}} 토큰",
     "today": "오늘",
     "week": "이번 주"
+  },
+  "related": {
+    "title": "관련 자료",
+    "empty": "아직 내용이 비슷한 자료가 없습니다",
+    "similarity": "비슷한 정도",
+    "similarityHelp": "100%에 가까울수록 내용이 비슷합니다",
+    "percent": "{{value}}% 비슷"
   }
 }

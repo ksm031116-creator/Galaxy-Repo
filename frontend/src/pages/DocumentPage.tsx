@@ -24,6 +24,7 @@ import { isUnfinished, useLoad, usePolling } from "../shared/hooks";
 import { notifyDeleted } from "../features/trash/restore";
 import { PaperBlock } from "../features/papers/PaperBlock";
 import { VersionPanel } from "../features/versions/VersionPanel";
+import { RelatedBlock } from "../features/related/RelatedBlock";
 
 export function ManualBadge({ label }: { label: string }) {
   const { t } = useTranslation();
@@ -234,6 +235,8 @@ export function DocumentPage() {
               )}
             </TabsContent>
           </Tabs>
+
+          <RelatedBlock id={doc.id} />
         </div>
 
         <aside aria-label={t("doc.info")} className="divide-y divide-line-subtle border-l border-line-subtle pl-6">
