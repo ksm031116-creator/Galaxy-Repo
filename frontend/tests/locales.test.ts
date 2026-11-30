@@ -12,7 +12,7 @@ describe("locales", () => {
   for (const [lang, namespaces] of Object.entries(resources)) {
     it(`${lang} has every key that ko has`, () => {
       for (const [ns, ko] of Object.entries(resources.ko)) {
-        const have = new Set(keys((namespaces as Record<string, never>)[ns] ?? {}));
+        const have = new Set(keys(((namespaces as unknown as Record<string, Record<string, unknown>>)[ns] ?? {})));
         const missing = keys(ko).filter((k) => !have.has(k));
         expect(missing).toEqual([]);
       }
