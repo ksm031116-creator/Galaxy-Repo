@@ -300,3 +300,24 @@
 - `GET /api/change-sets`(AI 묶음만, 최근 순, 종류·시각·행위자·요약 코드·항목 수·`reverted_at`), `POST /api/change-sets/{id}/revert`(204, 두 번째는 409 `change_set.already_reverted`). 규칙은 `domain/change_sets.py`: 지금 값이 AI가 쓴 값이고 잠기지 않았을 때만 `change_items`의 이전 값으로 되돌리고(자료의 제목·요약·핵심 단어·카테고리·이유, 카테고리 이름 바꾸기·합치기 풀기), 그사이 사람이 고치거나 잠근 칸은 건너뛴다(변경 로그 `skipped`에 이유). 한 트랜잭션 안에서 자료 버전 쌓기, `row_version` +1, 새 묶음(`kind=revert`)과 `change_set.reverted` 기록, 바뀐 자료의 `reindex(meta)`를 한다. AI가 새로 만든 카테고리는 지우지 않는다(`kept`).
 - AI 정리가 쌓는 버전 스냅샷은 `domain.versions.snapshot_of` 로 만들어 잠금을 담는다(본문 칸은 넣지 않는다).
 - 시험: 단위 849, 통합 127(`test_change_sets_pg.py` 포함), lint, fr20 통과.
+
+## 서버와 화면 맞추기 (fix/contract-alignment)
+
+### 한 것
+
+- 두 쪽의 코드를 엔드포인트마다 읽어 견주고(요청 모양, 읽는 응답 필드), 어긋난 곳은 화면 쪽(형식·가짜 서버·화면·문구·시험)을 고쳤다. 서버가 계약에서 벗어난 곳은 없어 서버 코드는 바꾸지 않았고, 두 쪽이 이미 같게 하던 것은 `docs/API_CONTRACT.md`에 적었다. 표는 보고서에 있다.
+- 계약 시험: `backend/tests/integration/test_contract_fixtures.py`가 진짜 앱 + PostgreSQL + 가짜 Embedder + 대본 가짜 claude로 한 순서를 돌며 `frontend/tests/fixtures/server/*.json`(84개)을 만든다(`scripts/test.sh record-fixtures`). 평소에는 파일과 응답 모양을 견줘 서버가 몰래 바뀌면 실패한다. `frontend/tests/server-fixtures.test.tsx`가 같은 파일을 진짜 `httpApi`와 주요 화면에 먹인다.
+- 상태 확인: `GET /api/status`는 `StatusPoller` 하나(4초, 구독자가 몇이든 한 번, 숨은 탭에서는 쉼). `usePolling`도 숨은 탭에서 쉬고 앞 호출이 끝나기 전에는 건너뛴다.
+- 검색 잡음: 뜻 검색 일반 규칙 셋과 fr20의 "관계없는 검색어" 지표. 값과 이유는 `backend/tests/eval/RESULTS.md`.
+- 진짜 스택(`docker compose -p ga-align`, 포트 8013)에서 두 모드를 모두 돌려 보고 지웠다.
+
+### 확인한 것
+
+단위 859, 통합 129(계약 시험 2개 포함), lint, fr20(진짜 모델 포함 hit@5 20/20), 화면 시험, `npx tsc --noEmit`. 진짜 스택 한 바퀴(single_owner 21단계, accounts 20단계)와 브라우저로 홈·검색·자료(버전 칸)·카테고리·변경 이력·휴지통·팀 화면.
+
+### 남은 것 / 알아 둘 것
+
+- `GET /api/usage`, `GET/PATCH /api/admin/settings`, 사용량 한도, 다단계 카테고리는 다른 작업(feature/quotas-multilevel)이 서버를 만든다. 이 브랜치의 서버에는 아직 없어 팀 화면의 "AI 사용량"·한도 칸은 "없는 주소입니다."로 보인다(합치면 사라진다). 이 작업의 화면은 계약 문서 모양을 그대로 따른다. 계약 시험의 fixtures에도 두 주소는 없다(합친 뒤 `record-fixtures`를 다시 돌려 더한다).
+- 계약 시험의 카테고리는 한 단계뿐이다(서버가 아직 다단계를 받지 않는다).
+- AI(Claude)를 쓰지 않은 스택이라 AI 정리 결과(요약·분류·변경 묶음)는 진짜 스택에서 보지 못했다. 계약 시험의 가짜 `claude`로만 확인했다.
+- 키워드 검색의 낱말 일부 일치("교착 상태"의 "상태" 등)는 그대로 결과에 붙는다(뜻 검색 잡음과 별개).

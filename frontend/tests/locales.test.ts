@@ -43,7 +43,7 @@ describe("source code and locale files agree", () => {
     const missing: string[] = [];
     for (const [path, text] of Object.entries(sources)) {
       if (path.endsWith("/shared/api/errors.ts")) continue; // 서버 오류 코드 목록(문구 키가 아니다)
-      for (const m of text.matchAll(literal)) if (!koKeys.has(m[1])) missing.push(`${path}: ${m[1]}`);
+      for (const m of text.matchAll(literal)) if (!koKeys.has(m[1]) && !(AUDIT_ACTIONS as readonly string[]).includes(m[1])) missing.push(`${path}: ${m[1]}`);
     }
     expect(missing).toEqual([]);
   });
