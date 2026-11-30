@@ -5,12 +5,13 @@ import ko from "../src/locales/ko/common.json";
 import { makeFake, renderApp } from "./helpers";
 
 describe("app shell", () => {
-  it("has the navigation with the overview link and a generic page behind it until the galaxy route is wired", async () => {
+  it("has the navigation with the galaxy link, and a generic page behind screens that are not built yet", async () => {
     renderApp(makeFake());
     const nav = await screen.findByRole("navigation", { name: ko.nav.label });
     const galaxy = Array.from(nav.querySelectorAll("a")).find((a) => a.textContent === ko.nav.galaxy)!;
     expect(galaxy).toHaveAttribute("href", "/galaxy");
-    await userEvent.click(galaxy);
+    const categories = Array.from(nav.querySelectorAll("a")).find((a) => a.textContent === ko.nav.categories)!;
+    await userEvent.click(categories);
     expect(await screen.findByText(ko.nav.comingSoon)).toBeInTheDocument();
   });
 
