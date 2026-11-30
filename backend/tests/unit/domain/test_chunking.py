@@ -159,7 +159,7 @@ def test_overlap_close_to_size_still_respects_size():
 
 
 def test_index_text_contains_heading_path_and_body():
-    c = chunk_markdown("# 계약\n## 해지\n해지 조건은 다음과 같다.")[0]
+    c = chunk_markdown("# 계약\n## 해지\n해지 조건은 다음과 같다.")[-1]
     assert c.text == "해지 조건은 다음과 같다."
     assert "계약" in c.index_text and "해지" in c.index_text
     assert c.index_text.endswith("해지 조건은 다음과 같다.")
