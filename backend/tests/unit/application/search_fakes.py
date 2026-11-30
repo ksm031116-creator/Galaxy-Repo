@@ -2,7 +2,7 @@
 import math
 from dataclasses import dataclass, field
 
-from app.application.ports.search_index import CategoryRef, DocumentCard, IndexedChunk, SearchFilters
+from app.application.ports.search_index import IndexedChunk, SearchFilters
 from app.domain.bigrams import text_bigrams
 from app.domain.chunking import build_meta_chunk, chunk_markdown
 
@@ -30,7 +30,7 @@ class MemorySearchIndex:
             pieces = [build_meta_chunk(d.title + ".txt", d.title, d.summary, [])] + chunk_markdown(d.body)
             for p in pieces:
                 cid += 1
-                self.chunks.append(IndexedChunk(cid, d.id, p.ord, p.text, p.heading_path or None, tuple(text_bigrams(p.text))))
+                self.chunks.append(IndexedChunk(cid, d.id, p.ord, p.text, p.heading_path or None, tuple(text_bigrams(p.index_text))))
                 if p.ord in d.vectors:
                     self.vectors[cid] = (model, d.vectors[p.ord])
 
@@ -79,17 +79,18 @@ class MemorySearchIndex:
         return sorted((c for c in self.chunks if c.document_id == document_id and c.ord >= 1),
                       key=lambda c: c.ord)[:limit]
 
-    def document_cards(self, ids):
+    def document_rows(self, ids):
         out = {}
         for i in ids:
             d = self.docs[i]
-            out[i] = DocumentCard(
-                id=d.id, kind=d.kind, title=d.title, original_name=d.title + ".txt", mime="text/plain",
-                size_bytes=10, status="done", status_detail=None, summary=d.summary, keywords=(),
-                partial_summary=False,
-                category=CategoryRef(d.category_id, f"c{d.category_id}", 0) if d.category_id else None,
-                uploaded_by_id=1, uploaded_by_login="owner", created_at=None, updated_at=None,
-            )
+            category = ({"id": d.category_id, "name": f"c{d.category_id}", "color_index": 0,
+                         "path": [{"id": d.category_id, "name": f"c{d.category_id}"}]} if d.category_id else None)
+            out[i] = {
+                "id": d.id, "kind": d.kind, "title": d.title, "original_name": d.title + ".txt", "mime": "text/plain",
+                "size_bytes": 10, "status": "done", "status_detail": None, "summary": d.summary, "keywords": [],
+                "partial_summary": False, "category": category, "uploader": {"id": 1, "login_id": "owner"},
+                "created_at": None, "updated_at": None, "deleted_at": None,
+            }
         return out
 
 

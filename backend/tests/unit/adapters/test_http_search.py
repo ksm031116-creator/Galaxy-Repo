@@ -5,7 +5,8 @@ from fastapi.testclient import TestClient
 
 from app.adapters.inbound.http import search as search_http
 from app.adapters.inbound.http.app import create_app
-from app.application.ports.search_index import CategoryRef, DocumentCard, SearchFilters
+from app.application.documents.views import summary_view
+from app.application.ports.search_index import SearchFilters
 from app.application.search.answers import AiUnavailable, InvalidQuestion
 from app.application.search.search_documents import SearchHit, SearchOutcome
 from app.bootstrap.container import Container
@@ -16,13 +17,14 @@ POST = {"host": "127.0.0.1:8000", "origin": "http://127.0.0.1:8000", "x-requeste
 T = datetime(2026, 11, 30, 12, 0, tzinfo=UTC)
 
 
-def card(**over):
-    base = dict(id=12, kind="file", title=None, original_name="brand_cases.pdf", mime="application/pdf",
-                size_bytes=482133, status="done", status_detail=None, summary="요약", keywords=("브랜드",),
-                partial_summary=False, category=CategoryRef(3, "브랜드", 2), uploaded_by_id=1,
-                uploaded_by_login="owner", created_at=T, updated_at=T)
+def row(**over):
+    base = dict(id=12, kind="file", title="brand_cases", original_name="brand_cases.pdf", mime="application/pdf",
+                size_bytes=482133, status="done", status_detail=None, summary="요약", keywords=["브랜드"],
+                partial_summary=False,
+                category={"id": 3, "name": "브랜드", "color_index": 2, "path": [{"id": 3, "name": "브랜드"}]},
+                uploader={"id": 1, "login_id": "owner"}, created_at=T, updated_at=T, deleted_at=None)
     base.update(over)
-    return DocumentCard(**base)
+    return base
 
 
 class FakeSearch:
@@ -31,7 +33,7 @@ class FakeSearch:
 
     def search(self, query, limit=20, filters=None):
         self.calls.append((query, limit, filters))
-        hit = SearchHit(card(), 0.83, "일치한 부분", "body", "2장 > 사례")
+        hit = SearchHit(summary_view(row()), 0.83, "일치한 부분", "body", "2장 > 사례")
         return SearchOutcome(query, False, [hit])
 
 

@@ -4,7 +4,8 @@
 """
 from collections.abc import Mapping, Sequence
 
-from app.application.ports.search_index import CategoryRef, DocumentCard, IndexedChunk, SearchFilters
+from app.adapters.outbound.postgres.documents import PgDocumentRepository
+from app.application.ports.search_index import IndexedChunk, SearchFilters
 
 UNCATEGORIZED_ID_SQL = (
     "(SELECT id FROM categories WHERE created_by_kind = 'system' AND parent_id IS NULL ORDER BY id LIMIT 1)"
@@ -98,26 +99,12 @@ class PgSearchIndex:
         ).fetchall()
         return [_chunk(r) for r in rows]
 
-    def document_cards(self, document_ids: Sequence[int]) -> dict[int, DocumentCard]:
-        if not document_ids:
-            return {}
-        rows = self._conn.execute(
-            "SELECT d.id, d.kind, d.title, d.original_name, d.mime, d.size_bytes, d.status, d.status_detail,"
-            " d.summary, d.keywords, d.partial_summary, cat.id, cat.name, cat.color_index,"
-            " d.uploaded_by, a.login_id, d.created_at, d.updated_at, d.deleted_at"
-            " FROM documents d"
-            f" LEFT JOIN categories cat ON cat.id = coalesce(d.category_id, {UNCATEGORIZED_ID_SQL})"
-            " LEFT JOIN accounts a ON a.id = d.uploaded_by"
-            " WHERE d.id = ANY(%s)",
-            (list(document_ids),),
-        ).fetchall()
-        out: dict[int, DocumentCard] = {}
-        for r in rows:
-            category = CategoryRef(r[11], r[12], r[13]) if r[11] is not None else None
-            out[r[0]] = DocumentCard(
-                id=r[0], kind=r[1], title=r[2], original_name=r[3], mime=r[4], size_bytes=r[5],
-                status=r[6], status_detail=r[7], summary=r[8], keywords=tuple(r[9] or ()),
-                partial_summary=r[10], category=category, uploaded_by_id=r[14], uploaded_by_login=r[15],
-                created_at=r[16], updated_at=r[17], deleted_at=r[18],
-            )
+    def document_rows(self, document_ids: Sequence[int]) -> dict[int, dict]:
+        """문서 저장소와 같은 줄 모양(category 경로, uploader)이라 summary_view가 목록과 똑같이 만든다."""
+        docs = PgDocumentRepository(self._conn)
+        out: dict[int, dict] = {}
+        for doc_id in dict.fromkeys(document_ids):
+            row = docs.get(doc_id)
+            if row is not None:
+                out[doc_id] = row
         return out

@@ -39,9 +39,10 @@ class Indexer:
         meta = _meta_chunk(doc)
         body = chunk_markdown(text_row["markdown"]) if text_row and text_row["markdown"].strip() else []
         chunks = ([meta] if meta.text else [Chunk(0, "", doc.get("original_name") or "")]) + body
-        vectors = self._embed([c.text for c in chunks])  # 묶음 밖: 오래 걸릴 수 있다
+        # 두 글자 묶음과 뜻 검색 숫자는 제목 경로 + 본문(Chunk.index_text)으로 만든다. 검색 쪽도 같은 글로 점수를 매긴다.
+        vectors = self._embed([c.index_text for c in chunks])  # 묶음 밖: 오래 걸릴 수 있다
         records = [
-            ChunkRecord(c.ord, c.heading_path, c.text, text_bigrams(c.text), vectors[i] if vectors else None)
+            ChunkRecord(c.ord, c.heading_path, c.text, text_bigrams(c.index_text), vectors[i] if vectors else None)
             for i, c in enumerate(chunks)
         ]
         with self._uow() as uow:

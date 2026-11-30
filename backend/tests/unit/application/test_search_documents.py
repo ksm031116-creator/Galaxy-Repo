@@ -22,7 +22,7 @@ def make(docs=DOCS, embedder=None, **kw):
 
 
 def ids(outcome):
-    return [r.card.id for r in outcome.results]
+    return [r.document["id"] for r in outcome.results]
 
 
 def test_particles_still_find_the_document():
@@ -58,14 +58,14 @@ def test_category_and_kind_filters():
 def test_meta_match_shows_summary_as_excerpt():
     svc, _ = make()
     hit = svc.search("리뉴얼").results[0]
-    assert hit.card.id == 1 and hit.excerpt_from == "meta" and hit.excerpt == "브랜드 이야기"
+    assert hit.document["id"] == 1 and hit.excerpt_from == "meta" and hit.excerpt == "브랜드 이야기"
     assert hit.heading_path is None
 
 
 def test_body_match_shows_chunk_and_heading_path():
     svc, _ = make()
     hit = svc.search("사흘 동안 바다").results[0]
-    assert hit.card.id == 2 and hit.excerpt_from == "body"
+    assert hit.document["id"] == 2 and hit.excerpt_from == "body"
     assert "바다" in hit.excerpt and hit.heading_path == "일정"
 
 

@@ -96,17 +96,18 @@ def test_nearest_with_no_embeddings_is_empty(conn, idx):
     assert idx.nearest_chunks([1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0], None, NONE, 10) == []
 
 
-def test_document_cards_have_category_and_uploader(conn, idx):
+def test_document_rows_have_category_path_and_uploader(conn, idx):
     owner = owner_id(conn)
     cat = conn.execute(
         "INSERT INTO categories (name, color_index) VALUES ('브랜드', 2) RETURNING id"
     ).fetchone()[0]
     a, _ = insert_document(conn, "제목", "본문", category_id=cat, uploaded_by=owner, summary="요약", keywords=["k"])
     b, _ = insert_document(conn, "미분류 자료", "본문")
-    cards = idx.document_cards([a, b])
-    assert cards[a].category.name == "브랜드" and cards[a].category.color_index == 2
-    assert cards[a].uploaded_by_login is not None and cards[a].keywords == ("k",)
-    assert cards[b].category.id == uncategorized_id(conn)
+    rows = idx.document_rows([a, b])
+    assert rows[a]["category"] == {"id": cat, "name": "브랜드", "color_index": 2,
+                                   "path": [{"id": cat, "name": "브랜드"}]}
+    assert rows[a]["uploader"]["login_id"] is not None and list(rows[a]["keywords"]) == ["k"]
+    assert rows[b]["category"]["id"] == uncategorized_id(conn)
 
 
 def test_document_chunks_are_body_chunks_in_order_and_skip_trash(conn, idx):
@@ -124,10 +125,10 @@ def test_search_use_case_end_to_end_on_postgres(conn):
     svc = SearchDocuments(lambda: ConnUow(conn), lambda: None)
     out = svc.search("브랜드의")
     assert out.semantic_available is False
-    assert out.results[0].card.title == "브랜드 리뉴얼 사례"
+    assert out.results[0].document["title"] == "브랜드 리뉴얼 사례"
     law = svc.search("법")
-    assert law.results[0].card.title == "법률 상식"
-    assert "방법론" not in [r.card.title for r in law.results]
+    assert law.results[0].document["title"] == "법률 상식"
+    assert "방법론" not in [r.document["title"] for r in law.results]
 
 
 def test_query_bigrams_round_trip_through_text_array(conn, idx):

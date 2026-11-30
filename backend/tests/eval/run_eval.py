@@ -49,20 +49,20 @@ def evaluate(conn, embedder=None) -> dict:
     svc = SearchDocuments(lambda: _Uow(conn), lambda: embedder)
     rows, hits = [], 0
     for question, expected in QUESTIONS:
-        found = [names[r.card.id] for r in svc.search(question, limit=20).results]
+        found = [names[r.document["id"]] for r in svc.search(question, limit=20).results]
         rank = found.index(expected) + 1 if expected in found else None
         ok = rank is not None and rank <= TOP
         hits += ok
         rows.append((question, expected, rank, ok, found[:3]))
     short_rows, short_hits = [], 0
     for query, expected in SHORT_QUERIES:
-        found = [names[r.card.id] for r in svc.search(query, limit=20).results]
+        found = [names[r.document["id"]] for r in svc.search(query, limit=20).results]
         rank = found.index(expected) + 1 if expected in found else None
         short_hits += rank is not None
         short_rows.append((query, expected, rank, len(found)))
     para_rows, para_hits = [], 0
     for question, expected in PARAPHRASES:
-        found = [names[r.card.id] for r in svc.search(question, limit=20).results]
+        found = [names[r.document["id"]] for r in svc.search(question, limit=20).results]
         rank = found.index(expected) + 1 if expected in found else None
         ok = rank is not None and rank <= TOP
         para_hits += ok

@@ -29,7 +29,7 @@ def insert_document(
     vectors=None,
     model="test-model",
 ):
-    """자료 한 건과 그 조각(메타 0 + 본문 1..)을 넣고 (자료 번호, {ord: 조각 번호})를 돌려준다.
+    """자료 한 건과 그 조각(메타 0 + 본문 1..)을 넣고 (색인 글은 서비스와 같은 Chunk.index_text) (자료 번호, {ord: 조각 번호})를 돌려준다.
 
     ai_title=False면 title 칸을 비워 둔다(정리 전 자료). vectors: {ord: 숫자 목록}.
     """
@@ -39,7 +39,8 @@ def insert_document(
         " category_id, status, uploaded_by, deleted_at)"
         " VALUES (%s,%s,%s,'text/markdown',%s,%s,%s,%s,%s,%s,%s, CASE WHEN %s THEN now() END) RETURNING id",
         (kind, original_name, uuid.uuid4().hex, len(body.encode()), title if ai_title else None, summary,
-         list(keywords), category_id, status, uploaded_by, deleted),
+         list(keywords), category_id if category_id is not None else uncategorized_id(conn), status, uploaded_by,
+         deleted),
     ).fetchone()[0]
     if body:
         conn.execute(
@@ -51,7 +52,7 @@ def insert_document(
     for p in pieces:
         ids[p.ord] = conn.execute(
             "INSERT INTO chunks (document_id, ord, heading_path, text, bigrams) VALUES (%s,%s,%s,%s,%s) RETURNING id",
-            (doc_id, p.ord, p.heading_path, p.text, text_bigrams(p.text)),
+            (doc_id, p.ord, p.heading_path, p.text, text_bigrams(p.index_text)),
         ).fetchone()[0]
     for ord_, vec in (vectors or {}).items():
         conn.execute(

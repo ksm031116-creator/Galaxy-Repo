@@ -3,8 +3,7 @@
 `with uow:` 안에서 `uow.search_index`로 꺼낸다. 휴지통 자료는 모든 메서드가 뺀다.
 """
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
-from datetime import datetime
+from dataclasses import dataclass
 from typing import Protocol
 
 
@@ -22,37 +21,6 @@ class IndexedChunk:
     text: str
     heading_path: str | None
     bigrams: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True)
-class CategoryRef:
-    id: int
-    name: str
-    color_index: int | None
-
-
-@dataclass(frozen=True)
-class DocumentCard:
-    """검색 결과에 붙는 자료 정보(API 약속의 DocumentSummary 재료)."""
-
-    id: int
-    kind: str
-    title: str | None
-    original_name: str | None
-    mime: str | None
-    size_bytes: int | None
-    status: str
-    status_detail: str | None
-    summary: str | None
-    keywords: tuple[str, ...]
-    partial_summary: bool
-    category: CategoryRef | None
-    uploaded_by_id: int | None
-    uploaded_by_login: str | None
-    created_at: datetime | None
-    updated_at: datetime | None
-    deleted_at: datetime | None = None
-    extra: Mapping = field(default_factory=dict)
 
 
 class SearchIndex(Protocol):
@@ -74,7 +42,9 @@ class SearchIndex(Protocol):
         """현재 모델로 만든 숫자 가운데 가까운 조각과 코사인 유사도(가까운 순)."""
         ...
 
-    def document_cards(self, document_ids: Sequence[int]) -> dict[int, DocumentCard]: ...
+    def document_rows(self, document_ids: Sequence[int]) -> dict[int, dict]:
+        """자료 줄(문서 저장소 `documents.get`과 같은 모양: category·uploader 포함). summary_view로 바꾼다."""
+        ...
 
     def document_chunks(self, document_id: int, limit: int) -> list[IndexedChunk]:
         """한 자료의 본문 조각(ord 1부터) 앞에서 limit개. 휴지통 자료면 빈 목록."""

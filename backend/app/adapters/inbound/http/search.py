@@ -2,15 +2,13 @@
 
 GET /api/search, POST /api/answers, GET /api/jobs/{id}. 오류는 문장 대신 코드로 준다.
 결정 사항: limit은 1~50으로 자른다(기본 20). q가 비었거나 500자를 넘거나 kind가 약속에 없으면 400 search.invalid.
-DocumentSummary 만들기는 문서 주소 묶음(다른 작업 줄)과 합친 뒤 하나로 정리한다.
+자료 정보는 자료 목록과 같은 application/documents/views.summary_view로 만든다.
 """
-from datetime import UTC, datetime
-
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from app.application.ports.search_index import DocumentCard, SearchFilters
+from app.application.ports.search_index import SearchFilters
 from app.application.search.answers import AiUnavailable, InvalidQuestion
 
 KINDS = ("file", "url", "memo", "paper")
@@ -21,49 +19,6 @@ MAX_QUERY_LEN = 500
 
 def error(status: int, code: str, detail: dict | None = None) -> JSONResponse:
     return JSONResponse({"error": {"code": code, "detail": detail or {}}}, status_code=status)
-
-
-def iso(value: datetime | None) -> str | None:
-    if value is None:
-        return None
-    if value.tzinfo is None:
-        value = value.replace(tzinfo=UTC)
-    return value.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def display_title(card: DocumentCard) -> str:
-    if card.title:
-        return card.title
-    name = card.original_name or ""
-    return name.rsplit(".", 1)[0] if "." in name.lstrip(".") else name
-
-
-def document_summary(card: DocumentCard) -> dict:
-    category = None
-    if card.category is not None:
-        ref = {"id": card.category.id, "name": card.category.name}
-        category = {**ref, "color_index": card.category.color_index, "path": [ref]}  # 1단계는 한 단계
-    uploaded_by = None
-    if card.uploaded_by_id is not None:
-        uploaded_by = {"id": card.uploaded_by_id, "login_id": card.uploaded_by_login}
-    return {
-        "id": card.id,
-        "kind": card.kind,
-        "title": display_title(card),
-        "original_name": card.original_name,
-        "mime": card.mime,
-        "size_bytes": card.size_bytes,
-        "status": card.status,
-        "status_detail": card.status_detail,
-        "summary": card.summary,
-        "keywords": list(card.keywords),
-        "partial_summary": card.partial_summary,
-        "category": category,
-        "uploaded_by": uploaded_by,
-        "created_at": iso(card.created_at),
-        "updated_at": iso(card.updated_at),
-        "deleted_at": iso(card.deleted_at),
-    }
 
 
 def _int(value: str | None) -> int | None:
@@ -94,7 +49,7 @@ def build_router(container) -> APIRouter:
             "query": outcome.query,
             "semantic_available": outcome.semantic_available,
             "results": [
-                {"document": document_summary(h.card), "score": h.score, "excerpt": h.excerpt,
+                {"document": h.document, "score": h.score, "excerpt": h.excerpt,
                  "excerpt_from": h.excerpt_from, "heading_path": h.heading_path}
                 for h in outcome.results
             ],
