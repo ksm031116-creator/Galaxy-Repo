@@ -17,7 +17,9 @@ from app.adapters.outbound.system.process import SubprocessRunner
 from app.application.analyze.analyze_document import AnalyzeDocument
 from app.application.analyze.category_review import ReviewCategories
 from app.application.analyze.scheduled import CheckCategoryReview
+from app.application.documents.status import StatusQueries
 from app.application.galaxy.relayout import RelayoutGalaxy, RequestRelayout
+from app.application.quota.service import QuotaService
 from app.application.search.answers import AnswerQuestion, GetJob, RequestAnswer
 from app.application.search.search_documents import SearchDocuments
 
@@ -62,16 +64,20 @@ def claude_options(uow_factory) -> Callable[[], ClaudeOptions]:
 def wire(container, env: Mapping[str, str] | None = None) -> None:
     env = os.environ if env is None else env
     uow = container.uow
+    container.provide("clock", utc_now)  # 한도의 "하루"를 세는 시계. 시험에서 바꿔 끼운다
+    quota = QuotaService(uow, clock=container.get("clock"))
+    container.provide("quota.service", quota)
+    container.replace("status_queries", StatusQueries(uow, quota=quota))
     search = SearchDocuments(uow, embedder_provider(container))
     container.provide("search.documents", search)
-    container.provide("search.request_answer", RequestAnswer(uow, clock=utc_now))
+    container.provide("search.request_answer", RequestAnswer(uow, clock=utc_now, quota=quota))
     container.provide("search.get_job", GetJob(uow))
 
     runner = ClaudeCliRunner(SubprocessRunner(), env, claude_options(uow), clock=utc_now)
     container.provide("ai.runner", runner)
-    container.provide("ai.analyze_document", AnalyzeDocument(uow, runner, clock=utc_now))
+    container.provide("ai.analyze_document", AnalyzeDocument(uow, runner, clock=utc_now, quota=quota))
     container.provide("ai.review_categories", ReviewCategories(uow, runner, clock=utc_now))
-    container.provide("ai.answer_question", AnswerQuestion(uow, search, runner, clock=utc_now))
+    container.provide("ai.answer_question", AnswerQuestion(uow, search, runner, clock=utc_now, quota=quota))
     container.provide("ai.check_category_review", CheckCategoryReview(uow))
     container.provide("galaxy.request_relayout", RequestRelayout(uow))
     container.provide("galaxy.relayout", RelayoutGalaxy(uow))

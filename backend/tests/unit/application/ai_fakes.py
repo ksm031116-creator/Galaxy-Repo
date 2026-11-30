@@ -46,6 +46,8 @@ class MemoryAnalysisStore:
     members: dict = field(default_factory=dict)  # category_id -> [(id, title)] 잠기지 않은 자료
     on_lock: object = None  # load_document(for_update=True) 직전에 부르는 갈고리(동시 편집 흉내)
     status_calls: list = field(default_factory=list)
+    listed: dict = field(default_factory=dict)  # category_id -> [(id, title)] 나누기 제안에 보여 줄 잠기지 않은 자료
+    moved: list = field(default_factory=list)  # (from, to, [ids]) 나누기로 옮긴 기록
 
     def load_document(self, document_id, for_update=False):
         if for_update and self.on_lock:
@@ -79,10 +81,20 @@ class MemoryAnalysisStore:
     def next_slot_index(self):
         return max([c.slot_index or 0 for c in self.categories.values()] + [0]) + 1
 
-    def create_category(self, name, description, slot_index, center, color_index):
+    def create_category(self, name, description, slot_index, center, color_index, parent_id=None, depth=1):
         new_id = max(self.categories) + 1
-        self.categories[new_id] = CategoryInfo(new_id, name, description, slot_index, center, color_index, False)
+        self.categories[new_id] = CategoryInfo(new_id, name, description, slot_index, center, color_index, False,
+                                               parent_id=parent_id, depth=depth)
         return new_id
+
+    def list_category_documents(self, category_id, limit):
+        return list(self.listed.get(category_id, []))[:limit]
+
+    def move_documents(self, document_ids, from_id, to_id):
+        pool = {i: t for i, t in self.listed.get(from_id, [])}
+        moved = [(i, pool[i]) for i in document_ids if i in pool]
+        self.moved.append((from_id, to_id, [m[0] for m in moved]))
+        return moved
 
     def rename_category(self, category_id, name):
         self.categories[category_id] = replace(self.categories[category_id], name=name)
@@ -114,9 +126,10 @@ class MemoryAnalysisStore:
     def add_change_item(self, change_set_id, target_type, target_id, field, before, after):
         self.change_items.append((change_set_id, target_type, target_id, field, before, after))
 
-    def record_usage(self, job_id, account_id, purpose, model, input_tokens, output_tokens, duration_ms, estimated):
+    def record_usage(self, job_id, account_id, purpose, model, input_tokens, output_tokens, duration_ms, estimated,
+                     at=None):
         self.usage.append(dict(job_id=job_id, account_id=account_id, purpose=purpose, model=model,
-                               input_tokens=input_tokens, output_tokens=output_tokens, estimated=estimated))
+                               input_tokens=input_tokens, output_tokens=output_tokens, estimated=estimated, at=at))
 
     def append_audit(self, entry):
         self.audit.append(entry)
@@ -146,6 +159,7 @@ class MemoryAiJobs:
     failed: list = field(default_factory=list)
     results: dict = field(default_factory=dict)
     owner: int | None = 7
+    run_after: dict = field(default_factory=dict)  # job_id -> 다시 볼 시각
 
     def add(self, id, kind, attempts=1, payload=None, requested_by=7, document_id=None, status="running"):
         self.jobs[id] = JobView(id, kind, "ai", status, attempts, payload or {}, None, None, requested_by, document_id)
@@ -170,16 +184,36 @@ class MemoryAiJobs:
     def defer(self, job_id, run_after, *, waiting_quota, uncount_attempt, last_error, payload_patch=None):
         self.deferred.append(dict(job_id=job_id, run_after=run_after, waiting_quota=waiting_quota,
                                   uncount=uncount_attempt, last_error=last_error, patch=dict(payload_patch or {})))
+        self.run_after[job_id] = run_after
         if job_id in self.jobs:
             j = self.jobs[job_id]
             self.jobs[job_id] = replace(j, status="waiting_quota" if waiting_quota else "queued",
-                                        payload={**j.payload, **(payload_patch or {})})
+                                        payload={**j.payload, **(payload_patch or {})}, last_error=last_error)
 
     def fail(self, job_id, last_error):
         self.failed.append((job_id, last_error))
+        if job_id in self.jobs:
+            self.jobs[job_id] = replace(self.jobs[job_id], status="failed", last_error=last_error)
 
     def owner_account_id(self):
         return self.owner
+
+    def release_waiting_due(self, now):
+        n = 0
+        for jid, j in list(self.jobs.items()):
+            due = self.run_after.get(jid)
+            if j.status == "waiting_quota" and due is not None and due <= now:
+                self.jobs[jid] = replace(j, status="queued")
+                n += 1
+        return n
+
+    def release_waiting_for(self, reasons):
+        n = 0
+        for jid, j in list(self.jobs.items()):
+            if j.status == "waiting_quota" and (j.last_error or "").startswith(tuple(reasons)):
+                self.jobs[jid] = replace(j, status="queued")
+                n += 1
+        return n
 
 
 class FakeAi:
@@ -195,3 +229,47 @@ class FakeAi:
         if isinstance(answer, Exception):
             raise answer
         return AiCallResult(data=answer, usage=AiUsage(100, 20, False), model="fake-model", duration_ms=5)
+
+
+class MutableClock:
+    def __init__(self, now):
+        self.now = now
+
+    def __call__(self):
+        return self.now
+
+
+class FakeAudit:
+    def __init__(self):
+        self.rows = []
+
+    def append(self, **kw):
+        self.rows.append(kw)
+
+
+class MemoryUsageStore:
+    """MemoryAnalysisStore.usage(기록된 사용량)를 읽어 더한다. roles/logins: 계정 번호 -> 역할/ID."""
+
+    def __init__(self, store, roles, logins):
+        self.store, self.roles, self.logins = store, roles, logins
+
+    def account_role(self, account_id):
+        return self.roles.get(account_id)
+
+    def _rows(self, start, end):
+        return [r for r in self.store.usage if r.get("at") is not None and start <= r["at"] < end]
+
+    @staticmethod
+    def _n(r):
+        return r["input_tokens"] + r["output_tokens"]
+
+    def used_by_account(self, account_id, start, end):
+        return sum(self._n(r) for r in self._rows(start, end) if r["account_id"] == account_id)
+
+    def used_by_members(self, start, end):
+        return sum(self._n(r) for r in self._rows(start, end) if self.roles.get(r["account_id"]) == "member")
+
+    def by_account(self, day_start, week_start, end):
+        from app.application.ports.usage import AccountUsage
+        return [AccountUsage(a, self.logins[a], self.roles[a], self.used_by_account(a, day_start, end),
+                             self.used_by_account(a, week_start, end)) for a in sorted(self.roles)]

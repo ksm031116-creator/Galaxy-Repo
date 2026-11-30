@@ -363,12 +363,12 @@ def test_slot_collision_retries_with_the_next_slot():
     svc, store, _, _ = setup([answer])
     real_create, calls = store.create_category, []
 
-    def flaky(name, description, slot, center, color):
+    def flaky(name, description, slot, center, color, *rest):
         calls.append(slot)
         if len(calls) == 1:
             store.categories[99] = cat(99, "다른 곳에서 생김", slot=slot)  # 그사이 그 자리를 누가 썼다
             return None
-        return real_create(name, description, slot, center, color)
+        return real_create(name, description, slot, center, color, *rest)
 
     store.create_category = flaky
     assert run(svc) == "done"

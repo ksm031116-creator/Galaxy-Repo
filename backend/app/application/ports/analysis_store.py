@@ -4,6 +4,7 @@
 """
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Protocol
 
 Point = tuple[float, float, float]
@@ -43,6 +44,8 @@ class CategoryInfo:
     is_uncategorized: bool
     document_count: int = 0
     sample_titles: tuple[str, ...] = ()
+    parent_id: int | None = None
+    depth: int = 1
 
 
 @dataclass(frozen=True)
@@ -75,7 +78,7 @@ class AnalysisStore(Protocol):
     def lock_categories(self) -> None: ...
     def next_slot_index(self) -> int: ...
     def create_category(self, name: str, description: str | None, slot_index: int, center: Point,
-                        color_index: int) -> int | None:
+                        color_index: int, parent_id: int | None = None, depth: int = 1) -> int | None:
         """자리 번호가 이미 쓰였으면 None(부르는 쪽이 다음 번호로 다시 한다)."""
         ...
     def rename_category(self, category_id: int, name: str) -> None: ...
@@ -84,6 +87,12 @@ class AnalysisStore(Protocol):
         """잠기지 않은 자료만 옮기고 row_version을 올린다. 옮긴 (번호, 제목) 목록."""
         ...
     def count_locked_documents(self, category_id: int) -> int: ...
+    def list_category_documents(self, category_id: int, limit: int) -> list[tuple[int, str]]:
+        """그 카테고리에 바로 든, 잠기지 않은 자료의 (번호, 제목). 최근 것부터."""
+        ...
+    def move_documents(self, document_ids: list[int], from_id: int, to_id: int) -> list[tuple[int, str | None]]:
+        """from_id에 든 잠기지 않은 자료만 to_id로 옮기고 row_version을 올린다. 별은 건드리지 않는다."""
+        ...
 
     # 별 자리
     def star_exists(self, document_id: int) -> bool: ...
@@ -95,7 +104,8 @@ class AnalysisStore(Protocol):
     def add_change_item(self, change_set_id: int, target_type: str, target_id: int, field: str,
                         before: object, after: object) -> None: ...
     def record_usage(self, job_id: int | None, account_id: int | None, purpose: str, model: str | None,
-                     input_tokens: int, output_tokens: int, duration_ms: int, estimated: bool) -> None: ...
+                     input_tokens: int, output_tokens: int, duration_ms: int, estimated: bool,
+                     at: datetime | None = None) -> None: ...
     def append_audit(self, entry: AuditEntry) -> None: ...
     def account_login(self, account_id: int | None) -> str | None: ...
 

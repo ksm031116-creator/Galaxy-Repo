@@ -131,12 +131,16 @@ class DocumentService:
             failed = doc["status"] == S.CONVERT_FAILED.value
             uow.documents.update(doc_id, {"status": S.ANALYZING.value,
                                           "status_detail": doc["status_detail"] if failed else None})
-            job_id = uow.jobs.enqueue(
-                KIND_ANALYZE, "ai",
-                {"document_id": doc_id, "reanalyze": True, "convert_failed": failed,
-                 "convert_reason": doc["status_detail"] if failed else None},
-                document_id=doc_id, requested_by=actor.account_id)
-            record(uow, actor, "document.reanalyze_requested", doc)
+            payload = {"document_id": doc_id, "reanalyze": True, "convert_failed": failed,
+                       "convert_reason": doc["status_detail"] if failed else None}
+            uploader = doc.get("uploaded_by")
+            detail = None
+            if actor.role == "owner" and uploader is not None and uploader != actor.account_id:
+                # 소유자가 팀원 자료를 대신 처리한다: 소유자 사용량으로 세고, 기록에 "대신 처리"를 남긴다(AI05)
+                payload["on_behalf_of_account_id"] = uploader
+                detail = {"on_behalf": True, "uploader": (doc.get("uploader") or {}).get("login_id")}
+            job_id = uow.jobs.enqueue(KIND_ANALYZE, "ai", payload, document_id=doc_id, requested_by=actor.account_id)
+            record(uow, actor, "document.reanalyze_requested", doc, detail)
             return job_id
 
     def original(self, doc_id: int) -> tuple[str, str]:

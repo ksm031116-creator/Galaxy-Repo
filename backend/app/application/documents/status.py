@@ -10,11 +10,12 @@ from datetime import datetime, timezone
 
 
 class StatusQueries:
-    def __init__(self, uow_factory: Callable, now: Callable[[], datetime] | None = None) -> None:
+    def __init__(self, uow_factory: Callable, now: Callable[[], datetime] | None = None, quota=None) -> None:
         self._uow = uow_factory
         self._now = now or (lambda: datetime.now(timezone.utc))
+        self._quota = quota  # 팀원이 한도·꺼짐 때문에 AI를 못 쓰는지 알려 준다(block_reason). 없으면 보지 않는다
 
-    def get(self) -> dict:
+    def get(self, actor=None) -> dict:
         with self._uow() as uow:
             token = uow.settings_read.get("ai.token_present")
             paused = uow.settings_read.get("ai_paused_until")
@@ -26,6 +27,8 @@ class StatusQueries:
             ai_reason = "ai.no_token"
         elif _is_future(paused, self._now()):
             ai_reason = reason if isinstance(reason, str) else "ai.quota"
+        elif self._quota is not None:
+            ai_reason = self._quota.block_reason(actor)
         return {
             "ai": {"available": ai_reason is None, "reason": ai_reason},
             "queue": {"ingest": queue.get("ingest", 0), "ai": queue.get("ai", 0)},

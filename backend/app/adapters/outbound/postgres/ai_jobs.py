@@ -58,3 +58,15 @@ class PgAiJobStore:
     def owner_account_id(self) -> int | None:
         row = self._conn.execute("SELECT id FROM accounts WHERE role = 'owner' ORDER BY id LIMIT 1").fetchone()
         return row[0] if row else None
+
+    def release_waiting_due(self, now: datetime) -> int:
+        # 시계는 밖에서 받는다. 작업 줄이 바로 꺼낼 수 있게 run_after도 지금(데이터베이스 시각)으로 당긴다.
+        return self._conn.execute(
+            "UPDATE jobs SET status = 'queued', run_after = least(run_after, now())"
+            " WHERE lane = 'ai' AND status = 'waiting_quota' AND run_after <= %s", (now,)).rowcount
+
+    def release_waiting_for(self, reasons: tuple[str, ...]) -> int:
+        return self._conn.execute(
+            "UPDATE jobs SET status = 'queued', run_after = least(run_after, now())"
+            " WHERE lane = 'ai' AND status = 'waiting_quota' AND last_error LIKE ANY(%s)",
+            ([r + "%" for r in reasons],)).rowcount

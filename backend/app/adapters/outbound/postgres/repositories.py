@@ -14,6 +14,7 @@ from app.adapters.outbound.postgres.documents import (
 from app.adapters.outbound.postgres.jobs import PgJobRepository
 from app.adapters.outbound.postgres.layout import PgLayoutStore
 from app.adapters.outbound.postgres.search_index import PgSearchIndex
+from app.adapters.outbound.postgres.usage import PgUsageStore
 from app.adapters.outbound.postgres.trash import PgAuditReadRepository, PgCategoryTreeRepository, PgTrashRepository
 
 REPOSITORY_FACTORIES: dict = {
@@ -34,4 +35,5 @@ REPOSITORY_FACTORIES: dict = {
     "analysis_store": PgAnalysisStore,
     "ai_jobs": PgAiJobStore,
     "layout": PgLayoutStore,
+    "usage": PgUsageStore,
 }

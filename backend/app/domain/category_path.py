@@ -13,7 +13,7 @@ import math
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
-from app.domain.ai_output import sanitize_category_name
+from app.domain.ai_output import clean_path, sanitize_category_name  # noqa: F401  (clean_path는 여기서도 쓴다)
 from app.domain.galaxy_layout import GOLDEN_ANGLE_DEG, Point
 
 MAX_DEPTH_LIMIT = 4
@@ -30,19 +30,6 @@ def clamp_max_depth(value: object) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
         return DEFAULT_MAX_DEPTH
     return max(1, min(MAX_DEPTH_LIMIT, value))
-
-
-def clean_path(raw: object, max_depth: int) -> tuple[str, ...]:
-    """AI가 준 이름 목록을 다듬는다. 못 쓸 이름에서 끊고, 최대 깊이로 자른다."""
-    if not isinstance(raw, list):
-        return ()
-    out: list[str] = []
-    for item in raw[:max_depth]:
-        name = sanitize_category_name(item)
-        if name is None:
-            break
-        out.append(name)
-    return tuple(out)
 
 
 @dataclass(frozen=True)

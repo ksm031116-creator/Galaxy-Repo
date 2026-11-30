@@ -70,8 +70,9 @@ def test_new_category_when_id_is_empty():
 
 
 def test_new_category_with_same_name_as_existing_reuses_it():
+    # 있는 노드를 다시 쓰는 일은 나무를 아는 응용 쪽이 한다(경로 풀이). 여기서는 다듬은 경로만 돌려준다.
     a = validate_analysis(good(category_id=None, new_category_path=[" 여행 "]), CATS, uncategorized_id=1)
-    assert a.category_id == 4 and a.new_category is None
+    assert a.new_path == ("여행",)
 
 
 def test_new_category_path_deeper_than_max_depth_uses_top_level_name():
@@ -101,7 +102,7 @@ def test_invalid_new_category_name_falls_back_to_uncategorized():
 
 def test_new_category_named_uncategorized_is_not_created_again():
     a = validate_analysis(good(category_id=None, new_category_path=["미분류"]), CATS, uncategorized_id=1)
-    assert a.category_id == 1 and a.new_category is None
+    assert a.new_path == ("미분류",)  # 응용 쪽이 보호된 카테고리로 풀이해 새로 만들지 않는다
 
 
 @pytest.mark.parametrize("title", ["", "   ", None, 5])

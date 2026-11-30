@@ -15,6 +15,7 @@ reindex(meta) 넣기, 마지막 상태(final_status). row_version은 쓰기마�
 """
 import secrets
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from datetime import datetime
 
 from app.application.analyze import prompts
@@ -33,12 +34,14 @@ from app.application.analyze.ai_lane import (
 from app.application.ports.ai_jobs import PRIORITY_REINDEX
 from app.application.ports.ai_runner import ANALYZE, AiBadOutput, AiCallError, AiCallRequest, AiRunner
 from app.application.ports.analysis_store import AnalysisDocument, AuditEntry, CategoryInfo
-from app.domain.ai_output import InvalidAiOutput, validate_analysis
+from app.domain import quota as quota_rules
+from app.domain.ai_output import InvalidAiOutput, reason_copies_document, validate_analysis
+from app.domain.category_path import child_center, clamp_max_depth, resolve_path
 from app.domain.document_status import DocumentStatus, final_status
 from app.domain.galaxy_layout import category_center, star_position
 
 MAX_INPUT_CHARS = 20_000
-MAX_CATEGORY_DEPTH = 1
+MAX_DEPTH_KEY = "category_max_depth"  # app_settings. 없으면 4단계(FR12)
 COLOR_COUNT = 10  # 화면 팔레트가 10색이다(color_index % 10). 0부터 센다
 SLOT_RETRIES = 5
 REVIEW_COUNTER_KEY = "docs_since_review"
@@ -69,11 +72,13 @@ class AnalyzeDocument:
         ai: AiRunner,
         clock: Callable[[], datetime],
         marker_factory: Callable[[], str] = lambda: secrets.token_hex(8),
+        quota=None,  # QuotaService. 없으면 한도를 보지 않는다
     ) -> None:
         self._uow_factory = uow_factory
         self._ai = ai
         self._clock = clock
         self._marker = marker_factory
+        self._quota = quota
 
     # --- 바깥에서 부르는 곳 ---
 
@@ -85,46 +90,72 @@ class AnalyzeDocument:
             d = store.load_document(ctx.document_id) if ctx.document_id is not None else None
             if d is None or d.deleted:
                 return SKIPPED
+            if d.status == DocumentStatus.DONE and not ctx.payload.get("reanalyze"):
+                return SKIPPED  # 기다리는 사이 소유자가 대신 정리했다
             pause = active_pause(store, now)
             if pause:
                 until, reason = pause
                 defer_for_pause(uow, ctx, until, reason, f"{reason}: AI lane paused")
                 self._mark_waiting(store, d.id, reason)
                 return DEFERRED
+            per_request = None
+            if self._quota is not None:
+                decision = self._quota.check(uow, ctx.requested_by)
+                if not decision.allowed:  # 횟수에 세지 않고 다음 자정(한국 시간) 뒤로 미룬다(AI05, AI07)
+                    defer_for_pause(uow, ctx, self._quota.next_reset(), decision.reason,
+                                    f"{decision.reason}: waiting for the member allowance")
+                    self._mark_waiting(store, d.id, decision.reason)
+                    return DEFERRED
+                per_request = self._quota.per_request_limit(uow, ctx.requested_by)
             if d.status == DocumentStatus.WAITING_AI:
                 store.set_status(d.id, DocumentStatus.ANALYZING.value, None)
             categories = store.active_categories()
+            max_depth = clamp_max_depth(store.get_setting(MAX_DEPTH_KEY))
             language = prompts.language_name(store.get_setting(LANGUAGE_KEY, "ko"))
 
-        request = self._request(d, categories, language)
+        request, truncated = self._request(d, categories, language, max_depth, per_request)
         try:
             result = self._ai.run(request)
         except AiCallError as err:
-            record_usage(self._uow_factory, ctx, ANALYZE, err.usage, err.model)
+            record_usage(self._uow_factory, ctx, ANALYZE, err.usage, err.model, at=self._clock())
             return self._fail(ctx, d, err)
-        record_usage(self._uow_factory, ctx, ANALYZE, result.usage, result.model, result.duration_ms)
+        record_usage(self._uow_factory, ctx, ANALYZE, result.usage, result.model, result.duration_ms,
+                     at=self._clock())
 
         uncategorized = next((c.id for c in categories if c.is_uncategorized), None)
         try:
-            analysis = validate_analysis(result.data, {c.id: c.name for c in categories}, uncategorized)
+            analysis = validate_analysis(result.data, {c.id: c.name for c in categories}, uncategorized, max_depth)
         except InvalidAiOutput as exc:
             return self._fail(ctx, d, AiBadOutput(str(exc)))
-        truncated = len(d.markdown or "") > MAX_INPUT_CHARS
-        return self._write(ctx, analysis, truncated, uncategorized)
+        if reason_copies_document(analysis.reason, d.markdown):  # 문서 안의 글을 옮겨 적은 이유는 쓰지 않는다
+            analysis = replace(analysis, reason="")
+        return self._write(ctx, analysis, truncated, uncategorized, max_depth)
 
     # --- 보내기 ---
 
-    def _request(self, d: AnalysisDocument, categories, language: str) -> AiCallRequest:
+    def _request(self, d: AnalysisDocument, categories, language: str, max_depth: int,
+                 per_request: int | None) -> tuple[AiCallRequest, bool]:
+        """(요청, 일부만 보냈는가). 팀원은 요청 한 번의 예상 크기가 한도를 넘으면 본문을 잘라 맞춘다(AI04)."""
         token = self._marker()
-        text = (d.markdown or "")[:MAX_INPUT_CHARS]
-        truncated = len(d.markdown or "") > MAX_INPUT_CHARS
-        return AiCallRequest(
-            purpose=ANALYZE,
-            system_prompt=prompts.analyze_system_prompt(language, MAX_CATEGORY_DEPTH, token),
-            input_text=prompts.analyze_input(d.original_name, d.kind, text, truncated,
-                                             prompts.headings(d.markdown), categories, token),
-            schema=prompts.ANALYZE_SCHEMA,
-        )
+        full = d.markdown or ""
+        text = full[:MAX_INPUT_CHARS]
+        system = prompts.analyze_system_prompt(language, max_depth, token)
+        headings = prompts.headings(d.markdown)
+
+        def build(body: str, cut: bool) -> AiCallRequest:
+            return AiCallRequest(
+                purpose=ANALYZE, system_prompt=system,
+                input_text=prompts.analyze_input(d.original_name, d.kind, body, cut, headings, categories, token),
+                schema=prompts.ANALYZE_SCHEMA)
+
+        request = build(text, len(full) > len(text))
+        if per_request is not None:
+            fixed = len(request.system_prompt) + len(request.input_text) - len(text)
+            budget = quota_rules.input_chars_budget(per_request, fixed)
+            if len(text) > budget:
+                text = text[:budget]
+                request = build(text, True)
+        return request, len(text) < len(full)
 
     # --- 실패 ---
 
@@ -149,7 +180,8 @@ class AnalyzeDocument:
 
     # --- 쓰기 (§6.6 3) ---
 
-    def _write(self, ctx: JobContext, analysis, truncated: bool, uncategorized: int | None) -> str:
+    def _write(self, ctx: JobContext, analysis, truncated: bool, uncategorized: int | None,
+               max_depth: int = 1) -> str:
         with self._uow_factory() as uow:
             store = uow.analysis_store
             d = store.load_document(ctx.document_id, for_update=True)
@@ -157,7 +189,7 @@ class AnalyzeDocument:
                 return SKIPPED
             changes: dict[str, object] = {}
             skipped: list[str] = []
-            created: tuple[int, str, str] | None = None
+            created: list[tuple[int, str, str, int | None, int]] = []  # (번호, 이름, 설명, 부모, 깊이)
 
             if d.title_locked:
                 skipped.append("title")
@@ -178,8 +210,8 @@ class AnalyzeDocument:
             else:
                 target = analysis.category_id
                 if analysis.new_category is not None:
-                    target, created = self._ensure_category(store, analysis.new_category)
-                    categories = {c.id: c for c in store.active_categories()} if created else categories
+                    target, created = self._ensure_path(store, analysis, uncategorized, max_depth)
+                    categories = {c.id: c for c in store.active_categories()}
                 if target not in categories:
                     target = uncategorized
                 if target != d.category_id:
@@ -198,9 +230,9 @@ class AnalyzeDocument:
             for field, after in changes.items():
                 if field in before:
                     store.add_change_item(change_set, "document", d.id, field, before[field], after)
-            if created:
-                store.add_change_item(change_set, "category", created[0], "created", None,
-                                      {"name": created[1], "description": created[2]})
+            for cid, name, description, parent, depth in created:
+                store.add_change_item(change_set, "category", cid, "created", None,
+                                      {"name": name, "description": description, "parent_id": parent, "depth": depth})
             store.add_version(d.id, before, "ai", ctx.requested_by, change_set)
             store.write_analysis(d.id, changes, status.value, detail)
 
@@ -210,32 +242,59 @@ class AnalyzeDocument:
                 store.insert_star(d.id, star_position(center, d.id, list(d.embedding) if d.embedding else None))
 
             login = store.account_login(ctx.requested_by)
+            # 소유자가 팀원의 자료를 대신 정리했으면 "누구를 위해"는 올린 사람이다(AI05). 사용량은 소유자 몫이다.
+            proxy_for = ctx.payload.get("on_behalf_of_account_id")
+            on_behalf = (store.account_login(proxy_for) if proxy_for else None) or login
             title = changes.get("title", d.title) or d.original_name
-            if created:
+            for cid, name, description, parent, depth in created:
                 store.append_audit(AuditEntry(
-                    "ai", ctx.requested_by, login, login, "category.created", "category", created[0], created[1],
-                    {"description": created[2], "document_id": d.id}, change_set))
+                    "ai", ctx.requested_by, login, on_behalf, "category.created", "category", cid, name,
+                    {"description": description, "document_id": d.id, "parent_id": parent, "depth": depth},
+                    change_set))
+            detail = {"changed": sorted(k for k in changes if k != "category_by"), "skipped_locked": skipped,
+                      "category_id": final_category, "partial_summary": truncated, "job_id": ctx.job_id}
+            if proxy_for:
+                detail.update(on_behalf=True, processed_by=login, uploader=on_behalf)
             store.append_audit(AuditEntry(
-                "ai", ctx.requested_by, login, login, "document.analyzed", "document", d.id, title,
-                {"changed": sorted(k for k in changes if k != "category_by"), "skipped_locked": skipped,
-                 "category_id": final_category, "partial_summary": truncated, "job_id": ctx.job_id},
-                change_set))
+                "ai", ctx.requested_by, login, on_behalf, "document.analyzed", "document", d.id, title,
+                detail, change_set))
             store.increment_counter(REVIEW_COUNTER_KEY)
             uow.ai_jobs.enqueue("reindex", "ingest", {"document_id": d.id, "scope": "meta"},
                                 priority=PRIORITY_REINDEX, requested_by=ctx.requested_by, document_id=d.id)
         return DONE
 
-    def _ensure_category(self, store, new_category: tuple[str, str]) -> tuple[int, tuple[int, str, str] | None]:
-        """같은 이름이 그사이 생겼으면 그것을 쓰고, 아니면 다음 자리에 만든다."""
-        name, description = new_category
+    def _ensure_path(self, store, analysis, uncategorized: int | None,
+                     max_depth: int) -> tuple[int | None, list[tuple[int, str, str, int | None, int]]]:
+        """경로를 위에서부터 따라가며 있는 노드는 다시 쓰고, 없는 노드는 만든다(이름 비교는 대소문자·띄어쓰기 무시).
+
+        새 노드: 부모 아래 깊이, 다음 자리 번호, 부모 중심 가까이의 저장된 중심, 부모의 색(맨 위 조상의 색).
+        """
         store.lock_categories()
-        for c in store.active_categories():
-            if _name_key(c.name) == _name_key(name):
-                return c.id, None
-        for _ in range(SLOT_RETRIES):
-            slot = store.next_slot_index()
-            new_id = store.create_category(name, description or None, slot, category_center(slot),
-                                           (slot - 1) % COLOR_COUNT)
-            if new_id is not None:  # None이면 그 자리 번호가 이미 쓰였다
-                return new_id, (new_id, name, description)
-        raise RuntimeError("category slot allocation kept colliding")
+        categories = {c.id: c for c in store.active_categories()}
+        nodes = [(c.id, c.parent_id, c.name) for c in categories.values()]
+        resolution = resolve_path(analysis.new_path, nodes, [uncategorized] if uncategorized is not None else [])
+        parent_id = resolution.parent_id
+        created: list[tuple[int, str, str, int | None, int]] = []
+        for i, name in enumerate(resolution.to_create):
+            parent = categories.get(parent_id) if parent_id is not None else None
+            depth = (parent.depth if parent else 0) + 1
+            if depth > max_depth:
+                break
+            description = (analysis.new_category[1] if analysis.new_category else "") \
+                if i == len(resolution.to_create) - 1 else ""
+            new_id = None
+            for _ in range(SLOT_RETRIES):
+                slot = store.next_slot_index()
+                if parent is None:
+                    center, color = category_center(slot), (slot - 1) % COLOR_COUNT
+                else:
+                    center, color = child_center(_center(parent), slot, depth), parent.color_index or 0
+                new_id = store.create_category(name, description or None, slot, center, color, parent_id, depth)
+                if new_id is not None:  # None이면 그 자리 번호가 이미 쓰였다
+                    break
+            if new_id is None:
+                raise RuntimeError("category slot allocation kept colliding")
+            created.append((new_id, name, description, parent_id, depth))
+            categories = {c.id: c for c in store.active_categories()}
+            parent_id = new_id
+        return parent_id, created
