@@ -2,7 +2,7 @@
 
 결정 사항:
 - 연결·과부하: 1분, 5분, 15분 뒤, 그 뒤로는 15분 간격. 횟수에 세지 않는다(payload의 `_transient_retries`로 센다).
-- 한도·로그인 실패·토큰 없음: 작업은 waiting_quota, `ai_paused_until`과 `ai.pause_reason`을 적어 AI 줄 전체를 쉰다.
+- 한도·로그인 실패·토큰 없음: 작업은 waiting_quota, `ai_paused_until`과 `ai_paused_reason`을 적어 AI 줄 전체를 쉰다.
   한도에서 풀리는 시각을 못 뽑았거나 로그인 문제면 15분 뒤. 횟수에 세지 않는다.
 - 시간 초과·틀 검사 실패: 첫 번째면 30초 뒤 한 번 더(센다), 두 번째면 포기.
 """
@@ -17,7 +17,7 @@ PAUSE_DEFAULT = timedelta(minutes=15)
 COUNTED_RETRY_DELAY = timedelta(seconds=30)
 MAX_COUNTED_RUNS = 2
 PAUSE_KEY = "ai_paused_until"
-PAUSE_REASON_KEY = "ai.pause_reason"
+PAUSE_REASON_KEY = "ai_paused_reason"
 LANGUAGE_KEY = "ai.output_language"
 
 DONE, DEFERRED, FAILED, SKIPPED = "done", "deferred", "failed", "skipped"

@@ -1,8 +1,8 @@
 """AI 답변 (FR22, 설계 §5.2 7~10, §6.2): 요청 받기(api), 처리(worker), 작업 보기(api).
 
 결정 사항:
-- api에는 토큰이 없다(§6.1). 그래서 worker가 1분마다 적는 `ai.worker_state`를 보고, 토큰이 없거나
-  5분 넘게 소식이 없으면 503 `ai.unavailable`로 답한다.
+- api에는 토큰이 없다(§6.1). 그래서 worker가 1분마다 적는 `ai.token_present`(GET /api/status와 같은 값)를
+  보고, true가 아니면 503 `ai.unavailable`로 답한다. 한도로 멈춘 동안에는 받아 두고 기다린다.
 - 질문은 1~1000자. 답에는 메타 조각(요약)을 빼고 본문 조각 위 6개만 보낸다(원문 인용만 근거로 삼기 위해).
 - 보낼 조각이 하나도 없으면 Claude를 부르지 않고 "찾지 못했다"를 저장한다.
 - 인용이 하나도 통과하지 못하면 found=false, answer="", citations=[].
@@ -11,7 +11,7 @@
 import re
 import secrets
 from collections.abc import Callable, Mapping
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from app.application.analyze import prompts
 from app.application.analyze.ai_lane import (
@@ -22,10 +22,8 @@ from app.application.analyze.ai_lane import (
     defer_for_pause,
     handle_failure,
     load_context,
-    parse_time,
     record_usage,
 )
-from app.application.analyze.scheduled import WORKER_STATE_KEY
 from app.application.ports.ai_jobs import PRIORITY_ANSWER
 from app.application.ports.ai_runner import ANSWER, AiBadOutput, AiCallError, AiCallRequest, AiRunner
 from app.application.search.search_documents import SearchDocuments
@@ -34,7 +32,7 @@ from app.domain.citations import Citation, filter_valid_citations
 
 MAX_QUESTION_LEN = 1000
 PASSAGE_COUNT = 6
-WORKER_STATE_STALE = timedelta(minutes=5)
+TOKEN_PRESENT_KEY = "ai.token_present"
 NOT_FOUND = {"found": False, "answer": "", "citations": []}
 _CODE = re.compile(r"^([a-z_]+\.[a-z_]+)")
 
@@ -62,10 +60,7 @@ class RequestAnswer:
             raise InvalidQuestion()
         question = question.strip()
         with self._uow_factory() as uow:
-            state = uow.analysis_store.get_setting(WORKER_STATE_KEY)
-            at = parse_time(state.get("at")) if isinstance(state, Mapping) else None
-            fresh = at is not None and self._clock() - at <= WORKER_STATE_STALE
-            if not (isinstance(state, Mapping) and state.get("token_present") is True and fresh):
+            if uow.analysis_store.get_setting(TOKEN_PRESENT_KEY) is not True:
                 raise AiUnavailable()
             jobs = uow.ai_jobs
             return jobs.enqueue("answer", "ai", {"question": question}, priority=PRIORITY_ANSWER,
@@ -127,8 +122,8 @@ class AnswerQuestion:
         if not passages:
             return self._store_result(job_id, NOT_FOUND)
         with self._uow_factory() as uow:
-            cards = uow.search_index.document_cards(sorted({p.document_id for p in passages}))
-        titles = {i: (c.title or c.original_name or "") for i, c in cards.items()}
+            rows = uow.search_index.document_rows(sorted({p.document_id for p in passages}))
+        titles = {i: (r.get("title") or r.get("original_name") or "") for i, r in rows.items()}
 
         token = self._marker()
         request = AiCallRequest(

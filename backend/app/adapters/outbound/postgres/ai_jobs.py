@@ -55,12 +55,6 @@ class PgAiJobStore:
             (last_error, job_id),
         )
 
-    def release_due(self, now: datetime) -> int:
-        return self._conn.execute(
-            "UPDATE jobs SET status = 'queued' WHERE lane = 'ai' AND status = 'waiting_quota' AND run_after <= %s",
-            (now,),
-        ).rowcount
-
     def owner_account_id(self) -> int | None:
         row = self._conn.execute("SELECT id FROM accounts WHERE role = 'owner' ORDER BY id LIMIT 1").fetchone()
         return row[0] if row else None

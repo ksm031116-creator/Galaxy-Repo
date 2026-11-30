@@ -67,14 +67,6 @@ class MemoryAnalysisStore:
         if document_id in self.docs:
             self.docs[document_id] = replace(self.docs[document_id], status=status, status_detail=status_detail)
 
-    def mark_analyze_waiting(self, status_detail):
-        n = 0
-        for k, d in list(self.docs.items()):
-            if d.status == "analyzing" and not d.deleted:
-                self.docs[k] = replace(d, status="waiting_ai", status_detail=status_detail)
-                n += 1
-        return n
-
     def add_version(self, document_id, snapshot, changed_by_kind, changed_by, change_set_id):
         self.versions.append((document_id, dict(snapshot), changed_by_kind, changed_by, change_set_id))
 
@@ -185,14 +177,6 @@ class MemoryAiJobs:
 
     def fail(self, job_id, last_error):
         self.failed.append((job_id, last_error))
-
-    def release_due(self, now):
-        n = 0
-        for k, j in list(self.jobs.items()):
-            if j.status == "waiting_quota":
-                self.jobs[k] = replace(j, status="queued")
-                n += 1
-        return n
 
     def owner_account_id(self):
         return self.owner

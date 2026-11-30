@@ -2,6 +2,7 @@
 
 작업 꺼내기·끝내기(JobQueue)는 다른 작업 줄의 것이다. 이 포트는 그와 겹치지 않는 일만 한다:
 reindex·answer·category_review 넣기, /api/jobs/{id}용 읽기, AI 실패 때 미루기(§6.4), 답 저장.
+미룬 작업을 다시 queued로 되돌리는 일은 JobQueue.release_due_waiting(변환 줄 예약 일) 하나만 한다.
 """
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -38,7 +39,4 @@ class AiJobStore(Protocol):
     def defer(self, job_id: int, run_after: datetime, *, waiting_quota: bool, uncount_attempt: bool,
               last_error: str | None, payload_patch: Mapping | None = None) -> None: ...
     def fail(self, job_id: int, last_error: str) -> None: ...
-    def release_due(self, now: datetime) -> int:
-        """run_after가 지난 waiting_quota AI 작업을 queued로 되돌린다. 되돌린 수."""
-        ...
     def owner_account_id(self) -> int | None: ...

@@ -12,11 +12,8 @@ HANDLERS = (
     ("answer", "ai.answer_question"),
     ("category_review", "ai.review_categories"),
 )
-SCHEDULES = (
-    ("ai.report_state", "ai.report_state"),
-    ("ai.release_waits", "ai.release_waits"),
-    ("ai.category_review_check", "ai.check_category_review"),
-)
+# 한도 대기 풀기와 토큰 유무 알리기는 ingest_jobs.py 의 예약 일이 한다(하나로 정리).
+SCHEDULES = (("ai.category_review_check", "ai.check_category_review"),)
 
 
 def _handler(service):

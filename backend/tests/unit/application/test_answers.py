@@ -133,25 +133,20 @@ def test_bad_output_from_runner_is_counted():
 def request_setup(state):
     store = MemoryAnalysisStore()
     if state is not None:
-        store.settings["ai.worker_state"] = state
+        store.settings["ai.token_present"] = state
     jobs = MemoryAiJobs()
     uow = FakeUow(analysis_store=store, ai_jobs=jobs)
     return RequestAnswer(lambda: uow, clock=lambda: NOW), jobs
 
 
 def test_request_enqueues_answer_at_the_front_of_the_ai_lane():
-    svc, jobs = request_setup({"token_present": True, "at": NOW.isoformat()})
+    svc, jobs = request_setup(True)
     job_id = svc.run("  중고차 서류는?  ")
     assert jobs.enqueued[0] == dict(id=job_id, kind="answer", lane="ai", payload={"question": "중고차 서류는?"},
                                     priority=PRIORITY_ANSWER, requested_by=7, document_id=None)
 
 
-@pytest.mark.parametrize("state", [
-    None,
-    {"token_present": False, "at": NOW.isoformat()},
-    {"token_present": True, "at": (NOW - timedelta(minutes=10)).isoformat()},
-    {"token_present": True},
-])
+@pytest.mark.parametrize("state", [None, False, "true", 1])
 def test_request_without_a_ready_worker_token_is_unavailable(state):
     svc, jobs = request_setup(state)
     with pytest.raises(AiUnavailable):
@@ -161,7 +156,7 @@ def test_request_without_a_ready_worker_token_is_unavailable(state):
 
 @pytest.mark.parametrize("q", ["", "   ", "가" * 1001, None])
 def test_request_rejects_empty_or_too_long_question(q):
-    svc, _ = request_setup({"token_present": True, "at": NOW.isoformat()})
+    svc, _ = request_setup(True)
     with pytest.raises(InvalidQuestion):
         svc.run(q)
 

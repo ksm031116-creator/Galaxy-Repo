@@ -6,7 +6,7 @@ from app.bootstrap.settings import load_settings
 
 NAMES = (
     "search.documents", "search.request_answer", "search.get_job", "ai.runner", "ai.analyze_document",
-    "ai.review_categories", "ai.answer_question", "ai.check_category_review", "ai.release_waits", "ai.report_state",
+    "ai.review_categories", "ai.answer_question", "ai.check_category_review",
 )
 
 
@@ -33,12 +33,3 @@ def test_embedder_is_looked_up_lazily_and_wrapped_with_its_model_name():
     assert wrapped.model_name == "paraphrase-multilingual-MiniLM-L12-v2"
     assert wrapped.embed_query("x") == [1.0, 2.0]
 
-
-def test_report_state_reads_the_token_from_the_environment_each_time():
-    env = {}
-    c = Container(load_settings({}), connect=lambda: None)
-    search_ai.wire(c, env=env)
-    report = c.get("ai.report_state")
-    assert report._token_present() is False
-    env["CLAUDE_CODE_OAUTH_TOKEN"] = "tok"
-    assert report._token_present() is True

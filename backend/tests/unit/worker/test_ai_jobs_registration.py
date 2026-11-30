@@ -42,17 +42,16 @@ class Container:
 def container(analyze="done", answer="done", review="done"):
     return Container(**{
         "ai.analyze_document": Svc(analyze), "ai.answer_question": Svc(answer),
-        "ai.review_categories": Svc(review), "ai.report_state": Svc(None),
-        "ai.release_waits": Svc(0), "ai.check_category_review": Svc(False),
+        "ai.review_categories": Svc(review), "ai.check_category_review": Svc(False),
     })
 
 
-def test_registers_three_ai_handlers_and_three_schedules():
+def test_registers_three_ai_handlers_and_the_review_schedule():
     r = JobHandlerRegistry()
     ai_jobs.register(r, container())
     for kind in ("analyze", "answer", "category_review"):
         assert r.handler_for("ai", kind) is not None
-    assert [name for name, _ in r.scheduled] == ["ai.report_state", "ai.release_waits", "ai.category_review_check"]
+    assert [name for name, _ in r.scheduled] == ["ai.category_review_check"]
 
 
 def test_without_container_nothing_is_registered():

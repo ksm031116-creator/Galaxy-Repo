@@ -11,7 +11,7 @@ from app.adapters.outbound.postgres.repositories import REPOSITORY_FACTORIES
 from app.adapters.outbound.postgres.unit_of_work import PostgresUnitOfWork
 from app.application.analyze.analyze_document import AnalyzeDocument
 from app.application.analyze.category_review import ReviewCategories
-from app.application.analyze.scheduled import CheckCategoryReview, ReportAiState
+from app.application.analyze.scheduled import CheckCategoryReview
 from app.application.ports.ai_runner import AiCallResult, AiUsage
 from app.application.ports.analysis_store import AuditEntry
 from app.application.search.answers import AnswerQuestion, GetJob, RequestAnswer
@@ -107,21 +107,12 @@ def test_records_and_settings(conn, store):
                         (cs,)).fetchone() == ("ai", "1")
     assert store.account_login(owner) is not None and store.account_login(None) is None
     assert store.get_setting("nope", 5) == 5
-    store.set_setting("ai.worker_state", {"token_present": True})
-    assert store.get_setting("ai.worker_state") == {"token_present": True}
+    store.set_setting("ai.test_object", {"token_present": True})
+    assert store.get_setting("ai.test_object") == {"token_present": True}
     assert store.increment_counter("docs_since_review_t") == 1
     assert store.increment_counter("docs_since_review_t") == 2
     store.delete_setting("docs_since_review_t")
     assert store.get_setting("docs_since_review_t") is None
-
-
-def test_mark_analyze_waiting_only_touches_documents_with_a_waiting_analyze_job(conn, store, jobs):
-    d1, _ = insert_document(conn, "기다림", "x", status="analyzing")
-    d2, _ = insert_document(conn, "작업 없음", "y", status="analyzing")
-    jobs.enqueue("analyze", "ai", {"document_id": d1}, document_id=d1)
-    assert store.mark_analyze_waiting("ai.no_token") >= 1
-    assert store.load_document(d1).status == "waiting_ai" and store.load_document(d1).status_detail == "ai.no_token"
-    assert store.load_document(d2).status == "analyzing"
 
 
 def test_job_store_enqueue_defer_fail_release(conn, jobs):
@@ -134,7 +125,7 @@ def test_job_store_enqueue_defer_fail_release(conn, jobs):
     v = jobs.get(j)
     assert (v.status, v.attempts, v.payload, v.last_error) == (
         "waiting_quota", 0, {"question": "q", "_transient_retries": 1}, "ai.quota: x")
-    assert jobs.release_due(NOW) >= 1 and jobs.get(j).status == "queued"
+    conn.execute("UPDATE jobs SET status = 'queued' WHERE id = %s", (j,))  # 되돌리기는 JobQueue.release_due_waiting
     jobs.set_result(j, {"found": False, "answer": "", "citations": []})
     jobs.fail(j, "ai.timeout: x")
     v = jobs.get(j)
@@ -235,7 +226,10 @@ def test_review_answer_and_scheduler_end_to_end_on_postgres(own_db_url):
         assert c.execute("SELECT x, y, z FROM star_positions WHERE document_id = %s", (d,)).fetchone() == (5, 5, 5)
 
     # 답변: 토큰 상태 -> 요청 -> 처리 -> 작업 보기
-    ReportAiState(factory, clock=lambda: datetime.now(UTC), token_present=lambda: True).run()
+    with psycopg.connect(own_db_url) as c:
+        c.execute("INSERT INTO app_settings (key, value) VALUES ('ai.token_present', 'true')"
+                  " ON CONFLICT (key) DO UPDATE SET value = 'true'")
+        c.commit()
     job = RequestAnswer(factory, clock=lambda: datetime.now(UTC)).run("흑돼지 구이 집")
     quote = "흑돼지 구이 집이 맛있었다"
     ai = FakeAi({"found": True, "answer": "맛있었다고 적혀 있습니다.", "citations": [{"chunk_id": ids[1], "quote": quote}]})

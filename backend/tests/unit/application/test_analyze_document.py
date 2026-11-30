@@ -263,7 +263,7 @@ def test_quota_defers_without_counting_and_pauses_the_lane():
     assert run(svc) == "deferred"
     dfr = jobs.deferred[0]
     assert dfr["waiting_quota"] and dfr["uncount"] and dfr["run_after"] == reset
-    assert store.settings["ai_paused_until"] == reset.isoformat() and store.settings["ai.pause_reason"] == "ai.quota"
+    assert store.settings["ai_paused_until"] == reset.isoformat() and store.settings["ai_paused_reason"] == "ai.quota"
     assert store.docs[10].status == "waiting_ai" and store.docs[10].status_detail == "ai.quota"
 
 
@@ -275,7 +275,7 @@ def test_quota_without_time_waits_15_minutes():
 
 def test_paused_lane_defers_without_calling_claude():
     until = NOW + timedelta(minutes=5)
-    svc, store, jobs, ai = setup([GOOD], settings={"ai_paused_until": until.isoformat(), "ai.pause_reason": "ai.quota"})
+    svc, store, jobs, ai = setup([GOOD], settings={"ai_paused_until": until.isoformat(), "ai_paused_reason": "ai.quota"})
     assert run(svc) == "deferred" and ai.requests == []
     assert jobs.deferred[0]["run_after"] == until and jobs.deferred[0]["uncount"]
 
@@ -302,7 +302,7 @@ def test_login_problems_pause_and_leave_document_waiting(error, detail):
     assert run(svc) == "deferred"
     assert jobs.deferred[0]["waiting_quota"] and jobs.deferred[0]["uncount"]
     assert store.docs[10].status == "waiting_ai" and store.docs[10].status_detail == detail
-    assert store.settings["ai.pause_reason"] == detail
+    assert store.settings["ai_paused_reason"] == detail
 
 
 @pytest.mark.parametrize("error", [AiTimeout("120s"), AiBadOutput("not json")])

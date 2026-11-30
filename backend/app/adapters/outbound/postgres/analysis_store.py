@@ -67,16 +67,6 @@ class PgAnalysisStore:
             (status, status_detail, document_id),
         )
 
-    def mark_analyze_waiting(self, status_detail: str) -> int:
-        cur = self._conn.execute(
-            "UPDATE documents d SET status = 'waiting_ai', status_detail = %s, updated_at = now()"
-            " WHERE d.status = 'analyzing' AND d.deleted_at IS NULL AND EXISTS ("
-            "  SELECT 1 FROM jobs j WHERE j.document_id = d.id AND j.kind = 'analyze'"
-            "  AND j.status IN ('queued', 'waiting_quota'))",
-            (status_detail,),
-        )
-        return cur.rowcount
-
     def add_version(self, document_id: int, snapshot: Mapping, changed_by_kind: str, changed_by: int | None,
                     change_set_id: int | None) -> None:
         self._conn.execute(

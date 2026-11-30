@@ -10,7 +10,7 @@ from app.adapters.outbound.postgres.ai_jobs import PgAiJobStore
 from app.adapters.outbound.postgres.repositories import REPOSITORY_FACTORIES
 from app.adapters.outbound.postgres.unit_of_work import PostgresUnitOfWork
 from app.application.analyze.analyze_document import AnalyzeDocument
-from app.application.ports.command_runner import CommandResult
+from app.application.ports.ingest import ProcessResult
 from tests.integration.fresh_db import own_db_url  # noqa: F401  (모듈 전용 시험용 데이터베이스)
 from tests.eval.seed import insert_document, owner_id
 
@@ -24,9 +24,9 @@ class ReplayCommands:
         self.returncode = returncode
         self.argv = None
 
-    def run(self, argv, *, stdin, env, cwd, timeout_seconds):
+    def run(self, argv, *, timeout, memory_limit_bytes=None, env=None, cwd=None, stdin=None):
         self.argv = list(argv)
-        return CommandResult(self.returncode, self.stdout, "", False, 10)
+        return ProcessResult(self.returncode, self.stdout.encode(), b"", False)
 
 
 def _setup(url):

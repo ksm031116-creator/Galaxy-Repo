@@ -2,7 +2,7 @@
 from datetime import timedelta
 
 from app.application.analyze.category_review import ReviewCategories
-from app.application.analyze.scheduled import CheckCategoryReview, ReleaseAiWaits, ReportAiState
+from app.application.analyze.scheduled import CheckCategoryReview
 from app.application.ports.ai_jobs import PRIORITY_REVIEW
 from app.application.ports.ai_runner import CATEGORY_REVIEW, AiQuotaExceeded, AiTimeout
 from tests.unit.application.ai_fakes import NOW, UNCAT, FakeAi, MemoryAiJobs, MemoryAnalysisStore, cat, doc
@@ -122,37 +122,3 @@ def test_review_is_not_scheduled_below_ten_or_when_one_is_waiting():
     jobs.add(1, "category_review", status="queued")
     assert CheckCategoryReview(lambda: uow).run() is False and store.settings["docs_since_review"] == 15
 
-
-def test_release_requeues_waiting_jobs_and_clears_expired_pause():
-    uow, store, jobs = scheduled_setup({"ai_paused_until": (NOW - timedelta(seconds=1)).isoformat(),
-                                        "ai.pause_reason": "ai.quota"})
-    jobs.add(1, "analyze", status="waiting_quota")
-    assert ReleaseAiWaits(lambda: uow, clock=lambda: NOW).run() == 1
-    assert "ai_paused_until" not in store.settings and "ai.pause_reason" not in store.settings
-
-
-def test_release_keeps_a_pause_that_is_still_running():
-    until = (NOW + timedelta(minutes=3)).isoformat()
-    uow, store, _ = scheduled_setup({"ai_paused_until": until})
-    ReleaseAiWaits(lambda: uow, clock=lambda: NOW).run()
-    assert store.settings["ai_paused_until"] == until
-
-
-def test_report_without_token_marks_waiting_documents():
-    uow, store, _ = scheduled_setup()
-    store.docs[10] = doc()
-    ReportAiState(lambda: uow, clock=lambda: NOW, token_present=lambda: False).run()
-    assert store.settings["ai.worker_state"] == {"token_present": False, "at": NOW.isoformat()}
-    assert store.docs[10].status == "waiting_ai" and store.docs[10].status_detail == "ai.no_token"
-
-
-def test_report_with_token_clears_a_no_token_pause_only():
-    uow, store, _ = scheduled_setup({"ai_paused_until": (NOW + timedelta(minutes=9)).isoformat(),
-                                     "ai.pause_reason": "ai.no_token"})
-    store.docs[10] = doc()
-    ReportAiState(lambda: uow, clock=lambda: NOW, token_present=lambda: True).run()
-    assert store.settings["ai.worker_state"]["token_present"] is True
-    assert "ai_paused_until" not in store.settings and store.docs[10].status == "analyzing"
-    uow, store, _ = scheduled_setup({"ai_paused_until": "x", "ai.pause_reason": "ai.quota"})
-    ReportAiState(lambda: uow, clock=lambda: NOW, token_present=lambda: True).run()
-    assert store.settings["ai.pause_reason"] == "ai.quota"
