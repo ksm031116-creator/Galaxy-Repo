@@ -25,10 +25,16 @@ ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/app/backend \
     DISABLE_AUTOUPDATER=1 HOME=/home/app
 COPY --from=node-tools /usr/local/bin/node /usr/local/bin/node
 COPY --from=node-tools /usr/local/lib/node_modules /usr/local/lib/node_modules
+# 백업·복원용 pg_dump / pg_restore: 데이터베이스(PostgreSQL 17)와 같은 버전이어야 한다(FR73).
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl gnupg \
+ && curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | gpg --dearmor -o /usr/share/keyrings/pgdg.gpg \
+ && echo "deb [signed-by=/usr/share/keyrings/pgdg.gpg] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
+ && apt-get update && apt-get install -y --no-install-recommends postgresql-client-17 \
+ && apt-get purge -y curl gnupg && apt-get autoremove -y && rm -rf /var/lib/apt/lists/*
 RUN ln -s ../lib/node_modules/@anthropic-ai/claude-code/bin/claude.exe /usr/local/bin/claude \
  && ln -s ../lib/node_modules/kordoc/dist/cli.js /usr/local/bin/kordoc \
  && useradd --create-home --uid 1000 app \
- && mkdir -p /data/originals /data/models /home/app/.claude \
+ && mkdir -p /data/originals /data/models /data/backups /home/app/.claude \
  && chown -R app:app /data /home/app
 WORKDIR /app/backend
 COPY backend/requirements.txt ./
