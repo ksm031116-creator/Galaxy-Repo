@@ -1,0 +1,8 @@
+{
+  "error": {
+    "code": "account.invalid_state",
+    "detail": {
+      "status": "approved"
+    }
+  }
+}

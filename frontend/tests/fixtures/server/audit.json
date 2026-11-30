@@ -1,0 +1,781 @@
+{
+  "items": [
+    {
+      "id": 38,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "galaxy.relayout",
+      "target": {
+        "type": "galaxy",
+        "id": null,
+        "title": null
+      },
+      "detail": {
+        "stars": 5,
+        "job_id": 33,
+        "categories": 2,
+        "layout_version": 2
+      }
+    },
+    {
+      "id": 37,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner",
+        "on_behalf_of": "owner"
+      },
+      "action": "document.analyzed",
+      "target": {
+        "type": "document",
+        "id": 5,
+        "title": "교착 상태와 해결"
+      },
+      "detail": {
+        "job_id": 30,
+        "changed": [
+          "category_id",
+          "category_reason",
+          "keywords",
+          "summary",
+          "title"
+        ],
+        "category_id": 4,
+        "skipped_locked": [],
+        "partial_summary": false
+      }
+    },
+    {
+      "id": 36,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner",
+        "on_behalf_of": "owner"
+      },
+      "action": "document.analyzed",
+      "target": {
+        "type": "document",
+        "id": 6,
+        "title": "교착 상태와 해결"
+      },
+      "detail": {
+        "job_id": 29,
+        "changed": [
+          "category_id",
+          "category_reason",
+          "keywords",
+          "summary",
+          "title"
+        ],
+        "category_id": 4,
+        "skipped_locked": [],
+        "partial_summary": false
+      }
+    },
+    {
+      "id": 35,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "system",
+        "login_id": null
+      },
+      "action": "document.converted",
+      "target": {
+        "type": "document",
+        "id": 5,
+        "title": "Interstellar Dust Survey"
+      },
+      "detail": {
+        "failure": null
+      }
+    },
+    {
+      "id": 34,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "system",
+        "login_id": null
+      },
+      "action": "paper.metadata_only",
+      "target": {
+        "type": "document",
+        "id": 6,
+        "title": "Closed Journal Paper"
+      },
+      "detail": {
+        "reason": "paper.no_open_access"
+      }
+    },
+    {
+      "id": 33,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "system",
+        "login_id": null
+      },
+      "action": "paper.fetched",
+      "target": {
+        "type": "document",
+        "id": 5,
+        "title": "2401.00001"
+      },
+      "detail": {
+        "source": "arxiv",
+        "pdf_url": "https://arxiv.org/pdf/2401.00001"
+      }
+    },
+    {
+      "id": 32,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "document.created",
+      "target": {
+        "type": "document",
+        "id": 6,
+        "title": "10.1000/closed"
+      },
+      "detail": {
+        "url": "https://doi.org/10.1000/closed",
+        "kind": "paper"
+      }
+    },
+    {
+      "id": 31,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "document.created",
+      "target": {
+        "type": "document",
+        "id": 5,
+        "title": "2401.00001"
+      },
+      "detail": {
+        "url": "https://arxiv.org/abs/2401.00001",
+        "kind": "paper"
+      }
+    },
+    {
+      "id": 30,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner",
+        "on_behalf_of": "owner"
+      },
+      "action": "document.analyzed",
+      "target": {
+        "type": "document",
+        "id": 3,
+        "title": "교착 상태와 해결"
+      },
+      "detail": {
+        "job_id": 24,
+        "changed": [],
+        "category_id": 4,
+        "skipped_locked": [],
+        "partial_summary": false
+      }
+    },
+    {
+      "id": 29,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "system",
+        "login_id": null
+      },
+      "action": "document.converted",
+      "target": {
+        "type": "document",
+        "id": 3,
+        "title": "교착 상태와 해결"
+      },
+      "detail": {
+        "failure": null
+      }
+    },
+    {
+      "id": 28,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "document.retried",
+      "target": {
+        "type": "document",
+        "id": 3,
+        "title": "교착 상태와 해결"
+      },
+      "detail": {}
+    },
+    {
+      "id": 27,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner",
+        "on_behalf_of": "owner"
+      },
+      "action": "document.analyzed",
+      "target": {
+        "type": "document",
+        "id": 3,
+        "title": "교착 상태와 해결"
+      },
+      "detail": {
+        "job_id": 21,
+        "changed": [],
+        "category_id": 4,
+        "skipped_locked": [],
+        "partial_summary": false
+      }
+    },
+    {
+      "id": 26,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "document.reanalyze_requested",
+      "target": {
+        "type": "document",
+        "id": 3,
+        "title": "교착 상태와 해결"
+      },
+      "detail": {}
+    },
+    {
+      "id": 25,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "change_set.reverted",
+      "target": null,
+      "detail": {
+        "notes": [],
+        "skipped": [
+          {
+            "field": "title",
+            "reason": "locked",
+            "target_id": 1,
+            "target_type": "document"
+          },
+          {
+            "field": "category_id",
+            "reason": "changed",
+            "target_id": 1,
+            "target_type": "document"
+          },
+          {
+            "field": "category_reason",
+            "reason": "changed",
+            "target_id": 1,
+            "target_type": "document"
+          },
+          {
+            "field": "created",
+            "reason": "kept",
+            "target_id": 2,
+            "target_type": "category"
+          }
+        ],
+        "documents": [
+          1
+        ],
+        "category_ops": [],
+        "reverted_change_set_id": 1
+      }
+    },
+    {
+      "id": 24,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "document.purged",
+      "target": {
+        "type": "document",
+        "id": 4,
+        "title": "교착 상태와 해결"
+      },
+      "detail": {
+        "original_name": null
+      }
+    },
+    {
+      "id": 23,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "document.deleted",
+      "target": {
+        "type": "document",
+        "id": 4,
+        "title": "교착 상태와 해결"
+      },
+      "detail": {}
+    },
+    {
+      "id": 22,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "document.restored",
+      "target": {
+        "type": "document",
+        "id": 3,
+        "title": "교착 상태와 해결"
+      },
+      "detail": {
+        "reason": null,
+        "category_changed": false,
+        "original_category_id": null
+      }
+    },
+    {
+      "id": 21,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "document.restored",
+      "target": {
+        "type": "document",
+        "id": 2,
+        "title": "통밀빵 굽는 법"
+      },
+      "detail": {
+        "reason": "uncategorized",
+        "category_changed": true,
+        "original_category_id": 3
+      }
+    },
+    {
+      "id": 20,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "document.deleted",
+      "target": {
+        "type": "document",
+        "id": 3,
+        "title": "교착 상태와 해결"
+      },
+      "detail": {}
+    },
+    {
+      "id": 19,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "document.deleted",
+      "target": {
+        "type": "document",
+        "id": 2,
+        "title": "통밀빵 굽는 법"
+      },
+      "detail": {}
+    },
+    {
+      "id": 18,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "document.version_restored",
+      "target": {
+        "type": "document",
+        "id": 1,
+        "title": "내가 고친 제목"
+      },
+      "detail": {
+        "notes": [
+          "version.category_missing"
+        ],
+        "fields": [
+          "title",
+          "summary",
+          "keywords"
+        ],
+        "version_no": 3
+      }
+    },
+    {
+      "id": 17,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "document.version_restored",
+      "target": {
+        "type": "document",
+        "id": 1,
+        "title": "mars"
+      },
+      "detail": {
+        "notes": [],
+        "fields": [
+          "title",
+          "summary",
+          "keywords",
+          "category"
+        ],
+        "version_no": 1
+      }
+    },
+    {
+      "id": 16,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "document.updated",
+      "target": {
+        "type": "document",
+        "id": 1,
+        "title": "내가 고친 제목"
+      },
+      "detail": {
+        "fields": [
+          "body_markdown",
+          "title"
+        ]
+      }
+    },
+    {
+      "id": 15,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner",
+        "on_behalf_of": "owner"
+      },
+      "action": "document.analyzed",
+      "target": {
+        "type": "document",
+        "id": 4,
+        "title": "교착 상태와 해결"
+      },
+      "detail": {
+        "job_id": 9,
+        "changed": [
+          "category_id",
+          "category_reason",
+          "keywords",
+          "summary",
+          "title"
+        ],
+        "category_id": 4,
+        "skipped_locked": [],
+        "partial_summary": false
+      }
+    },
+    {
+      "id": 14,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner",
+        "on_behalf_of": "owner"
+      },
+      "action": "document.analyzed",
+      "target": {
+        "type": "document",
+        "id": 3,
+        "title": "교착 상태와 해결"
+      },
+      "detail": {
+        "job_id": 8,
+        "changed": [
+          "category_id",
+          "category_reason",
+          "keywords",
+          "summary",
+          "title"
+        ],
+        "category_id": 4,
+        "skipped_locked": [],
+        "partial_summary": false
+      }
+    },
+    {
+      "id": 13,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner",
+        "on_behalf_of": "owner"
+      },
+      "action": "category.created",
+      "target": {
+        "type": "category",
+        "id": 4,
+        "title": "컴퓨터"
+      },
+      "detail": {
+        "description": "운영체제 자료",
+        "document_id": 3
+      }
+    },
+    {
+      "id": 12,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner",
+        "on_behalf_of": "owner"
+      },
+      "action": "document.analyzed",
+      "target": {
+        "type": "document",
+        "id": 2,
+        "title": "통밀빵 굽는 법"
+      },
+      "detail": {
+        "job_id": 7,
+        "changed": [
+          "category_id",
+          "category_reason",
+          "keywords",
+          "summary",
+          "title"
+        ],
+        "category_id": 3,
+        "skipped_locked": [],
+        "partial_summary": false
+      }
+    },
+    {
+      "id": 11,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner",
+        "on_behalf_of": "owner"
+      },
+      "action": "category.created",
+      "target": {
+        "type": "category",
+        "id": 3,
+        "title": "요리"
+      },
+      "detail": {
+        "description": "제빵 자료",
+        "document_id": 2
+      }
+    },
+    {
+      "id": 10,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner",
+        "on_behalf_of": "owner"
+      },
+      "action": "document.analyzed",
+      "target": {
+        "type": "document",
+        "id": 1,
+        "title": "화성 먼지 폭풍 탐사"
+      },
+      "detail": {
+        "job_id": 6,
+        "changed": [
+          "category_id",
+          "category_reason",
+          "keywords",
+          "summary",
+          "title"
+        ],
+        "category_id": 2,
+        "skipped_locked": [],
+        "partial_summary": false
+      }
+    },
+    {
+      "id": 9,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner",
+        "on_behalf_of": "owner"
+      },
+      "action": "category.created",
+      "target": {
+        "type": "category",
+        "id": 2,
+        "title": "천문학"
+      },
+      "detail": {
+        "description": "천문학 자료",
+        "document_id": 1
+      }
+    },
+    {
+      "id": 8,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "system",
+        "login_id": null
+      },
+      "action": "document.converted",
+      "target": {
+        "type": "document",
+        "id": 4,
+        "title": "잠깐 메모"
+      },
+      "detail": {
+        "failure": null
+      }
+    },
+    {
+      "id": 7,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "system",
+        "login_id": null
+      },
+      "action": "document.converted",
+      "target": {
+        "type": "document",
+        "id": 3,
+        "title": "deadlock"
+      },
+      "detail": {
+        "failure": null
+      }
+    },
+    {
+      "id": 6,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "system",
+        "login_id": null
+      },
+      "action": "document.converted",
+      "target": {
+        "type": "document",
+        "id": 2,
+        "title": "bread"
+      },
+      "detail": {
+        "failure": null
+      }
+    },
+    {
+      "id": 5,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "system",
+        "login_id": null
+      },
+      "action": "document.converted",
+      "target": {
+        "type": "document",
+        "id": 1,
+        "title": "mars"
+      },
+      "detail": {
+        "failure": null
+      }
+    },
+    {
+      "id": 4,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "document.created",
+      "target": {
+        "type": "document",
+        "id": 4,
+        "title": "잠깐 메모"
+      },
+      "detail": {
+        "kind": "memo"
+      }
+    },
+    {
+      "id": 3,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "document.created",
+      "target": {
+        "type": "document",
+        "id": 3,
+        "title": "deadlock"
+      },
+      "detail": {
+        "kind": "file",
+        "size_bytes": 167
+      }
+    },
+    {
+      "id": 2,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "document.created",
+      "target": {
+        "type": "document",
+        "id": 2,
+        "title": "bread"
+      },
+      "detail": {
+        "kind": "file",
+        "size_bytes": 147
+      }
+    },
+    {
+      "id": 1,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "document.created",
+      "target": {
+        "type": "document",
+        "id": 1,
+        "title": "mars"
+      },
+      "detail": {
+        "kind": "file",
+        "size_bytes": 236
+      }
+    }
+  ],
+  "next_cursor": null
+}

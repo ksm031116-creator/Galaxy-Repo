@@ -1,0 +1,9 @@
+{
+  "mode": "single_owner",
+  "setup_required": false,
+  "user": {
+    "id": 1,
+    "login_id": "owner",
+    "role": "owner"
+  }
+}

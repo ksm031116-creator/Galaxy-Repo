@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "change_set.already_reverted",
+    "detail": {}
+  }
+}

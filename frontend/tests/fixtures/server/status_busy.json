@@ -1,0 +1,15 @@
+{
+  "ai": {
+    "available": true,
+    "reason": null
+  },
+  "queue": {
+    "ingest": 0,
+    "ai": 0
+  },
+  "documents": {
+    "total": 5,
+    "processing": 0,
+    "failed": 1
+  }
+}

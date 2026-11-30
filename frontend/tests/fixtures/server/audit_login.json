@@ -1,0 +1,25 @@
+{
+  "items": [
+    {
+      "id": 16,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "document.updated",
+      "target": {
+        "type": "document",
+        "id": 1,
+        "title": "내가 고친 제목"
+      },
+      "detail": {
+        "fields": [
+          "body_markdown",
+          "title"
+        ]
+      }
+    }
+  ],
+  "next_cursor": null
+}

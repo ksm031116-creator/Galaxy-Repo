@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "auth.id_taken",
+    "detail": {}
+  }
+}

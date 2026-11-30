@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "id": 1,
+      "parent_id": null,
+      "name": "미분류",
+      "description": "uncategorized",
+      "depth": 1,
+      "color_index": 0,
+      "document_count": 0,
+      "is_new": false,
+      "is_uncategorized": true
+    },
+    {
+      "id": 2,
+      "parent_id": null,
+      "name": "천문학",
+      "description": "천문학 자료",
+      "depth": 1,
+      "color_index": 0,
+      "document_count": 1,
+      "is_new": true,
+      "is_uncategorized": false
+    },
+    {
+      "id": 3,
+      "parent_id": null,
+      "name": "요리",
+      "description": "제빵 자료",
+      "depth": 1,
+      "color_index": 1,
+      "document_count": 1,
+      "is_new": true,
+      "is_uncategorized": false
+    },
+    {
+      "id": 4,
+      "parent_id": null,
+      "name": "컴퓨터",
+      "description": "운영체제 자료",
+      "depth": 1,
+      "color_index": 2,
+      "document_count": 2,
+      "is_new": true,
+      "is_uncategorized": false
+    }
+  ]
+}

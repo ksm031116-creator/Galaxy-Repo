@@ -1,0 +1,40 @@
+{
+  "version": {
+    "version_no": 1,
+    "at": "2026-12-01T09:00:00Z",
+    "changed_by": {
+      "kind": "ai",
+      "login_id": "owner"
+    },
+    "fields": [
+      "title",
+      "summary",
+      "keywords",
+      "category"
+    ],
+    "change_set_id": 1
+  },
+  "snapshot": {
+    "locks": {
+      "title": false,
+      "summary": false,
+      "category": false
+    },
+    "title": "mars",
+    "summary": null,
+    "keywords": [],
+    "category_id": 1,
+    "category_reason": null,
+    "category": {
+      "id": 1,
+      "name": "미분류",
+      "color_index": 0,
+      "path": [
+        {
+          "id": 1,
+          "name": "미분류"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,107 @@
+{
+  "layout_version": 1,
+  "categories": [
+    {
+      "id": 1,
+      "parent_id": null,
+      "name": "미분류",
+      "color_index": 0,
+      "center": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "document_count": 0
+    },
+    {
+      "id": 2,
+      "parent_id": null,
+      "name": "천문학",
+      "color_index": 0,
+      "center": [
+        -44.237,
+        0.0,
+        40.535
+      ],
+      "document_count": 1
+    },
+    {
+      "id": 3,
+      "parent_id": null,
+      "name": "요리",
+      "color_index": 1,
+      "center": [
+        7.395,
+        0.0,
+        -84.53
+      ],
+      "document_count": 1
+    },
+    {
+      "id": 4,
+      "parent_id": null,
+      "name": "컴퓨터",
+      "color_index": 2,
+      "center": [
+        63.264,
+        0.0,
+        82.448
+      ],
+      "document_count": 2
+    }
+  ],
+  "stars": [
+    {
+      "document_id": 1,
+      "title": "화성 먼지 폭풍 탐사",
+      "category_id": 2,
+      "position": [
+        -56.143,
+        0.648,
+        37.393
+      ],
+      "pending": false,
+      "status": "done",
+      "created_at": "2026-12-01T09:00:00Z"
+    },
+    {
+      "document_id": 2,
+      "title": "통밀빵 굽는 법",
+      "category_id": 3,
+      "position": [
+        -15.277,
+        3.42,
+        -100.745
+      ],
+      "pending": false,
+      "status": "done",
+      "created_at": "2026-12-01T09:00:00Z"
+    },
+    {
+      "document_id": 3,
+      "title": "교착 상태와 해결",
+      "category_id": 4,
+      "position": [
+        58.216,
+        -5.784,
+        64.46
+      ],
+      "pending": false,
+      "status": "done",
+      "created_at": "2026-12-01T09:00:00Z"
+    },
+    {
+      "document_id": 4,
+      "title": "교착 상태와 해결",
+      "category_id": 4,
+      "position": [
+        66.168,
+        2.735,
+        67.456
+      ],
+      "pending": false,
+      "status": "done",
+      "created_at": "2026-12-01T09:00:00Z"
+    }
+  ]
+}

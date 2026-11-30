@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "auth.login_id_invalid",
+    "detail": {}
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "id": 1,
+  "kind": "file",
+  "title": "mars",
+  "original_name": "mars.md",
+  "mime": "text/markdown",
+  "size_bytes": 236,
+  "status": "done",
+  "status_detail": null,
+  "summary": null,
+  "keywords": [],
+  "partial_summary": false,
+  "category": {
+    "id": 1,
+    "name": "미분류",
+    "color_index": 0,
+    "path": [
+      {
+        "id": 1,
+        "name": "미분류"
+      }
+    ]
+  },
+  "uploaded_by": {
+    "id": 1,
+    "login_id": "owner"
+  },
+  "created_at": "2026-12-01T09:00:00Z",
+  "updated_at": "2026-12-01T09:00:00Z",
+  "deleted_at": null,
+  "body_markdown": "# 고친 본문\n\n화성 먼지 폭풍 기록을 다시 썼다. # 고친 본문\n\n화성 먼지 폭풍 기록을 다시 썼다. # 고친 본문\n\n화성 먼지 폭풍 기록을 다시 썼다. ",
+  "source_url": null,
+  "category_reason": "천문학 내용이라 분류",
+  "category_by": "user",
+  "locks": {
+    "title": false,
+    "summary": false,
+    "category": false
+  },
+  "row_version": 4,
+  "has_original": true,
+  "paper": null,
+  "converter": "text",
+  "quality_note": "convert.short",
+  "restore_notes": []
+}

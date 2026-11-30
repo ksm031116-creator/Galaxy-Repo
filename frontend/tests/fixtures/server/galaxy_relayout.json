@@ -1,0 +1,96 @@
+{
+  "layout_version": 2,
+  "categories": [
+    {
+      "id": 1,
+      "parent_id": null,
+      "name": "미분류",
+      "color_index": 0,
+      "center": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "document_count": 2
+    },
+    {
+      "id": 4,
+      "parent_id": null,
+      "name": "컴퓨터",
+      "color_index": 2,
+      "center": [
+        -44.237,
+        0.0,
+        40.535
+      ],
+      "document_count": 3
+    }
+  ],
+  "stars": [
+    {
+      "document_id": 1,
+      "title": "내가 고친 제목",
+      "category_id": 1,
+      "position": [
+        17.89,
+        -4.776,
+        -0.682
+      ],
+      "pending": false,
+      "status": "done",
+      "created_at": "2026-12-01T09:00:00Z"
+    },
+    {
+      "document_id": 2,
+      "title": "통밀빵 굽는 법",
+      "category_id": 1,
+      "position": [
+        -22.672,
+        3.42,
+        -16.215
+      ],
+      "pending": false,
+      "status": "done",
+      "created_at": "2026-12-01T09:00:00Z"
+    },
+    {
+      "document_id": 3,
+      "title": "교착 상태와 해결",
+      "category_id": 4,
+      "position": [
+        -49.285,
+        -5.784,
+        22.548
+      ],
+      "pending": false,
+      "status": "done",
+      "created_at": "2026-12-01T09:00:00Z"
+    },
+    {
+      "document_id": 5,
+      "title": "교착 상태와 해결",
+      "category_id": 4,
+      "position": [
+        -38.078,
+        3.35,
+        71.829
+      ],
+      "pending": false,
+      "status": "done",
+      "created_at": "2026-12-01T09:00:00Z"
+    },
+    {
+      "document_id": 6,
+      "title": "교착 상태와 해결",
+      "category_id": 4,
+      "position": [
+        -51.129,
+        -2.684,
+        31.455
+      ],
+      "pending": false,
+      "status": "convert_failed",
+      "created_at": "2026-12-01T09:00:00Z"
+    }
+  ]
+}

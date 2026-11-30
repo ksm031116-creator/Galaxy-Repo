@@ -1,0 +1,81 @@
+{
+  "items": [
+    {
+      "id": 38,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "galaxy.relayout",
+      "target": {
+        "type": "galaxy",
+        "id": null,
+        "title": null
+      },
+      "detail": {
+        "stars": 5,
+        "job_id": 33,
+        "categories": 2,
+        "layout_version": 2
+      }
+    },
+    {
+      "id": 37,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner",
+        "on_behalf_of": "owner"
+      },
+      "action": "document.analyzed",
+      "target": {
+        "type": "document",
+        "id": 5,
+        "title": "교착 상태와 해결"
+      },
+      "detail": {
+        "job_id": 30,
+        "changed": [
+          "category_id",
+          "category_reason",
+          "keywords",
+          "summary",
+          "title"
+        ],
+        "category_id": 4,
+        "skipped_locked": [],
+        "partial_summary": false
+      }
+    },
+    {
+      "id": 36,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner",
+        "on_behalf_of": "owner"
+      },
+      "action": "document.analyzed",
+      "target": {
+        "type": "document",
+        "id": 6,
+        "title": "교착 상태와 해결"
+      },
+      "detail": {
+        "job_id": 29,
+        "changed": [
+          "category_id",
+          "category_reason",
+          "keywords",
+          "summary",
+          "title"
+        ],
+        "category_id": 4,
+        "skipped_locked": [],
+        "partial_summary": false
+      }
+    }
+  ],
+  "next_cursor": "YTozNg=="
+}

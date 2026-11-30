@@ -1,0 +1,86 @@
+{
+  "query": "발효",
+  "semantic_available": true,
+  "results": [
+    {
+      "document": {
+        "id": 2,
+        "kind": "file",
+        "title": "통밀빵 굽는 법",
+        "original_name": "bread.md",
+        "mime": "text/markdown",
+        "size_bytes": 147,
+        "status": "done",
+        "status_detail": null,
+        "summary": "통밀빵 굽는 법에 대한 요약이다.\n핵심만 짧게 적었다.",
+        "keywords": [
+          "빵",
+          "발효"
+        ],
+        "partial_summary": false,
+        "category": {
+          "id": 3,
+          "name": "요리",
+          "color_index": 1,
+          "path": [
+            {
+              "id": 3,
+              "name": "요리"
+            }
+          ]
+        },
+        "uploaded_by": {
+          "id": 1,
+          "login_id": "owner"
+        },
+        "created_at": "2026-12-01T09:00:00Z",
+        "updated_at": "2026-12-01T09:00:00Z",
+        "deleted_at": null
+      },
+      "score": 0.549,
+      "excerpt": "통밀빵 굽는 법에 대한 요약이다.\n핵심만 짧게 적었다.",
+      "excerpt_from": "meta",
+      "heading_path": null
+    },
+    {
+      "document": {
+        "id": 3,
+        "kind": "file",
+        "title": "교착 상태와 해결",
+        "original_name": "deadlock.md",
+        "mime": "text/markdown",
+        "size_bytes": 167,
+        "status": "done",
+        "status_detail": null,
+        "summary": "교착 상태와 해결에 대한 요약이다.\n핵심만 짧게 적었다.",
+        "keywords": [
+          "교착 상태",
+          "운영체제"
+        ],
+        "partial_summary": false,
+        "category": {
+          "id": 4,
+          "name": "컴퓨터",
+          "color_index": 2,
+          "path": [
+            {
+              "id": 4,
+              "name": "컴퓨터"
+            }
+          ]
+        },
+        "uploaded_by": {
+          "id": 1,
+          "login_id": "owner"
+        },
+        "created_at": "2026-12-01T09:00:00Z",
+        "updated_at": "2026-12-01T09:00:00Z",
+        "deleted_at": null
+      },
+      "score": 0.5,
+      "excerpt": "둘 이상의 프로세스가 서로 상대가 가진 자원을 기다리며 멈추는 현상이다. 자원 순서를 정하면 예방할 수 있다.",
+      "excerpt_from": "body",
+      "heading_path": "교착 상태"
+    }
+  ]
+}

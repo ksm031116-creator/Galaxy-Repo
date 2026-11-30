@@ -1,0 +1,174 @@
+{
+  "items": [
+    {
+      "id": 15,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner",
+        "on_behalf_of": "owner"
+      },
+      "action": "document.analyzed",
+      "target": {
+        "type": "document",
+        "id": 4,
+        "title": "교착 상태와 해결"
+      },
+      "detail": {
+        "job_id": 9,
+        "changed": [
+          "category_id",
+          "category_reason",
+          "keywords",
+          "summary",
+          "title"
+        ],
+        "category_id": 4,
+        "skipped_locked": [],
+        "partial_summary": false
+      }
+    },
+    {
+      "id": 14,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner",
+        "on_behalf_of": "owner"
+      },
+      "action": "document.analyzed",
+      "target": {
+        "type": "document",
+        "id": 3,
+        "title": "교착 상태와 해결"
+      },
+      "detail": {
+        "job_id": 8,
+        "changed": [
+          "category_id",
+          "category_reason",
+          "keywords",
+          "summary",
+          "title"
+        ],
+        "category_id": 4,
+        "skipped_locked": [],
+        "partial_summary": false
+      }
+    },
+    {
+      "id": 13,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner",
+        "on_behalf_of": "owner"
+      },
+      "action": "category.created",
+      "target": {
+        "type": "category",
+        "id": 4,
+        "title": "컴퓨터"
+      },
+      "detail": {
+        "description": "운영체제 자료",
+        "document_id": 3
+      }
+    },
+    {
+      "id": 12,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner",
+        "on_behalf_of": "owner"
+      },
+      "action": "document.analyzed",
+      "target": {
+        "type": "document",
+        "id": 2,
+        "title": "통밀빵 굽는 법"
+      },
+      "detail": {
+        "job_id": 7,
+        "changed": [
+          "category_id",
+          "category_reason",
+          "keywords",
+          "summary",
+          "title"
+        ],
+        "category_id": 3,
+        "skipped_locked": [],
+        "partial_summary": false
+      }
+    },
+    {
+      "id": 11,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner",
+        "on_behalf_of": "owner"
+      },
+      "action": "category.created",
+      "target": {
+        "type": "category",
+        "id": 3,
+        "title": "요리"
+      },
+      "detail": {
+        "description": "제빵 자료",
+        "document_id": 2
+      }
+    },
+    {
+      "id": 10,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner",
+        "on_behalf_of": "owner"
+      },
+      "action": "document.analyzed",
+      "target": {
+        "type": "document",
+        "id": 1,
+        "title": "화성 먼지 폭풍 탐사"
+      },
+      "detail": {
+        "job_id": 6,
+        "changed": [
+          "category_id",
+          "category_reason",
+          "keywords",
+          "summary",
+          "title"
+        ],
+        "category_id": 2,
+        "skipped_locked": [],
+        "partial_summary": false
+      }
+    },
+    {
+      "id": 9,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner",
+        "on_behalf_of": "owner"
+      },
+      "action": "category.created",
+      "target": {
+        "type": "category",
+        "id": 2,
+        "title": "천문학"
+      },
+      "detail": {
+        "description": "천문학 자료",
+        "document_id": 1
+      }
+    }
+  ],
+  "next_cursor": null
+}

@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "auth.pending",
+    "detail": {}
+  }
+}

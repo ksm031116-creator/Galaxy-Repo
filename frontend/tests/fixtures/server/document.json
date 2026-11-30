@@ -1,0 +1,48 @@
+{
+  "id": 1,
+  "kind": "file",
+  "title": "화성 먼지 폭풍 탐사",
+  "original_name": "mars.md",
+  "mime": "text/markdown",
+  "size_bytes": 236,
+  "status": "done",
+  "status_detail": null,
+  "summary": "화성 먼지 폭풍 탐사에 대한 요약이다.\n핵심만 짧게 적었다.",
+  "keywords": [
+    "화성",
+    "먼지 폭풍"
+  ],
+  "partial_summary": false,
+  "category": {
+    "id": 2,
+    "name": "천문학",
+    "color_index": 0,
+    "path": [
+      {
+        "id": 2,
+        "name": "천문학"
+      }
+    ]
+  },
+  "uploaded_by": {
+    "id": 1,
+    "login_id": "owner"
+  },
+  "created_at": "2026-12-01T09:00:00Z",
+  "updated_at": "2026-12-01T09:00:00Z",
+  "deleted_at": null,
+  "body_markdown": "# 탐사 기록\n\n화성 궤도에서 측정한 먼지 폭풍 자료를 정리했다. 폭풍은 사흘 동안 이어졌고 태양광 패널 출력이 절반으로 줄었다.\n\n## 장비\n\n분광기와 열화상 카메라를 함께 썼다.\n",
+  "source_url": null,
+  "category_reason": "천문학 내용이라 분류",
+  "category_by": "ai",
+  "locks": {
+    "title": false,
+    "summary": false,
+    "category": false
+  },
+  "row_version": 2,
+  "has_original": true,
+  "paper": null,
+  "converter": "text",
+  "quality_note": "convert.short"
+}
