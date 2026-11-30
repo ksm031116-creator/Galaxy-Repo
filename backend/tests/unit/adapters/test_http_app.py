@@ -52,7 +52,7 @@ def test_health_degraded_when_database_down(tmp_path):
 
 def test_unexpected_host_is_403_with_code(tmp_path):
     r = make_client(tmp_path).get("/api/health", headers={"host": "evil.example"})
-    assert r.status_code == 403 and r.json() == {"code": "request.bad_host"}
+    assert r.status_code == 403 and r.json() == {"error": {"code": "request.bad_host", "detail": {}}}
 
 
 def test_frontend_is_served_from_same_origin(tmp_path):
@@ -65,12 +65,12 @@ def test_frontend_is_served_from_same_origin(tmp_path):
 def test_frontend_path_traversal_falls_back_to_index(tmp_path):
     (tmp_path.parent / "secret.txt").write_text("SECRET")
     r = make_client(tmp_path).get("/..%2Fsecret.txt", headers=HOST)
-    assert "SECRET" not in r.text
+    assert r.status_code == 200 and r.text == "<html>INDEX</html>"
 
 
 def test_unknown_api_path_is_json_404_not_the_page(tmp_path):
     r = make_client(tmp_path).get("/api/nope", headers=HOST)
-    assert r.status_code == 404 and r.json() == {"code": "request.not_found"}
+    assert r.status_code == 404 and r.json() == {"error": {"code": "request.not_found", "detail": {}}}
 
 
 def test_runs_without_a_built_frontend(tmp_path):
@@ -98,6 +98,61 @@ def test_registry_modules_are_mounted_and_post_is_guarded(tmp_path):
     assert c.post("/api/ping", headers=OK_POST).json() == {"pong": True}
     no_header = {k: v for k, v in OK_POST.items() if k != "x-requested-with"}
     r = c.post("/api/ping", headers=no_header)
-    assert r.status_code == 403 and r.json()["code"] == "request.missing_header"
+    assert r.status_code == 403 and r.json()["error"]["code"] == "request.missing_header"
     r = c.post("/api/ping", headers={**OK_POST, "origin": "http://evil.example"})
-    assert r.json()["code"] == "request.bad_origin"
+    assert r.json()["error"]["code"] == "request.bad_origin"
+
+
+# --- 오류 모양 통일, /api, HEAD, NUL 바이트 (두 작업 줄 합치기 뒤) ---
+
+ERR = lambda code: {"error": {"code": code, "detail": {}}}  # noqa: E731
+
+
+def test_bare_api_path_is_contract_404(tmp_path):
+    c = make_client(tmp_path)
+    for path in ("/api", "/api/"):
+        r = c.get(path, headers=HOST)
+        assert r.status_code == 404 and r.json() == ERR("request.not_found"), path
+
+
+def test_head_behaves_like_get_without_a_body(tmp_path):
+    c = make_client(tmp_path)
+    r = c.head("/api/health", headers=HOST)
+    assert r.status_code == 200 and r.content == b""
+    assert c.head("/api/nope", headers=HOST).status_code == 404
+    page = c.head("/", headers=HOST)
+    assert page.status_code == 200 and page.content == b""
+
+
+def test_wrong_method_on_a_known_path_is_a_contract_error(tmp_path):
+    # /api 아래의 모르는 조합은 전부 같은 404 모양이다(405가 오더라도 같은 오류 모양)
+    r = make_client(tmp_path).delete("/api/health", headers={**OK_POST})
+    assert r.status_code in (404, 405) and set(r.json()["error"]) == {"code", "detail"}
+
+
+def test_validation_errors_use_the_contract_shape(tmp_path):
+    from fastapi import APIRouter
+
+    router = APIRouter()
+
+    @router.get("/api/typed/{n}")
+    def typed(n: int):
+        return {"n": n}
+
+    class M:
+        @staticmethod
+        def build_router(container):
+            return router
+
+    r = make_client(tmp_path, router_modules=[M]).get("/api/typed/abc", headers=HOST)
+    assert r.status_code == 400 and r.json() == ERR("request.invalid")
+
+
+def test_nul_byte_in_path_does_not_crash(tmp_path):
+    c = make_client(tmp_path)
+    r = c.get("/%00", headers=HOST)
+    assert r.status_code == 200 and r.text == "<html>INDEX</html>"
+    r = c.get("/assets/%00", headers=HOST)
+    assert r.status_code in (200, 404)
+    r = make_client(tmp_path, with_frontend=False).get("/%00", headers=HOST)
+    assert r.status_code == 404

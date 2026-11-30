@@ -13,6 +13,24 @@
 
 ---
 
+### 2026-11-30 경로에 NUL 바이트가 있으면 500 (코드 리뷰, 검색·AI 줄이 합치며 수정)
+
+- **증상**: `GET /%00`이 500 Internal Server Error였다. 경로 넘어가기 시험은 "비밀 글이 안 보인다"만 확인해서 500이어도 통과했다.
+- **원인**: 화면 파일을 찾을 때 `Path.resolve()`가 NUL 바이트에서 `ValueError`를 냈고 아무도 잡지 않았다.
+- **수정**: `adapters/inbound/http/app.py`에서 쓸 수 없는 경로는 파일이 아닌 것으로 보고 첫 화면(index.html)을 준다. 화면 빌드가 없으면 404. 같은 커밋에서 요청 검사 403과 `/api` 404를 약속 모양 `{"error": {"code", "detail"}}`로 바꾸고, `/api` 자체·HEAD·입력 형식 오류(400 `request.invalid`)도 같은 모양으로 맞췄다.
+- **검증**: `tests/unit/adapters/test_http_app.py`의 `test_nul_byte_in_path_does_not_crash`(고치기 전 실패), 경로 넘어가기 시험은 이제 상태 200과 본문(index.html)을 확인한다. `scripts/test.sh unit` 통과.
+
+---
+
+### 2026-11-30 작업을 끝내면 처리기가 저장한 답변 결과가 지워짐 (두 작업 줄을 합치며 발견)
+
+- **증상**: AI 답변 작업이 `done`이 되어도 `GET /api/jobs/{id}`의 `result`가 `null`이었다.
+- **원인**: 답변 처리기(검색·AI 줄)는 `jobs.result`에 답을 저장하고 정상으로 돌아오는데, 줄 처리기가 부르는 `PgJobRepository.complete`(변환 줄)가 `result = NULL`로 덮어썼다. 두 줄을 따로 만들 때 서로의 약속을 몰랐다.
+- **수정**: `complete`가 `result = COALESCE(새 결과, 기존 결과)`로 쓴다. 결과를 넘기지 않으면 처리기가 저장한 것을 그대로 둔다.
+- **검증**: `tests/integration/test_merge_fixes.py::test_completing_a_job_keeps_the_result_a_handler_stored`(고치기 전 실패). `scripts/test.sh integration` 통과.
+
+---
+
 ### 2026-11-30 순수 도메인 모듈 코드 리뷰 지적 9건 (chunking·citations·bigrams·galaxy_layout·ranking·document_status)
 
 - **증상**: (1) 제목 줄 뒤에 공백이 2,000개면 조각내기가 약 1분 걸려 워커 전체가 멈췄고 `# C#`의 `#`이 사라졌다. (2) 코드 블록 안 `#` 줄이 블록을 쪼갰다. (3) 겹침이 다음 조각에 공백 없이 붙어 "항목5브랜드" 같은 가짜 낱말이 생겼다. (4) 제목은 AI 메타 조각이 생기기 전까지 검색되지 않았고 본문 없는 제목은 조각이 없었다. (5) `a, b, c, d, e`가 최소 길이를 통과했다. (6) 힌디어·태국어 낱말이 한 글자씩 끊겼다. (7) NaN/무한대 임베딩이 `(nan, nan, nan)`을, `1e-200` 임베딩이 오류를 냈고 카테고리 70번 이후 중심이 "처리 중" 고리와 겹쳤다. (8) 같은 조각을 두 번 넘기면 적중 2건으로 세어 점수가 틀렸다. (9) 재시도·재시작 복구에 필요한 상태 전이가 막혀 있었다(`indexing -> queued` 등).
