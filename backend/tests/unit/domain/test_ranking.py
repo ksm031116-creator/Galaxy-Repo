@@ -76,3 +76,18 @@ def test_fuse_and_group_keyword_only_when_semantic_missing():
     kw = [_ref(1, "d1"), _ref(2, "d2")]
     assert [r.document_id for r in fuse_and_group(kw, [])] == ["d1", "d2"]
     assert fuse_and_group([], []) == []
+
+
+def test_same_chunk_passed_twice_counts_once():
+    a = _ref(1, "d1", 1, "first")
+    b = _ref(2, "d1", 2, "second")
+    twice = group_by_document([(a, 0.03), (b, 0.02), (a, 0.03)])
+    once = group_by_document([(a, 0.03), (b, 0.02)])
+    assert twice == once
+    assert twice[0].hit_count == 2
+
+
+def test_equal_but_distinct_ref_objects_with_same_id_count_once():
+    r = group_by_document([(_ref(1, "d1", 1, "t"), 0.03), (_ref(1, "d1", 1, "t"), 0.03)])
+    assert r[0].hit_count == 1
+    assert r[0].score == pytest.approx(0.03)
