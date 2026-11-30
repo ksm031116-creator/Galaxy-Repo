@@ -136,6 +136,12 @@ def test_passages_for_answer_exclude_meta_chunks_and_are_capped():
     assert semantic is False
 
 
+def test_passages_replace_meta_hits_with_the_documents_first_body_chunks():
+    svc, _ = make()
+    passages, _ = svc.passages("리뉴얼", count=6)  # "리뉴얼"은 제목(메타 조각)에만 있다
+    assert [(p.document_id, p.ord) for p in passages] == [(1, 1)]
+
+
 def test_passages_empty_for_unknown_words():
     svc, _ = make()
     assert svc.passages("쀍쀍", count=6)[0] == []

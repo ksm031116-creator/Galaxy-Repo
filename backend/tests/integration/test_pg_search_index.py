@@ -108,6 +108,14 @@ def test_document_cards_have_category_and_uploader(conn, idx):
     assert cards[b].category.id == uncategorized_id(conn)
 
 
+def test_document_chunks_are_body_chunks_in_order_and_skip_trash(conn, idx):
+    a, ids = insert_document(conn, "긴 글", "첫 문단\n\n" + "가" * 400 + "\n\n" + "나" * 400)
+    got = idx.document_chunks(a, 2)
+    assert [c.ord for c in got] == [1, 2] and got[0].chunk_id == ids[1]
+    b, _ = insert_document(conn, "지운 글", "본문", deleted=True)
+    assert idx.document_chunks(b, 2) == []
+
+
 def test_search_use_case_end_to_end_on_postgres(conn):
     insert_document(conn, "브랜드 리뉴얼 사례", "# 사례\n\n커피 회사가 브랜드를 새로 바꾼 이야기")
     insert_document(conn, "법률 상식", "계약할 때는 법 조항을 읽는다")

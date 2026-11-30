@@ -73,6 +73,12 @@ class MemorySearchIndex:
         out.sort(key=lambda t: -t[1])
         return out[:limit]
 
+    def document_chunks(self, document_id, limit):
+        if self.docs[document_id].deleted:
+            return []
+        return sorted((c for c in self.chunks if c.document_id == document_id and c.ord >= 1),
+                      key=lambda c: c.ord)[:limit]
+
     def document_cards(self, ids):
         out = {}
         for i in ids:
