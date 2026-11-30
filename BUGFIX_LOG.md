@@ -17,8 +17,8 @@
 
 - **증상**: 두 정리 작업이 동시에 같은 카테고리 자리 번호를 받을 수 있었다. "미분류"를 지우거나 휴지통에 넣거나 합칠 수 있었고, 시스템 카테고리를 하나 더 만들 수 있었다. 지문 없는 파일 자료를 넣을 수 있었다. `Kim`과 `kim`이 다른 계정이 될 수 있었다.
 - **원인**: 0001 표 정의에 이 규칙들이 없었다. 앱 코드의 확인(잠금)만 믿었다.
-- **수정**: 새 순서 파일 `0002_integrity_rules.py`. `categories(slot_index)` 부분 유일 색인, 시스템 카테고리 하나만(부분 유일 색인), 미분류를 지우기·휴지통·합치기·표시 떼기에서 막는 트리거, `documents`에 `CHECK (kind <> 'file' OR content_hash IS NOT NULL)`, `accounts(lower(login_id))` 유일 색인. 카테고리 만들기는 자리 번호가 겹치면(`ON CONFLICT DO NOTHING`) 다음 번호로 다시 한다(최대 5번).
-- **검증**: `tests/integration/test_migration_0002.py` 5개(고치기 전 실패), `test_analyze_document.py::test_slot_collision_retries_with_the_next_slot`. `scripts/test.sh integration` 통과.
+- **수정**: 새 순서 파일 `0011_integrity_rules.py`(main의 0010 뒤). `categories(slot_index)` 부분 유일 색인, 시스템 카테고리 하나만(부분 유일 색인), 미분류를 지우기·휴지통·합치기·표시 떼기에서 막는 트리거, `documents`에 `CHECK (kind <> 'file' OR content_hash IS NOT NULL)`, `accounts(lower(login_id))` 유일 색인. 카테고리 만들기는 자리 번호가 겹치면(`ON CONFLICT DO NOTHING`) 다음 번호로 다시 한다(최대 5번).
+- **검증**: `tests/integration/test_migration_0011.py` 5개(고치기 전 실패), `test_analyze_document.py::test_slot_collision_retries_with_the_next_slot`. `scripts/test.sh integration` 통과.
 
 ---
 

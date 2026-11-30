@@ -106,7 +106,7 @@ class PgAnalysisStore:
 
     def create_category(self, name: str, description: str | None, slot_index: int, center,
                         color_index: int) -> int | None:
-        """자리 번호가 이미 쓰였으면(겹칠 수 없음, 0002) 만들지 않고 None."""
+        """자리 번호가 이미 쓰였으면(겹칠 수 없음, 0011) 만들지 않고 None."""
         row = self._conn.execute(
             "INSERT INTO categories (name, description, depth, is_new, created_by_kind, slot_index,"
             " center_x, center_y, center_z, color_index) VALUES (%s, %s, 1, true, 'ai', %s, %s, %s, %s, %s)"

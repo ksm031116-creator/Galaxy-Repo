@@ -38,6 +38,8 @@ async def _head_as_get(request: Request, call_next):
 def create_app(container: "Container", router_modules: list | None = None) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.middleware("http")(_head_as_get)
+    for gate in container.get_optional("http_middlewares") or []:  # 로그인 문지기. 요청 검사(guard)보다 안쪽에서 돈다
+        app.middleware("http")(gate)
     app.middleware("http")(make_guard_middleware(container.settings.guard_policy()))  # 바깥쪽: 먼저 검사
 
     @app.exception_handler(StarletteHTTPException)
