@@ -36,6 +36,7 @@ services:
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-galaxy-local}
       OWNER_LOGIN_ID: ${OWNER_LOGIN_ID:-owner}
+      GA_AUTH_MODE: ${GA_AUTH_MODE:-single_owner}
       API_PUBLIC_PORT: ${API_PUBLIC_PORT:-8000}
       DEV_ALLOWED_ORIGINS: ${DEV_ALLOWED_ORIGINS:-}
       # CLAUDE_CODE_OAUTH_TOKEN 은 api 에 넣지 않는다 (설계 §6.1).
