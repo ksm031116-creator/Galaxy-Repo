@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+/* 테마 색은 CSS 변수로 둔다. 기본은 어두운 테마(dark). 밝은 테마는 data-theme="light". */
+:root,
+[data-theme="dark"] {
+  --c-bg: #05070f;
+  --c-surface: #0e1424;
+  --c-text: #e6ebff;
+  --c-muted: #8b95b8;
+  --c-accent: #7aa2ff;
+  --c-ok: #5be3a0;
+  --c-error: #ff7a8a;
+}
+
+[data-theme="light"] {
+  --c-bg: #f5f7ff;
+  --c-surface: #ffffff;
+  --c-text: #151a2e;
+  --c-muted: #5a6385;
+  --c-accent: #2f5de0;
+  --c-ok: #14804a;
+  --c-error: #c0243a;
+}
+
+@theme inline {
+  --color-bg: var(--c-bg);
+  --color-surface: var(--c-surface);
+  --color-text: var(--c-text);
+  --color-muted: var(--c-muted);
+  --color-accent: var(--c-accent);
+  --color-ok: var(--c-ok);
+  --color-error: var(--c-error);
+}
+
+body {
+  margin: 0;
+  background: var(--c-bg);
+  color: var(--c-text);
+  font-family: system-ui, "Noto Sans KR", "Malgun Gothic", sans-serif;
+}
