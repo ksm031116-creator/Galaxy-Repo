@@ -49,7 +49,7 @@ export class ThreeGalaxyEngine implements GalaxyEngine {
   private readonly scene = new THREE.Scene();
   private readonly camera: THREE.PerspectiveCamera;
   private readonly controls: OrbitControls;
-  private readonly starMat = makeMaterial(40);
+  private readonly starMat = makeMaterial(22);
   private readonly nebulaMat = makeMaterial(360);
   private readonly bgMat = new THREE.PointsMaterial({ color: 0x8890a8, size: 1.2, sizeAttenuation: false, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending });
   private background: THREE.Points;
@@ -73,6 +73,8 @@ export class ThreeGalaxyEngine implements GalaxyEngine {
   private width = 1;
   private height = 1;
   private framed = false;
+  /** 사용자가 아직 카메라를 움직이지 않았다 */
+  private pristine = true;
   private dirty = true;
   private projDirty = true;
   private labelsDirty = true;
@@ -155,6 +157,7 @@ export class ThreeGalaxyEngine implements GalaxyEngine {
     el.addEventListener("pointermove", this.onPointerMove);
     el.addEventListener("pointerdown", this.onPointerDown);
     el.addEventListener("pointerup", this.onPointerUp);
+    el.addEventListener("wheel", this.onWheel, { passive: true });
     el.addEventListener("pointerleave", this.onPointerLeave);
     el.addEventListener("webglcontextlost", this.onContextLost);
 
@@ -233,13 +236,21 @@ export class ThreeGalaxyEngine implements GalaxyEngine {
     if (!this.framed) {
       // 처음 한 번만 전체가 들어오게 놓는다. 다시 받아 와도 보는 위치를 바꾸지 않는다.
       this.framed = true;
-      this.frameAll();
-      this.camera.position.copy(this.flight.toPos);
-      this.controls.target.copy(this.flight.toTarget);
-      this.flight.active = false;
-      this.controls.update();
+      this.snapToAll();
     }
     this.markAll();
+  }
+
+  /** 전체가 들어오는 자리로 곧바로 옮긴다(애니메이션 없음). 보는 방향은 유지한다. */
+  private snapToAll(): void {
+    this.tmpDir.copy(this.camera.position).sub(this.controls.target);
+    if (this.tmpDir.lengthSq() < 1e-9) this.tmpDir.set(0, 0.55, 1);
+    this.tmpDir.setLength(this.baseDistance);
+    this.controls.target.copy(this.allTarget);
+    this.camera.position.copy(this.allTarget).add(this.tmpDir);
+    this.flight.active = false;
+    this.controls.update();
+    this.pristine = true;
   }
 
   setHighlight(state: HighlightState): void {
@@ -271,10 +282,12 @@ export class ThreeGalaxyEngine implements GalaxyEngine {
   frameAll(): void {
     this.computeFraming();
     this.flyTo(this.allTarget, this.baseDistance);
+    this.pristine = true;
   }
 
   frameStars(indices: ArrayLike<number>): void {
     if (!this.model || indices.length === 0) return;
+    this.pristine = false;
     const t = frameTarget(this.model.positions, indices, { fov: FOV, aspect: this.camera.aspect, minDistance: this.baseDistance * 0.06 });
     this.flyTo(this.tmpV.set(t.target[0], t.target[1], t.target[2]), Math.min(t.distance, this.baseDistance * 1.5));
   }
@@ -282,12 +295,14 @@ export class ThreeGalaxyEngine implements GalaxyEngine {
   focusStar(index: number): void {
     const m = this.model;
     if (!m || index < 0 || index >= m.count) return;
+    this.pristine = false;
     this.tmpV.set(m.positions[index * 3], m.positions[index * 3 + 1], m.positions[index * 3 + 2]);
     const keep = Math.min(this.camera.position.distanceTo(this.controls.target), this.baseDistance * 0.25);
     this.flyTo(this.tmpV, Math.max(this.baseDistance * 0.05, keep));
   }
 
   zoomBy(factor: number): void {
+    this.pristine = false;
     this.tmpDir.copy(this.camera.position).sub(this.controls.target);
     const d = Math.min(this.controls.maxDistance, Math.max(this.controls.minDistance, this.tmpDir.length() * factor));
     this.tmpDir.setLength(d);
@@ -297,6 +312,7 @@ export class ThreeGalaxyEngine implements GalaxyEngine {
   }
 
   orbit(dAzimuth: number, dPolar: number): void {
+    this.pristine = false;
     this.tmpDir.copy(this.camera.position).sub(this.controls.target);
     this.tmpSph.setFromVector3(this.tmpDir);
     this.tmpSph.theta += dAzimuth;
@@ -352,6 +368,7 @@ export class ThreeGalaxyEngine implements GalaxyEngine {
     el.removeEventListener("pointermove", this.onPointerMove);
     el.removeEventListener("pointerdown", this.onPointerDown);
     el.removeEventListener("pointerup", this.onPointerUp);
+    el.removeEventListener("wheel", this.onWheel);
     el.removeEventListener("pointerleave", this.onPointerLeave);
     el.removeEventListener("webglcontextlost", this.onContextLost);
     this.controls.removeEventListener("change", this.onCameraChange);
@@ -435,6 +452,11 @@ export class ThreeGalaxyEngine implements GalaxyEngine {
     const dpr = this.renderer.getPixelRatio();
     for (const mat of [this.starMat, this.nebulaMat]) mat.uniforms.uPixelRatio.value = dpr;
     this.bloom?.setSize(w, h);
+    // 아직 사용자가 카메라를 만지지 않았다면, 바뀐 화면 크기에 맞춰 전체가 들어오게 다시 놓는다
+    if (this.model && this.framed && this.pristine) {
+      this.computeFraming();
+      this.snapToAll();
+    }
     this.markAll();
   }
 
@@ -484,6 +506,7 @@ export class ThreeGalaxyEngine implements GalaxyEngine {
   private readonly onPointerDown = (e: PointerEvent): void => {
     const r = this.renderer.domElement.getBoundingClientRect();
     this.pointer.down = true;
+    this.pristine = false;
     this.pointer.downX = e.clientX - r.left;
     this.pointer.downY = e.clientY - r.top;
     this.pointer.downT = performance.now();
@@ -499,7 +522,11 @@ export class ThreeGalaxyEngine implements GalaxyEngine {
     if (click) this.opts.callbacks.onSelect(this.pickAt(x, y));
   };
 
-  private readonly onContextLost = (e: Event): void => {
+  private readonly onWheel = (): void => {
+    this.pristine = false;
+  };
+
+  private readonly onContextLost =(e: Event): void => {
     e.preventDefault();
     this.opts.callbacks.onContextLost();
   };

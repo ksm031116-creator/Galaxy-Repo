@@ -382,6 +382,9 @@
   font: inherit;
   outline-offset: 2px;
 }
+.galaxy-search input::-webkit-search-cancel-button {
+  display: none;
+}
 .galaxy-search-status {
   min-height: 20px;
   margin: 6px 0 12px;
