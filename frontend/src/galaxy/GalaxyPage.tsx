@@ -7,11 +7,13 @@ import { maskForCategories, matchMaskFromIds, type HighlightState } from "./core
 import { buildLegend } from "./core/labels";
 import { buildStarModel } from "./core/model";
 import { parseGalaxyParams, withQueryParam } from "./core/params";
+import { readView, saveView, type GalaxyView } from "./core/viewPref";
 import { pathOf } from "./core/tree";
 import type { Galaxy, GalaxyLabel } from "./core/types";
 import type { EngineCallbacks, GalaxyEngine } from "./engine";
 import { isWebGLAvailable, prefersReducedMotion } from "./webgl";
 import { FpsMeter, type FpsReading } from "./ui/FpsMeter";
+import { Galaxy2D } from "./ui/Galaxy2D";
 import { GalaxyCanvas } from "./ui/GalaxyCanvas";
 import { Legend } from "./ui/Legend";
 import { ListView } from "./ui/ListView";
@@ -55,8 +57,16 @@ export function GalaxyPage({ demo: demoProp, initialQuery, onOpenDocument, docum
   const reduced = usePrefersReducedMotion();
 
   const webgl = useMemo(() => isWebGLAvailable(), []);
-  const [listMode, setListMode] = useState(!!forceList || !webgl);
+  const [listMode, setListMode] = useState(!!forceList || (!webgl && readView() !== "2d"));
   const [lostGraphics, setLostGraphics] = useState(false);
+  // 3차원 은하 / 2차원 계층 보기. 마지막에 고른 것을 기억한다.
+  const [view, setViewState] = useState<GalaxyView>(() => readView());
+  const [pendingTick, setPendingTick] = useState(0);
+  const setView = (v: GalaxyView) => {
+    setViewState(v);
+    saveView(v);
+    if (v === "2d") setListMode(false);
+  };
 
   const [galaxy, setGalaxy] = useState<Galaxy | null>(null);
   const [load, setLoad] = useState<"loading" | "ready" | "error">("loading");
@@ -334,6 +344,18 @@ export function GalaxyPage({ demo: demoProp, initialQuery, onOpenDocument, docum
   const hoveredCat = hoveredStar && galaxy ? pathOf(galaxy.categories, hoveredStar.category_id).at(-1) : undefined;
   const path = galaxy && selectedStar ? pathOf(galaxy.categories, selectedStar.category_id) : [];
   const showList = listMode;
+  const show2d = !showList && view === "2d";
+  const now2d = useMemo(() => Date.now(), [galaxy]); // eslint-disable-line react-hooks/exhaustive-deps
+  const categoryIdsOf = (keys: ReadonlySet<string>) => {
+    const ids = new Set<number>();
+    keys.forEach((k) => legend.find((e) => e.key === k)?.categoryIds.forEach((id) => ids.add(id)));
+    return ids;
+  };
+  const focusIds2d = focusKey ? categoryIdsOf(new Set([focusKey])) : null;
+  const flyToPending = () => {
+    if (show2d) setPendingTick((n) => n + 1);
+    else engine?.framePending();
+  };
   const listReason = lostGraphics ? t("galaxy.contextLost") : !webgl ? t("galaxy.noWebgl") : null;
 
   return (
@@ -342,6 +364,22 @@ export function GalaxyPage({ demo: demoProp, initialQuery, onOpenDocument, docum
         {showList ? (
           galaxy && (
             <ListView galaxy={galaxy} matchIds={matchIds} selectedId={selectedId} onSelect={(id) => setSelectedId(id)} />
+          )
+        ) : show2d ? (
+          galaxy && (
+            <Galaxy2D
+              galaxy={galaxy}
+              nowMs={now2d}
+              matchIds={matchIds}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              focusCategoryIds={focusIds2d}
+              hiddenCategoryIds={hiddenKeys.size ? categoryIdsOf(hiddenKeys) : null}
+              frameMatchesTick={frameTick}
+              pendingTick={pendingTick}
+              reducedMotion={reduced}
+              label={t("galaxy.view2d.canvasLabel")}
+            />
           )
         ) : (
           <>
@@ -428,8 +466,22 @@ export function GalaxyPage({ demo: demoProp, initialQuery, onOpenDocument, docum
         />
       )}
 
+      {stats.pending > 0 && !showList && load === "ready" && (
+        <button type="button" className="galaxy-btn galaxy-pending" onClick={flyToPending} title={t("galaxy.pending.help")}>
+          {t("galaxy.pending.indicator", { count: stats.pending })}
+        </button>
+      )}
+
       <div className="galaxy-controls">
-        {!showList && (
+        <div role="group" aria-label={t("galaxy.view2d.switchLabel")} className="galaxy-seg">
+          <button type="button" className="galaxy-btn" aria-pressed={!show2d && !showList} disabled={!webgl || lostGraphics} onClick={() => { setView("3d"); setListMode(false); }}>
+            {t("galaxy.view2d.view3d")}
+          </button>
+          <button type="button" className="galaxy-btn" aria-pressed={show2d} onClick={() => setView("2d")}>
+            {t("galaxy.view2d.view2d")}
+          </button>
+        </div>
+        {!showList && !show2d && (
           <>
             <button type="button" className="galaxy-btn" onClick={() => engine?.zoomBy(0.8)} aria-label={t("galaxy.controls.zoomIn")}>
               +
@@ -452,7 +504,7 @@ export function GalaxyPage({ demo: demoProp, initialQuery, onOpenDocument, docum
         <button
           type="button"
           className="galaxy-btn"
-          disabled={!webgl || lostGraphics}
+          disabled={(!webgl || lostGraphics) && !show2d}
           onClick={() => setListMode((v) => !v)}
         >
           {showList ? t("galaxy.viewGalaxy") : t("galaxy.viewList")}

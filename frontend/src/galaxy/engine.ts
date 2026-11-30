@@ -29,6 +29,8 @@ export interface GalaxyEngine {
   frameAll(): void;
   /** 주어진 별들이 모두 보이게 카메라를 날린다 */
   frameStars(indices: ArrayLike<number>): void;
+  /** 멀리 있는 "처리 중" 별들의 고리가 보이게 카메라를 날린다 */
+  framePending(): void;
   focusStar(index: number): void;
   zoomBy(factor: number): void;
   orbit(dAzimuth: number, dPolar: number): void;

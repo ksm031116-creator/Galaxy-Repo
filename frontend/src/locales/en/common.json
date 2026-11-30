@@ -445,6 +445,22 @@
       "title": "Item list",
       "caption": "The same documents as the stars, grouped by category",
       "count": "{{count}}"
+    },
+    "view2d": {
+      "switchLabel": "View mode",
+      "view3d": "3D galaxy",
+      "view2d": "2D hierarchy",
+      "canvasLabel": "2D hierarchy view. Categories are nested circles and documents are dots inside them. Click a circle to zoom in, click a dot to select the document.",
+      "all": "All",
+      "pending": "Processing",
+      "up": "Up one level",
+      "trail": "Category being viewed",
+      "categoryLabel": "{{name}}, {{count}} documents. Click to zoom in",
+      "hint": "Click a circle to zoom in, click empty space to go up"
+    },
+    "pending": {
+      "indicator": "{{count}} processing",
+      "help": "Documents not classified yet. Click to move there."
     }
   },
   "signin": {

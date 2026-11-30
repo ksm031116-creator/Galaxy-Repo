@@ -39,6 +39,24 @@ export function framingDistance(radius: number, fovDeg: number, aspect: number, 
   return (radius * margin) / Math.sin(Math.min(vfov, hfov) / 2);
 }
 
+/**
+ * 첫 화면에서 카메라가 맞출 별들: 분류가 끝난 별만. 처리 중인 별은 먼 고리(반지름 약 1000)에 있어서
+ * 포함하면 은하가 점처럼 작아진다. 분류된 별이 하나도 없으면(전부 처리 중) 전체를 쓴다.
+ * 반환값 undefined 는 "전체".
+ */
+export function classifiedIndices(pending: ArrayLike<number>): number[] | undefined {
+  const out: number[] = [];
+  for (let i = 0; i < pending.length; i++) if (!pending[i]) out.push(i);
+  return out.length === 0 || out.length === pending.length ? undefined : out;
+}
+
+/** 처리 중인 별들의 번호 */
+export function pendingIndices(pending: ArrayLike<number>): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < pending.length; i++) if (pending[i]) out.push(i);
+  return out;
+}
+
 export interface FrameOptions {
   fov: number;
   aspect: number;
