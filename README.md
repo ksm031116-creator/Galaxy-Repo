@@ -52,3 +52,11 @@ scripts/test.sh build-test    # requirements.txt / package.json 이 바뀐 뒤 �
 ### 폴더 규칙
 
 `domain`은 바깥 라이브러리를 쓰지 않고, `application`은 포트만 쓰고, 프레임워크·데이터베이스는 `adapters`에만 둡니다. 조립은 `bootstrap` 한 곳입니다. `scripts/test.sh lint` 가 이를 검사합니다.
+
+### 자료 넣기 쪽 알아 둘 것
+
+- `GA_EMBEDDER=fake`를 주면 검색용 모델 대신 가짜 숫자를 쓴다(시험용). 기본은 fastembed이고 모델 파일은 `models` 볼륨에 처음 쓸 때 한 번 내려받는다(약 750MB).
+- `GA_TEST_MODELS_DIR=/models`를 주고 `tests/integration/test_ingest_e2e.py`를 돌리면 진짜 모델로 한 번 확인한다(수동).
+- `WORKER_NAME`(기본 `worker`)은 작업 표의 `locked_by` 이름이다. 켜질 때 이 이름으로 `running`인 작업을 되살린다.
+- HWP 5.x는 kordoc에 맡기고, 실패하면 "변환 실패" + 파일 이름 검색으로 둔다. 직접 만든 HWPX에서만 변환을 확인했다.
+- PyMuPDF는 AGPL 라이선스다(개인용 과제에는 문제가 없다). 걸리면 `pypdf`로 바꿀 수 있다.

@@ -28,3 +28,18 @@
 - **원인**: 카메라 거리를 별을 넣는 순간 계산하는데, 그때 캔버스 크기가 아직 정해지기 전이라 가로세로 비율이 틀렸다. 이후 화면 크기가 잡혀도 거리를 다시 계산하지 않았다.
 - **수정**: 사용자가 카메라를 아직 만지지 않았다면 화면 크기가 바뀔 때마다 전체가 들어오는 거리로 다시 놓는다(`pristine` 표시). 만진 뒤에는 건드리지 않는다. 같은 커밋에서 별 크기 상한을 40px에서 22px로 줄이고 검색 입력의 중복된 지우기 버튼을 숨겼다.
 - **검증**: 컨테이너에서 빌드한 화면을 열어 1,000개·5,000개 모두 무리가 화면에 알맞게 들어옴을 눈으로 확인. `scripts/test.sh frontend` 통과.
+
+### 2026-11-30 PDF 변환이 메모리 제한 안에서 죽거나 60초를 넘김
+
+- **증상**: 변환 자식 프로그램(메모리 1GB 제한)에서 PDF가 `pthread_create failed ... Cannot allocate memory`로 실패했고, 제한 없이는 60초를 넘기는 경우도 있었다.
+- **원인**: `pymupdf4llm` 2.x가 레이아웃 분석용 onnxruntime을 불러 스레드 풀을 크게 잡는다. 주소 공간 제한(RLIMIT_AS)과 맞지 않는다.
+- **수정**: `pymupdf4llm.use_layout(False)`로 글자 추출만 쓴다(`converters/readers.py`).
+- **검증**: `tests/integration/test_converters.py::test_pdf`가 1GB 제한 안에서 통과(변환 약 0.2초).
+
+### 2026-11-30 자료 저장소 `list` 메서드가 `list[dict]` 표기를 가려 서버가 켜지지 않음
+
+- **증상**: `TypeError: 'function' object is not subscriptable`로 앱 가져오기에서 실패했다.
+- **원인**: 클래스 안에 `list` 메서드를 정의한 뒤 같은 클래스의 다음 메서드 반환 표기 `list[dict]`가 그 메서드를 가리켰다.
+- **수정**: `from __future__ import annotations`를 더했다(`postgres/documents.py`).
+- **검증**: `scripts/test.sh unit` 전체가 다시 통과.
+

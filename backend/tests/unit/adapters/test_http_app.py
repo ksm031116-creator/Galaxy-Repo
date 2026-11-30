@@ -3,6 +3,7 @@ import pytest
 from fastapi import APIRouter
 from fastapi.testclient import TestClient
 
+from app.adapters.inbound.http import health
 from app.adapters.inbound.http.app import create_app
 from app.bootstrap.container import Container
 from app.bootstrap.settings import load_settings
@@ -36,7 +37,7 @@ def make_client(tmp_path, db_up=True, router_modules=None, with_frontend=True):
         return FakeConn()
 
     container = Container(load_settings(env), connect=connect)
-    return TestClient(create_app(container, router_modules), base_url="http://127.0.0.1:8000")
+    return TestClient(create_app(container, [health] if router_modules is None else router_modules), base_url="http://127.0.0.1:8000")
 
 
 def test_health_ok(tmp_path):
