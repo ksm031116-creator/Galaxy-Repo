@@ -1,0 +1,9 @@
+{
+  "_assumed": "NOT a real output. Shape guessed before spike S1; replace with s1_* fixtures.",
+  "type": "result",
+  "subtype": "success",
+  "is_error": false,
+  "duration_ms": 6400,
+  "result": "```json\n{\"found\": true, \"answer\": \"성능 점검 기록부와 사고 이력을 확인해야 합니다.\", \"citations\": [{\"chunk_id\": 7, \"quote\": \"성능 점검 기록부와 사고 이력을 꼭 본다\"}]}\n```",
+  "usage": { "input_tokens": 900, "output_tokens": 80 }
+}

@@ -1,0 +1,9 @@
+{
+  "_assumed": "NOT a real output. Guess: with --tools \"\" the structured_output field may be missing (design 6.1, S1).",
+  "type": "result",
+  "subtype": "success",
+  "is_error": false,
+  "duration_ms": 5000,
+  "result": "I cannot produce structured output without tools.",
+  "usage": { "input_tokens": 700, "output_tokens": 15 }
+}

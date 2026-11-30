@@ -1,0 +1,28 @@
+{
+  "_assumed": "NOT a real output. Shape guessed before spike S1; replace with s1_* fixtures.",
+  "type": "result",
+  "subtype": "success",
+  "is_error": false,
+  "duration_ms": 8123,
+  "num_turns": 1,
+  "result": "",
+  "session_id": "00000000-0000-0000-0000-000000000000",
+  "structured_output": {
+    "title": "브랜드 리뉴얼 사례 모음",
+    "summary": "커피 프랜차이즈와 은행의 리브랜딩 사례를 정리했다.\n색상과 서체를 단순하게 바꾼 효과를 다룬다.",
+    "keywords": ["브랜드", "리뉴얼", "리브랜딩"],
+    "category_id": null,
+    "new_category_path": ["브랜드"],
+    "new_category_description": "브랜드 전략과 사례",
+    "reason": "브랜드 리뉴얼 사례를 다뤄 브랜드로 분류했다"
+  },
+  "usage": {
+    "input_tokens": 1200,
+    "cache_creation_input_tokens": 300,
+    "cache_read_input_tokens": 0,
+    "output_tokens": 210
+  },
+  "modelUsage": {
+    "claude-sonnet-assumed": { "inputTokens": 1500, "outputTokens": 210 }
+  }
+}
