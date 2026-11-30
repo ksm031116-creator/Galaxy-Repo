@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { resources } from "../src/shared/i18n";
+import { AUDIT_ACTIONS } from "../src/pages/HistoryPage";
 import ko from "../src/locales/ko/common.json";
 
 function keys(obj: Record<string, unknown>, prefix = ""): string[] {
@@ -51,6 +52,11 @@ describe("source code and locale files agree", () => {
       ...["queued", "converting", "indexing", "analyzing", "waiting_ai", "done", "convert_failed", "ai_failed"].map((s) => `status.${s}`),
       ...["file", "url", "memo", "paper"].map((s) => `kind.${s}`),
       ...["created", "duplicate", "in_trash", "rejected"].map((s) => `home.upload.${s}`),
+      ...["pending", "active", "rejected", "locked"].map((s) => `team.status.${s}`),
+      ...["owner", "member"].map((s) => `team.role.${s}`),
+      ...["user", "ai", "system"].map((s) => `audit.actorKind.${s}`),
+      // 변경 로그 행동 코드는 점(.) 대신 밑줄(_)로 적는다
+      ...AUDIT_ACTIONS.map((a) => `audit.actions.${a.replace(".", "_")}`),
     ];
     expect(want.filter((k) => !koKeys.has(k))).toEqual([]);
   });
