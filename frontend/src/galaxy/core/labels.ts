@@ -130,7 +130,7 @@ export interface LegendEntry {
 }
 
 /** 최상위 카테고리를 큰 순서로. 10개를 넘으면 큰 9개 + "기타"(10번째 색). */
-export function buildLegend(categories: GalaxyCategory[], otherName = "기타"): LegendEntry[] {
+export function buildLegend(categories: GalaxyCategory[], otherName: string): LegendEntry[] {
   const entries: LegendEntry[] = categories
     .filter((c) => c.parent_id === null)
     .map((c) => {

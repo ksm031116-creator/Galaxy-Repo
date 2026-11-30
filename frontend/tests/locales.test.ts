@@ -59,6 +59,7 @@ describe("source code and locale files agree", () => {
     const offenders: string[] = [];
     for (const [path, text] of Object.entries(sources)) {
       if (path.endsWith("/shared/api/fake.ts")) continue; // 가짜 서버의 예시 자료
+      if (path.endsWith("/galaxy/core/fake.ts")) continue; // 은하 성능 시험용 가짜 별 이름
       const code = text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1");
       if (/[가-힣]/.test(code)) offenders.push(path);
     }

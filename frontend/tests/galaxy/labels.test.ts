@@ -89,7 +89,7 @@ describe("selectLabels", () => {
 
 describe("buildLegend", () => {
   it("lists top-level categories by size with totals and descendant ids", () => {
-    const lg = buildLegend(cats);
+    const lg = buildLegend(cats, "기타");
     expect(lg.map((e) => e.name)).toEqual(["마케팅", "천문학"]);
     expect(lg[0].count).toBe(8);
     expect([...lg[0].categoryIds].sort()).toEqual([1, 2]);

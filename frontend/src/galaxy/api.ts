@@ -44,10 +44,10 @@ export const realApi: GalaxyApi = {
     for (let i = 0; i < 120; i++) {
       const job = await apiFetch<JobResponse>(`/api/jobs/${job_id}`);
       if (job.status === "done") return;
-      if (job.status === "failed") throw new Error("galaxy.relayout_failed");
+      if (job.status === "failed") throw new Error("relayout failed");
       await sleep(1000);
     }
-    throw new Error("galaxy.relayout_timeout");
+    throw new Error("relayout timed out");
   },
 };
 
