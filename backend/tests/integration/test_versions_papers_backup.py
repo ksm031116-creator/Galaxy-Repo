@@ -281,3 +281,24 @@ def test_restore_rejects_bad_archives_and_changes_nothing(system, tmp_path):
     with pytest.raises(AppError) as e:
         s.container.get("backup_service").restore(garbage.name)
     assert e.value.code == "backup.invalid" and s.q("SELECT count(*) FROM documents")[0][0] == 1
+
+
+def test_trash_blocks_version_restore_and_papers_follow_the_document(system):
+    s = system
+    i = upload(s, "t.md", "# t\n" + "내용 " * 80)
+    s.run_ingest()
+    with psycopg.connect(s.url) as c:
+        c.execute("INSERT INTO papers (document_id, title, authors) VALUES (%s, 'P', ARRAY['A'])", (i,))
+        c.commit()
+    d = s.client.get(f"/api/documents/{i}").json()
+    s.client.patch(f"/api/documents/{i}", headers=HEADERS, json={"row_version": d["row_version"], "title": "바뀜"})
+    assert s.client.delete(f"/api/documents/{i}", headers=HEADERS).status_code == 204
+    assert s.client.post(f"/api/documents/{i}/versions/1/restore", headers=HEADERS).status_code == 404
+    assert s.client.get(f"/api/documents/{i}/versions").status_code == 404
+    assert s.q("SELECT count(*) FROM papers WHERE document_id = %s", i)[0][0] == 1  # 휴지통에서도 남는다
+    assert s.client.post(f"/api/trash/{i}/restore", headers=HEADERS).status_code == 200
+    assert s.client.get(f"/api/documents/{i}").json()["paper"]["title"] == "P"
+    assert s.client.post(f"/api/documents/{i}/versions/1/restore", headers=HEADERS).status_code == 200
+    s.client.delete(f"/api/documents/{i}", headers=HEADERS)
+    assert s.client.delete(f"/api/trash/{i}", headers=HEADERS).status_code == 204
+    assert s.q("SELECT count(*) FROM papers")[0][0] == 0  # 완전 삭제하면 같이 지워진다

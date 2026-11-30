@@ -37,10 +37,13 @@ class DocumentService:
         self._uow = uow_factory
         self._blobs = blobs
 
-    def list(self, category_id=None, status=None, kind=None, limit: int | None = None, cursor: str | None = None) -> dict:
+    def list(self, category_id=None, status=None, kind=None, limit: int | None = None, cursor: str | None = None,
+             include_descendants: bool = False) -> dict:
         limit = min(max(limit or DEFAULT_LIMIT, 1), MAX_LIMIT)
         after = decode_cursor(cursor)
         with self._uow() as uow:
+            if include_descendants and category_id is not None:
+                category_id = uow.category_tree.descendants(category_id)  # 자기 자신과 아래 카테고리 전부
             rows = uow.documents.list(category_id=category_id, status=status, kind=kind, limit=limit + 1, after_id=after)
             total = uow.documents.count(category_id=category_id, status=status, kind=kind)
         page = rows[:limit]

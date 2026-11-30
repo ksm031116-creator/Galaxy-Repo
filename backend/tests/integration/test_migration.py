@@ -17,7 +17,7 @@ def test_migration_creates_exactly_the_14_step1_tables(conn):
         "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'"
     ).fetchall()
     names = {r[0] for r in rows} - {"alembic_version"}
-    assert STEP1_TABLES <= names and len(STEP1_TABLES) == 14  # 뒤 단계 표(papers 등)는 더해져도 된다
+    assert names == STEP1_TABLES | {"sessions", "papers"} and len(STEP1_TABLES) == 14  # sessions(0010)와 papers 는 뒤 단계에서 더한다
 
 
 def test_vector_extension_and_gin_index_exist(conn):

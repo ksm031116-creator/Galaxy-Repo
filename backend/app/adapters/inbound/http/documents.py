@@ -34,8 +34,9 @@ def build_router(container) -> APIRouter:
 
     @router.get("/api/documents")
     def list_documents(category_id: int | None = None, status: str | None = None, kind: str | None = None,
-                       limit: int | None = None, cursor: str | None = None):
-        return docs.list(category_id, status, kind, limit, cursor)
+                       limit: int | None = None, cursor: str | None = None,
+                       include_descendants: bool = False):
+        return docs.list(category_id, status, kind, limit, cursor, include_descendants)
 
     @router.get("/api/documents/{doc_id}")
     def get_document(doc_id: int):

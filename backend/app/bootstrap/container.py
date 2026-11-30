@@ -27,6 +27,12 @@ class Container:
             raise ValueError(f"already provided: {name}")
         self._provided[name] = value
 
+    def replace(self, name: str, value: Any) -> None:
+        """이미 내놓은 것을 다른 것으로 바꾼다. 앞선 기능이 만든 기본 도구를 뒤 기능이 덮을 때만 쓴다."""
+        if name not in self._provided:
+            raise KeyError(name)
+        self._provided[name] = value
+
     def get(self, name: str) -> Any:
         return self._provided[name]
 

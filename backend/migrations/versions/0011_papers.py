@@ -1,15 +1,15 @@
 """papers table (FR82): scholarly metadata of a document
 
-Revision ID: 0010_papers
-Revises: 0001
+Revision ID: 0011
+Revises: 0010
 
-Self-contained: needs only `documents` from 0001. Other lanes add migrations on top of 0001 as well;
-a merge migration joins the heads later.
+Self-contained: needs only `documents` from 0001. Chained after the accounts lane's 0010 (sessions)
+so there is a single head.
 """
 from alembic import op
 
-revision = "0010_papers"
-down_revision = "0001"
+revision = "0011"
+down_revision = "0010"
 branch_labels = None
 depends_on = None
 

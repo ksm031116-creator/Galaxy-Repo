@@ -88,7 +88,10 @@ class PgDocumentRepository:
     def _where(category_id, status, kind) -> tuple[str, list]:
         conds, params = ["deleted_at IS NULL"], []
         for col, val in (("category_id", category_id), ("status", status), ("kind", kind)):
-            if val is not None and val != "":
+            if isinstance(val, (list, tuple)):  # 카테고리와 그 아래 카테고리들
+                conds.append(f"{col} = ANY(%s)")
+                params.append(list(val))
+            elif val is not None and val != "":
                 conds.append(f"{col} = %s")
                 params.append(val)
         return " AND ".join(conds), params

@@ -5,11 +5,13 @@ from app.application.audit.writer import SYSTEM_ACTOR, Actor, record
 from app.application.documents.views import iso
 from app.application.ports.backup import KIND_BACKUP, BackupArchiver, RestoreResult
 from app.application.ports.jobs import Job
+from app.domain.permissions import can
 
 
 def is_owner(actor: Actor) -> bool:
     """계정 기능이 들어오기 전에는 역할이 없고 모든 요청이 소유자다. 역할이 생기면 `owner` 인 사람만 통과한다."""
-    return getattr(actor, "role", None) in (None, "owner")
+    role = getattr(actor, "role", None)
+    return role is None or can(role, "accounts.manage")
 
 
 class BackupService:

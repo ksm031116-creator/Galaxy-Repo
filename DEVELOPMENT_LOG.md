@@ -153,6 +153,29 @@
 - 로그인 중에 세션이 끊겨 401 이 오는 경우의 자동 처리는 하지 않았다(화면을 새로 고치면 로그인 화면이 나온다).
 - 전체 시험을 기본 병렬로 돌리면 느린 컴퓨터에서 `edit.test.tsx` 가 시간 초과로 흔들린 적이 있다(단독 실행은 통과). 동시 실행 수를 4로 제한(`vite.config.ts` 의 `maxWorkers`)하자 모두 통과했다.
 
+## 단계 12~13 서버: 계정, 변경 로그 API, 휴지통 API (accounts-audit-trash 작업, 2026-11-30)
+
+### 한 것
+
+- 모드: 환경변수 `GA_AUTH_MODE` = `single_owner`(기본) | `accounts`. `accounts` 에서는 `/api/health`, `/api/session`, `/api/setup`, `/api/auth/*` 말고 모든 `/api` 요청이 로그인 상태가 없으면 401 `auth.required`(계약의 오류 모양). `current_actor` 는 그 요청의 로그인 계정이 된다. 문지기는 `guard.py` 가 아니라 새 파일 `http/auth_gate.py` 에 있다.
+- 최초 설정: api 가 켜질 때 소유자가 `setup_pending` 이면 코드를 만들어 로그에 한 줄 찍고 SHA-256 지문만 `app_settings` 에 둔다. `POST /api/setup` 은 상수 시간 비교 뒤 같은 줄에 비밀번호(Argon2id)를 넣고 `approved` 로 바꾸고 지문을 지우고 로그인시킨다.
+- 가입·승인·로그인·로그아웃: ID 규칙, 비밀번호 8자 이상, 삭제된 ID 포함 `auth.id_taken`, 대기 20건 제한, 거절된 ID 재요청은 같은 줄, 팀원 5회 실패 5분 잠금, 소유자는 실패마다 지연(2·4·8·16·30초), `auth.pending/rejected/bad_credentials/locked`. 로그인 상태는 무작위 값을 HttpOnly·SameSite=Lax 쿠키로 주고 지문만 새 `sessions` 표에 둔다(마지막 사용 뒤 24시간, 쓸 때마다 밀림, 거절·로그아웃 때 그 계정의 것 전부 삭제).
+- 권한: `domain/permissions.py` 표 하나. 관리 주소와 완전 삭제만 소유자. 올린 사람은 실제 계정으로 기록된다.
+- 변경 로그 `GET /api/audit`(`actor`, `login_id`, `action`, `document_id`, 커서, 최근 순), 계정 사건 5종 기록. 고치거나 지우는 주소는 없고 DB 트리거도 그대로다.
+- 휴지통 `GET /api/trash`, `POST /api/trash/{id}/restore`(카테고리가 합쳐졌거나 지워졌으면 합친 곳, 가까운 위 카테고리, 미분류 순서로 옮기고 응답의 `restore_detail` 에 적는다. `reindex`(all) 작업을 다시 넣는다), `DELETE /api/trash/{id}`(소유자만, 원본 파일 삭제, 변경 로그에는 제목이 남는다).
+- `GET /api/documents?category_id=&include_descendants=true`.
+- 마이그레이션 `0010_sessions`(down_revision `0001`).
+
+### 확인한 것
+
+`GA_LANE=accounts scripts/test.sh unit`(459 통과), `lint`(4 계약 모두 유지), `integration`(78 통과: 저장소, 마이그레이션, PostgreSQL 위 accounts 모드 앱 전체). 가짜 저장소 위의 앱 전체 시험은 두 모드 모두 한다(single_owner 가 이전과 같게 동작하는지 포함).
+
+### 남은 것 / 알아 둘 것
+
+- 화면과 진짜 서버를 이어서 눈으로 확인하지는 않았다(`docker compose up` 을 하지 않았다).
+- 계정 정지·삭제·비밀번호 변경/초기화(FR56~58), 변경 로그의 기간 필터는 범위 밖이라 넣지 않았다.
+- 복구할 때 카테고리가 바뀌어도 버전 기록은 새로 쌓지 않는다.
+
 ## 버전 되돌리기·논문 주소·관련 자료·백업 (feature/versions-papers-related-backup, 2026-11-30)
 
 ### 한 것
