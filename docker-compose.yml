@@ -1,0 +1,81 @@
+# 은하 보관함. 실행: docker compose up -d --build
+# 프로젝트 이름을 직접 적는다. 폴더 이름("기말 과제")에서는 이름을 만들 수 없다(설계 §2.4).
+name: galaxy-archive
+
+x-app: &app
+  build:
+    context: .
+    target: runtime
+  image: galaxy-archive-app
+  restart: unless-stopped
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: galaxy
+      POSTGRES_DB: galaxy
+      # 이 컴퓨터 안에서만 쓰는 값이다. 데이터베이스 포트는 바깥에 열지 않는다.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-galaxy-local}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U galaxy -d galaxy"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    <<: *app
+    # 표를 만든 뒤 서버를 켠다.
+    command: ["sh", "-c", "python -m app.adapters.inbound.cli migrate && exec python -m app.adapters.inbound.http"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-galaxy-local}
+      OWNER_LOGIN_ID: ${OWNER_LOGIN_ID:-owner}
+      API_PUBLIC_PORT: ${API_PUBLIC_PORT:-8000}
+      DEV_ALLOWED_ORIGINS: ${DEV_ALLOWED_ORIGINS:-}
+      # CLAUDE_CODE_OAUTH_TOKEN 은 api 에 넣지 않는다 (설계 §6.1).
+    ports:
+      # 이 컴퓨터에서만 접속할 수 있다 (설계 §2.3)
+      - "127.0.0.1:${API_PUBLIC_PORT:-8000}:8000"
+    volumes:
+      - originals:/data/originals
+      - models:/data/models
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen(u.Request('http://127.0.0.1:8000/api/health', headers={'Host': '127.0.0.1:${API_PUBLIC_PORT:-8000}'}), timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 40s
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "app.adapters.inbound.worker"]
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-galaxy-local}
+      OWNER_LOGIN_ID: ${OWNER_LOGIN_ID:-owner}
+      # Claude 구독 로그인 토큰은 worker 에만 넣는다. .env 가 없으면 빈 값이고, 그러면 AI 일은 기다린다.
+      CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}
+    volumes:
+      - originals:/data/originals
+      - models:/data/models
+      - claude-home:/home/app/.claude
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,sys,time; sys.exit(0 if time.time()-os.path.getmtime('/tmp/worker-ready')<150 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+volumes:
+  db-data:
+  originals:
+  models:
+  claude-home:

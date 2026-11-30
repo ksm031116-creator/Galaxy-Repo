@@ -1,0 +1,13 @@
+.git
+.claude
+.env
+.env.*
+samples
+docs
+data
+backups
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+frontend/dist
+*.md
