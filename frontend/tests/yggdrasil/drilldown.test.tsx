@@ -1,6 +1,6 @@
 // Yggdrasil Diff 에서 큰 가지 이름표를 눌러 카테고리로 들어가기와 길 표시(FR118). 카테고리 고르기(select)와 같은 상태다.
 import "./slow";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,6 +13,11 @@ import { makeFake } from "../helpers";
 const RECT = { left: 0, top: 0, width: 800, height: 600, right: 800, bottom: 600, x: 0, y: 0, toJSON: () => ({}) };
 
 beforeEach(() => {
+  try {
+    window.localStorage.clear();
+  } catch {
+    // 저장소가 없어도 시험은 돈다
+  }
   const ctx = new Proxy({}, { get: (_t, p) => (p === "createRadialGradient" ? () => ({ addColorStop() {} }) : () => {}), set: () => true });
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
   vi.spyOn(HTMLCanvasElement.prototype, "getBoundingClientRect").mockReturnValue(RECT as DOMRect);
@@ -77,6 +82,20 @@ describe("Yggdrasil drill-down", () => {
     await userEvent.selectOptions(screen.getByLabelText(ko.yggdrasil.log.filterCategory), "");
     await waitFor(() => expect(within(trail()).getByText(ko.categoryTrail.all)).toHaveAttribute("aria-current", "page"));
     expect(screen.getByTestId("loc").textContent).not.toContain("category=");
+  });
+
+  it("범례를 접어도 이름표로 들어가고, 다시 열어도 범례는 접힌 채다", async () => {
+    const { api, research } = seed();
+    renderPage(api);
+    await screen.findByTestId("ygg-canvas");
+    await userEvent.click(screen.getByRole("button", { name: ko.legendToggle.collapse }));
+    expect(screen.queryByRole("list", { name: ko.yggdrasil.legend.title })).toBeNull();
+    await userEvent.click(await screen.findByRole("button", { name: ko.yggdrasil.tree.enterCategory.replace("{{name}}", "연구") }));
+    await waitFor(() => expect(treeCalls(api)).toContainEqual({ category_id: research.id }));
+    cleanup();
+    renderPage(api);
+    await screen.findByTestId("ygg-canvas");
+    expect(screen.getByRole("button", { name: ko.legendToggle.expand })).toHaveAttribute("aria-expanded", "false");
   });
 
   it("a leaf category shows one branch with its documents", async () => {
