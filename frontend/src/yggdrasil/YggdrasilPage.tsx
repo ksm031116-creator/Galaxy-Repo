@@ -1,5 +1,5 @@
 // Yggdrasil Diff 화면: 나무(그림) + 변경 목록 + 차이 칸. 선택(자료·변경)은 이 화면 하나가 쥐고 주소(?doc=&commit=)와 맞춘다.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Info } from "lucide-react";
@@ -177,6 +177,18 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
   const partial = !!tree.data && tree.data.shown_documents < tree.data.total_documents;
   // 들어가기(FR118): 큰 가지 이름표와 길 표시는 카테고리 고르기(select)와 같은 상태를 바꾼다
   const enter = (id: number | null) => changeFilters({ ...filters, categoryId: id });
+  // 첫 화면의 가지 버튼(키보드 포커스)에서 들어가면 버튼이 사라져 포커스가 body 로 떨어지므로, 들어간 뒤 길 표시의 지금 위치로 옮긴다
+  const treebox = useRef<HTMLDivElement>(null);
+  const focusTrail = useRef(false);
+  const enterFromOverview = (id: number) => {
+    focusTrail.current = !!(document.activeElement instanceof HTMLElement && document.activeElement.closest(".ygg-ovw-hit"));
+    enter(id);
+  };
+  useEffect(() => {
+    if (!focusTrail.current || categoryId === null) return;
+    focusTrail.current = false;
+    treebox.current?.querySelector<HTMLElement>('.ygg-trail [aria-current="page"]')?.focus();
+  }, [categoryId]);
   const trail = useMemo(() => {
     const items = categoryList.data?.items ?? [];
     const known = categoryId === null || items.some((c) => c.id === categoryId);
@@ -205,7 +217,7 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
       )}
 
       <div className="ygg-grid">
-          <div className="ygg-treebox">
+          <div ref={treebox} className="ygg-treebox">
             <CategoryTrail items={trail} onSelect={enter} className="ygg-trail" />
             {atTop ? (
               <>
@@ -220,7 +232,7 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
                 )}
                 {overviewCats && overviewCats.length > 0 && (
                   <>
-                    <OverviewCanvas categories={overviewCats} onEnterCategory={(id) => enter(id)} reducedMotion={reduced} />
+                    <OverviewCanvas categories={overviewCats} onEnterCategory={enterFromOverview} reducedMotion={reduced} />
                     <p className="ygg-overview-hint">{t("yggdrasil.overview.hint")}</p>
                   </>
                 )}
