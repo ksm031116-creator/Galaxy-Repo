@@ -133,3 +133,13 @@ describe("Yggdrasil page tree filter", () => {
     expect(en.yggdrasil.partial).toMatch(/most changes/);
   });
 });
+
+describe("나무에 한 번에 그리는 자료 수", () => {
+  it("화면은 자료를 80개까지만 청한다: 200개를 한 화면에 그리면 가지가 빽빽해 읽을 수 없다(소유자 지적 12-01)", async () => {
+    const { TREE_MAX_DOCUMENTS, treeQuery } = await import("../../src/yggdrasil/core/treeQuery");
+    expect(TREE_MAX_DOCUMENTS).toBe(80);
+    expect(treeQuery(null)).toEqual({ max_documents: 80 });
+    expect(treeQuery(7)).toEqual({ category_id: 7, max_documents: 80 });
+  });
+});
+
