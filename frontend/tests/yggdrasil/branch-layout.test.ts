@@ -120,9 +120,12 @@ describe("layoutBranch: 곁가지 모양", () => {
     ["곁가지 13개", Array.from({ length: 13 }, (_, i) => (i % 3 === 0 ? { docs: 2, sub: 3 } : { docs: 1 + (i % 5) }))],
   ] as Array<[string, KidSpec[]]>)("%s: 겹침·처짐 없음", (_name, kids) => {
     const { scene, tree } = world(kids, 2);
-    const l = layoutBranch(scene, tree);
-    expectClean(l);
-    expect(l.boughs).toHaveLength(kids.length);
+    // 화면은 원가지를 굵게(girth), 이름표를 크게(unit) 다시 놓기도 한다: 그때도
+    for (const opts of [{}, { girth: 40, unit: 2 }, { girth: 70, unit: 3 }]) {
+      const l = layoutBranch(scene, tree, opts);
+      expectClean(l);
+      expect(l.boughs).toHaveLength(kids.length);
+    }
   });
 
   it("구슬은 더 들어갈 곳이 있는 곁가지에만, 마디는 마지막 단계 곁가지와 X 에 바로 든 자료에만", () => {
@@ -164,12 +167,14 @@ describe("layoutBranch: 마지막 단계(곁가지 없이 큰 마디)", () => {
     const { scene, tree } = world([], n, [1, 40]);
     expect(scene.final).toBe(true);
     expect(sceneQuery(scene)).toEqual({ direct_category_ids: [1], max_per_category: 80 });
-    const l = layoutBranch(scene, tree);
-    expect(l.final).toBe(true);
-    expect(l.boughs).toEqual([]);
-    expect(l.branches).toHaveLength(n);
-    expect(l.branches.every((b) => !b.small)).toBe(true);
-    expectClean(l);
+    for (const opts of [{}, { girth: 60, unit: 2.5 }]) {
+      const l = layoutBranch(scene, tree, opts);
+      expect(l.final).toBe(true);
+      expect(l.boughs).toEqual([]);
+      expect(l.branches).toHaveLength(n);
+      expect(l.branches.every((b) => !b.small)).toBe(true);
+      expectClean(l);
+    }
   });
 });
 
