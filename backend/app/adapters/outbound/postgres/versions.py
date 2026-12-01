@@ -1,6 +1,8 @@
 """버전 읽기 저장소(FR71). 쌓는 일은 PgDocumentVersionRepository.add_snapshot 이 한다."""
 from psycopg.rows import dict_row
 
+from app.adapters.outbound.postgres.snapshot_bodies import SnapshotBodies
+
 _SELECT = (
     "SELECT v.version_no, v.snapshot, v.changed_by_kind, v.changed_by, v.change_set_id, v.created_at, "
     "a.login_id AS changed_by_login FROM document_versions v LEFT JOIN accounts a ON a.id = v.changed_by "
@@ -17,11 +19,18 @@ class PgVersionReadRepository:
         cur.execute(sql, params)
         return cur
 
+    def _hydrated(self, rows: list[dict]) -> list[dict]:
+        bodies = SnapshotBodies(self._c)
+        for row in rows:
+            row["snapshot"] = bodies.hydrate(row["snapshot"])
+        return rows
+
     def list(self, doc_id: int) -> list[dict]:
-        return self._q(_SELECT + " ORDER BY v.version_no DESC", (doc_id,)).fetchall()
+        return self._hydrated(self._q(_SELECT + " ORDER BY v.version_no DESC", (doc_id,)).fetchall())
 
     def get(self, doc_id: int, version_no: int) -> dict | None:
-        return self._q(_SELECT + " AND v.version_no = %s", (doc_id, version_no)).fetchone()
+        rows = self._hydrated(self._q(_SELECT + " AND v.version_no = %s", (doc_id, version_no)).fetchall())
+        return rows[0] if rows else None
 
     def uncategorized_id(self) -> int | None:
         row = self._q("SELECT id FROM categories WHERE description = 'uncategorized' AND created_by_kind = 'system' "
