@@ -12,7 +12,7 @@ LANGUAGES = {
     "kt": "kotlin", "c": "c", "h": "c", "cpp": "cpp", "cs": "csharp", "go": "go", "rs": "rust", "rb": "ruby",
     "php": "php", "swift": "swift", "sql": "sql", "sh": "bash", "ps1": "powershell", "json": "json",
     "yaml": "yaml", "yml": "yaml", "toml": "toml", "ini": "ini", "xml": "xml", "html": "html", "css": "css",
-    "scss": "scss", "ipynb": "python",
+    "scss": "scss", "ipynb": "python", "log": "log",
 }
 
 

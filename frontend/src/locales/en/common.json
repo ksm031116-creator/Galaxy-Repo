@@ -76,7 +76,7 @@
     "network": "Cannot reach the server.",
     "upload": {
       "empty": "The file is empty, so it was not accepted.",
-      "too_large": "The file is too large. Up to 100MB per file."
+      "too_large": "The file is too large. Up to 200MB per file."
     },
     "url": {
       "invalid": "The address is not valid. Enter an address starting with http:// or https://.",
@@ -212,7 +212,7 @@
     "searchHint": "Press / to jump here",
     "drop": {
       "title": "Drop files here",
-      "formats": "PDF, HWP, Word, Markdown, text, code files (.py .js .ts .json, ...)",
+      "formats": "PDF, HWP, Word, PowerPoint, Excel, Markdown, text, code and log files (.py .js .ts .json .log, ...)",
       "pick": "Choose files",
       "pickLabel": "Choose files to upload",
       "overlay": "Drop to add",
@@ -897,7 +897,7 @@
       "done": "New version uploaded. Processing it now.",
       "unchanged": "This file is identical to the current version, so no new version was made.",
       "duplicate": "This file has the same content as another document, so it was not uploaded.",
-      "tooLarge": "The file is too large. Up to 100 MB per file."
+      "tooLarge": "The file is too large. Up to 200 MB per file."
     },
     "branchLink": "See this document's branch in Yggdrasil Diff",
     "code": {

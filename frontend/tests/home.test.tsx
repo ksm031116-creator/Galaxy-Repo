@@ -13,7 +13,7 @@ describe("HomePage upload", () => {
     renderApp(api);
 
     const input = await screen.findByLabelText(ko.home.drop.pickLabel);
-    await userEvent.upload(input, [file("new.pdf", 7), file("dup.pdf", 5), file("gone.pdf", 6), file("empty.pdf", 0), file("huge.pdf", 101 * 1024 * 1024)]);
+    await userEvent.upload(input, [file("new.pdf", 7), file("dup.pdf", 5), file("gone.pdf", 6), file("empty.pdf", 0), file("huge.pdf", 201 * 1024 * 1024)]);
 
     const list = await screen.findByRole("list", { name: ko.home.drop.listLabel });
     // 한 번에 5개를 올렸고 화면은 최근 5개를 보여 준다

@@ -2,6 +2,17 @@
 
 단계가 끝날 때마다 한 것, 확인한 것, 남은 것을 적는다. 새 기록은 위에 쌓는다.
 
+## 새 파일 형식과 200MB 한도 (feature/import-formats, 2026-12-01)
+
+### 한 것
+- `.pptx`(슬라이드별 제목·글·표·발표자 노트), `.xlsx`(시트별 표, 200행×30열, 수식은 저장된 값, 날짜는 YYYY-MM-DD), `.log`(코드 파일 길)를 받는다(FR110~FR112). 올리기 한도 100MB -> 200MB(FR113).
+- pptx/xlsx 는 표준 라이브러리 `zipfile`+`xml.etree`로 글이 든 XML 항목만 읽는다. 의존성 변경 없음.
+- ZIP 폭탄 검사: pptx/xlsx 는 XML 항목 합계 50MB(`ZIP_MAX_XML_BYTES`)로 막고, 미디어는 세지 않는다. docx/hwpx 는 기존 전체 200MB 합계 그대로.
+- 암호 건 pptx/xlsx(OLE 서명)는 `convert.encrypted`, 깨진 ZIP은 `convert.corrupt`.
+
+### 남은 것
+- 실제 107MB·137MB 발표 자료로 한 변환은 이 환경에서 확인하지 못했다(시험은 더미 230MB 영상 항목으로 확인).
+
 ## Yggdrasil Diff 합치기와 실제 서버 확인 (본줄기, 2026-12-01)
 
 ### 한 것
