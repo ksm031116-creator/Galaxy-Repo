@@ -209,6 +209,8 @@ export interface PlanItem {
   wt: number;
   /** 가지(곁가지·묶음)면 크게, 자료 잔가지면 작게 꺾인다 */
   limb: boolean;
+  /** 이름 없는 묶음: 각도에 번호에서 정해지는 흔들림을 더 크게 준다(빗살처럼 같은 각도로 서지 않게) */
+  wild?: boolean;
 }
 interface PlanStep {
   /** 옆 가지 방향 */
@@ -233,7 +235,7 @@ export function planKids(items: PlanItem[], h0: number, lo: number, hi: number, 
       break;
     }
     rem -= c.wt;
-    const TH = (c.limb ? LIMB_ANGLE : TWIG_ANGLE) * DEG * (0.85 + 0.3 * hash01(c.uid * 7 + 1, 2));
+    const TH = (c.limb ? LIMB_ANGLE : TWIG_ANGLE) * DEG * (c.wild ? 0.6 + 0.8 * hash01(c.uid * 7 + 1, 2) : 0.85 + 0.3 * hash01(c.uid * 7 + 1, 2));
     const f = clamp(rem / Math.max(1e-9, c.wt + rem), 0.45, 0.92);
     const aLat = TH * f;
     const aLead = (TH - aLat) * 0.7; // 이어지는 가지는 조금만 꺾여 원가지가 들어온 방향(가로로 넓게)을 오래 지킨다
@@ -628,7 +630,7 @@ function build(spec: Spec, h: number, lo: number, hi: number, cx: Ctx, baseW: nu
 }
 
 /** 곁가지·묶음은 갈라지는 자리의 원가지 굵기의 이만큼에서 시작한다 */
-const KID_GIRTH = 0.55;
+const KID_GIRTH = 0.47;
 
 function limbLineWidth(node: LimbSpec, wt: number): number {
   return node.role === "chunk" ? chunkWidth(wt) : boughWidth(wt);
@@ -640,7 +642,7 @@ function buildLimb(node: LimbSpec, h0: number, lo: number, hi: number, cx: Ctx, 
   const sc = baseW / limbLineWidth(node, node.wt);
   const widthAt = (wt: number) => limbLineWidth(node, wt) * sc;
   const plan = planKids(
-    kids.map((c) => ({ uid: c.uid, wt: c.wt, limb: c.kind !== "leaf" })),
+    kids.map((c) => ({ uid: c.uid, wt: c.wt, limb: c.kind !== "leaf", wild: c.kind === "limb" && c.role === "chunk" })),
     h0,
     lo,
     hi,
@@ -690,7 +692,7 @@ function buildLimb(node: LimbSpec, h0: number, lo: number, hi: number, cx: Ctx, 
     merge(rest, child);
   }
   const shape = rest ?? emptyShape();
-  const base = node.role === "root" ? (even > 0 ? Math.max(TRUNK_BASE, (0.3 / 0.7) * forks) : TRUNK_BASE) : node.role === "bough" ? 34 + 6 * Math.sqrt(node.docs) : 16 + 4 * Math.sqrt(node.docs);
+  const base = node.role === "root" ? (even > 0 ? Math.max(TRUNK_BASE, (0.3 / 0.7) * forks) : TRUNK_BASE) : node.role === "bough" ? 34 + 6 * Math.sqrt(node.docs) : (16 + 4 * Math.sqrt(node.docs)) * (0.6 + 0.9 * hash01(node.uid, 31));
   const bx = ux(h0) * base;
   const by = uy(h0) * base;
   translate(shape, bx, by);
