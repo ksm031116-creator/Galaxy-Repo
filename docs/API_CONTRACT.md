@@ -405,3 +405,101 @@
 문서의 `status_detail` 이유 코드: `ai.no_token|quota|login_failed|member_disabled`, `convert.unsupported|timeout|failed|encrypted|corrupt|encoding|error|memory|scanned|short|hwp_failed|hwpx_failed|archive_too_large`,
 `fetch.failed|blocked|empty|timeout|too_large`, `paper.no_open_access|not_found|pdf_too_large|source_unavailable|rate_limited`. 화면은 모두 문장으로 바꾼다(한국어·영어).
 
+## Yggdrasil Diff (FR100~FR109)
+
+| 요청 | 설명 | 응답 |
+|---|---|---|
+| `GET /api/yggdrasil/tree` | 나무를 그릴 자료. 쿼리 `limit_per_document`(기본 30, 최대 100), `max_documents`(기본 200) | 200 Tree |
+| `GET /api/yggdrasil/log` | 변경 목록(최근 것부터). 쿼리 `document_id`, `category_id`, `actor`(`user`·`ai`·`system`), `limit`(기본 50), `cursor` | 200 `{ "items": [Commit], "next_cursor": null }` |
+| `GET /api/yggdrasil/diff` | 두 변경 사이의 차이. 쿼리 `document_id`, `to`(커밋 번호), `from`(생략하면 `to`의 바로 앞) | 200 Diff / 404 `commit.not_found` |
+| `GET /api/yggdrasil/storage` | 저장 공간 | 200 Storage |
+| `POST /api/documents/{id}/revisions` | 고친 파일을 새 버전으로 올리기. 폼 필드 `file` | 200 DocumentDetail / 409 `revision.unchanged` / 409 `document.duplicate`(다른 자료와 내용이 같음) / 413 `upload.too_large` |
+| `GET /api/documents/{id}/revisions/{commit_id}/original` | 그 변경 시점의 원본 파일 | 파일 / 404 `commit.not_found`, `revision.no_original` |
+
+**Commit**
+
+```json
+{
+  "id": "a1b2c3d",
+  "document_id": 12,
+  "document_title": "브랜드 리뉴얼 사례 모음",
+  "seq": 3,
+  "version_no": 2,
+  "is_head": false,
+  "at": "2026-12-01T01:23:45Z",
+  "actor": { "kind": "user", "login_id": "owner" },
+  "action": "edited",
+  "fields": ["title", "body_markdown"],
+  "added_lines": 2,
+  "removed_lines": 1,
+  "has_original": true
+}
+```
+
+- `seq`는 그 자료 안에서의 순서(1부터, 오래된 것이 1). `version_no`는 그 변경 직전 모습을 담은 버전 번호이고 처음 넣은 변경(`created`)은 `null`이다. 되돌리기에는 `version_no`를 쓴다(`POST /api/documents/{id}/versions/{version_no}/restore`).
+- `action`: `created` | `edited` | `analyzed` | `revision_uploaded` | `restored` | `reverted`
+- `fields`: `title` | `summary` | `keywords` | `category` | `body_markdown` | `original`
+- `added_lines`, `removed_lines`는 본문 기준이다. 본문이 안 바뀌었으면 둘 다 0이다.
+
+**Tree**
+
+```json
+{
+  "generated_at": "2026-12-01T01:30:00Z",
+  "total_documents": 132,
+  "shown_documents": 132,
+  "branches": [
+    {
+      "category": { "id": 3, "name": "마케팅", "color_index": 2 },
+      "documents": [
+        { "document": { "id": 12, "title": "브랜드 리뉴얼 사례 모음", "kind": "file", "category_path": ["마케팅", "브랜딩 사례"] }, "total_commits": 5, "commits": [ ] }
+      ]
+    }
+  ],
+  "storage": { }
+}
+```
+
+- `branches`는 맨 위 카테고리별이다(아래 카테고리의 자료도 그 가지에 든다). "미분류"도 가지 하나다.
+- 자료 안의 `commits`는 오래된 것부터다. `limit_per_document`를 넘으면 최근 것만 주고 `total_commits`로 전체 수를 알린다.
+- `storage`는 아래 Storage와 같다.
+
+**Diff**
+
+```json
+{
+  "document_id": 12,
+  "from": { },
+  "to": { },
+  "fields": [ { "field": "title", "before": "옛 제목", "after": "새 제목" } ],
+  "body": {
+    "comparable": true,
+    "added": 2,
+    "removed": 1,
+    "truncated": false,
+    "hunks": [
+      { "old_start": 10, "old_lines": 7, "new_start": 10, "new_lines": 8,
+        "lines": [ { "op": " ", "old_no": 10, "new_no": 10, "text": "그대로인 줄" }, { "op": "-", "old_no": 11, "new_no": null, "text": "지워진 줄" }, { "op": "+", "old_no": null, "new_no": 11, "text": "더해진 줄" } ] }
+    ]
+  }
+}
+```
+
+- `from`과 `to`는 Commit이다. 처음 넣은 변경의 차이는 `from`이 `null`이고 본문 전체가 더해진 줄로 온다.
+- `op`: `" "`(그대로) | `"-"`(지워짐) | `"+"`(더해짐). 그대로인 줄은 바뀐 곳 앞뒤 3줄만 온다.
+- 비교할 글이 없으면 `comparable`이 `false`이고 `hunks`는 빈 목록이다. 5,000줄을 넘으면 잘라서 주고 `truncated`가 `true`다.
+
+**Storage**
+
+```json
+{ "objects": 240, "full_objects": 31, "delta_objects": 209, "raw_bytes": 5242880, "stored_bytes": 734003, "saved_ratio": 0.86, "deduplicated": 17, "originals": { "files": 132, "bytes": 88080384 } }
+```
+
+- `raw_bytes`는 모든 버전을 전체본으로 따로 저장했을 때의 크기, `stored_bytes`는 실제 저장 크기다. `saved_ratio` = 1 − stored/raw. `deduplicated`는 내용이 같아서 새로 저장하지 않은 횟수다.
+
+## 작업 종류 보충 2
+
+| 종류 | 줄 | 누가 넣는가 | 하는 일 |
+|---|---|---|---|
+| `gc_objects` | ingest | 휴지통 비우기 뒤, 하루 한 번 | 아무도 쓰지 않는 객체 지우기 |
+
