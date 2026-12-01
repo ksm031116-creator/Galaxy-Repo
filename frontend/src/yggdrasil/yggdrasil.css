@@ -27,7 +27,10 @@
 .ygg-ovw-hit { position: absolute; z-index: 4; padding: 0; background: transparent; border: 0; border-radius: 999px; cursor: zoom-in; }
 .ygg-ovw-hit:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .ygg-overview-hint { position: absolute; left: 10px; bottom: 10px; z-index: 6; max-width: calc(100% - 270px); padding: 4px 10px; font-size: 12px; color: #cfeefa; background: rgb(3 6 10 / 0.7); border: 1px solid rgb(160 220 255 / 0.14); border-radius: var(--radius-md); }
-@media (max-width: 640px) { .ygg-overview-hint { bottom: auto; top: 10px; left: auto; right: 10px; max-width: calc(100% - 20px); } }
+/* 나무 칸이 좁으면(칸 너비 기준) 안내를 길 표시 아래로 올린다 */
+.ygg-treebox { container-type: inline-size; }
+@container (max-width: 560px) { .ygg-overview-hint { bottom: auto; top: 46px; max-width: calc(100% - 20px); } }
+@media (max-width: 640px) { .ygg-overview-hint { bottom: auto; top: 88px; max-width: calc(100% - 20px); } }
 .ygg-tip { position: absolute; z-index: 5; max-width: 320px; padding: 4px 8px; font-size: 12px; color: var(--text-1); background: var(--bg-2); border: 1px solid var(--border); border-radius: var(--radius-sm); pointer-events: none; box-shadow: var(--shadow-md); }
 .ygg-zoom { position: absolute; right: 10px; top: 10px; display: flex; gap: 6px; z-index: 6; }
 .ygg-legend { position: absolute; left: 10px; bottom: 10px; z-index: 6; display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; font-size: 12px; color: var(--text-2); background: rgb(3 6 10 / 0.7); border: 1px solid rgb(160 220 255 / 0.14); border-radius: var(--radius-md); }

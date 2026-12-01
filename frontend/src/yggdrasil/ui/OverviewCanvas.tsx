@@ -24,7 +24,8 @@ interface View {
 
 function viewOf(L: OverviewLayout, w: number, h: number): View {
   const k = Math.min(w / L.width, h / L.height);
-  return { k, ox: (w - L.width * k) / 2, oy: (h - L.height * k) / 2 };
+  // 좁은 칸에서는 나무를 위쪽(길 표시·안내 아래)에 붙여 아래의 저장 공간 카드와 덜 겹치게 한다
+  return { k, ox: (w - L.width * k) / 2, oy: Math.min((h - L.height * k) / 2, 76) };
 }
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);

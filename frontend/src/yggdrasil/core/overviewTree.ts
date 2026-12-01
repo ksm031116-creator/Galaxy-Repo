@@ -487,7 +487,9 @@ export function layoutOverview(categories: YggOverviewCategory[], box: { width: 
     .sort((a, b) => b.t.commits - a.t.commits || a.ti - b.ti)
     .forEach(({ t, ti }) => {
       const b = t.bough;
-      const p = b ? cub(b, 0.42) : t.focus;
+      // 맨 위가 둘 이하면 그림대로 큰 가지 위(0.42). 셋 이상이면 큰 가지가 줄기 가까이에서 갈라져 이름표가 한데 몰리므로
+      // 그 가지의 구슬들 쪽으로 절반쯤 내보내 어느 가지의 이름인지 보이게 한다
+      const p: P = !b ? t.focus : tops.length <= 2 ? cub(b, 0.42) : [b.A[0] + (t.focus[0] - b.A[0]) * 0.5, b.A[1] + (t.focus[1] - b.A[1]) * 0.5];
       const side = p[0] < T[0] ? -1 : 1;
       const name = t.name.length > 16 ? `${t.name.slice(0, 15)}…` : t.name;
       const count = fmt(t.commits);
