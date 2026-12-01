@@ -1,7 +1,7 @@
 """diff_stats table and document_texts.body_hash (Yggdrasil at scale)
 
 Revision ID: 0016
-Revises: 0014 (0015_category_root 가 합쳐지면 그 뒤에 잇는다 — 아래 down_revision 한 줄)
+Revises: 0015_category_root
 
 - `diff_stats`: (old body hash, new body hash, unfence code?) -> (added lines, removed lines).
   The first change of a document uses old_hash = ''. Same pair = counted once.
@@ -12,7 +12,7 @@ Revises: 0014 (0015_category_root 가 합쳐지면 그 뒤에 잇는다 — 아�
 from alembic import op
 
 revision = "0016"
-down_revision = "0014"
+down_revision = "0015_category_root"
 branch_labels = None
 depends_on = None
 
