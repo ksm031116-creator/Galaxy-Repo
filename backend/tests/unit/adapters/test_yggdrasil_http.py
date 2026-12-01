@@ -15,8 +15,10 @@ from tests.unit.fakes import FakeBlobs
 
 
 class Queries:
-    def tree(self, limit_per_document=None, max_documents=None):
-        return {"tree": [limit_per_document, max_documents]}
+    def tree(self, limit_per_document=None, max_documents=None, category_id=None):
+        if category_id == 404:
+            raise AppError("category.not_found")
+        return {"tree": [limit_per_document, max_documents], "category_id": category_id}
 
     def log(self, document_id=None, category_id=None, actor=None, limit=None, cursor=None):
         if cursor == "bad":
@@ -79,7 +81,10 @@ def test_unauthenticated_requests_get_401_in_accounts_mode(tmp_path, method, pat
 
 def test_reads_pass_arguments_through(tmp_path):
     c = make_client(tmp_path, "single_owner")
-    assert c.get("/api/yggdrasil/tree?limit_per_document=5&max_documents=9", headers=BASE).json() == {"tree": [5, 9]}
+    assert c.get("/api/yggdrasil/tree?limit_per_document=5&max_documents=9", headers=BASE).json() == {
+        "tree": [5, 9], "category_id": None}
+    assert c.get("/api/yggdrasil/tree?category_id=4", headers=BASE).json()["category_id"] == 4
+    assert c.get("/api/yggdrasil/tree?category_id=404", headers=BASE).status_code == 404
     assert c.get("/api/yggdrasil/log?document_id=3&category_id=2&actor=ai&limit=7", headers=BASE).json()["args"] == [3, 2, "ai", 7]
     assert c.get("/api/yggdrasil/diff?document_id=3&to=aaa&from=bbb", headers=BASE).json() == {
         "document_id": 3, "to": "aaa", "from": "bbb"}
