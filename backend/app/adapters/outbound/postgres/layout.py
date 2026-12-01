@@ -28,8 +28,10 @@ class PgLayoutStore:
 
     def placed_stars(self) -> list[StarInput]:
         rows = self._conn.execute(
-            "SELECT s.document_id, d.category_id, d.doc_embedding::text FROM star_positions s"
-            " JOIN documents d ON d.id = s.document_id ORDER BY s.document_id"
+            # 이미 자리가 있는 별에 더해, AI 정리 없이 끝난 자료(가져오기의 analyze=false)도 자리를 받는다
+            "SELECT d.id, d.category_id, d.doc_embedding::text FROM documents d"
+            " LEFT JOIN star_positions s ON s.document_id = d.id"
+            " WHERE s.document_id IS NOT NULL OR (d.deleted_at IS NULL AND d.status = 'done') ORDER BY d.id"
         ).fetchall()
         return [StarInput(r[0], r[1], _floats(r[2])) for r in rows]
 
@@ -47,5 +49,7 @@ class PgLayoutStore:
                 (p.slot_index, p.center[0], p.center[1], p.center[2], cid))
         for doc_id, (x, y, z) in stars.items():
             self._conn.execute(
-                "UPDATE star_positions SET x = %s, y = %s, z = %s, layout_version = %s WHERE document_id = %s",
-                (x, y, z, layout_version, doc_id))
+                "INSERT INTO star_positions (document_id, x, y, z, layout_version) VALUES (%s, %s, %s, %s, %s)"
+                " ON CONFLICT (document_id) DO UPDATE SET x = EXCLUDED.x, y = EXCLUDED.y, z = EXCLUDED.z,"
+                " layout_version = EXCLUDED.layout_version",
+                (doc_id, x, y, z, layout_version))

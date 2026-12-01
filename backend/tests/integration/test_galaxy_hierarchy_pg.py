@@ -78,6 +78,8 @@ def test_pending_ring_sits_outside_the_whole_galaxy(own_db_url):
         c.execute("UPDATE star_positions SET x = 5000 WHERE document_id IN"
                   " (SELECT id FROM documents WHERE category_id = %s)", (big,))
         _docs(c, uncategorized_id(c), 3, with_star=False)
+        # 아직 정리 중인 자료만 "처리 중"이다. 정리 없이 끝난(done) 자료는 자기 카테고리 안에 놓인다.
+        c.execute("UPDATE documents SET status = 'analyzing' WHERE id NOT IN (SELECT document_id FROM star_positions)")
         c.commit()
     g = GalaxyQueries(_factory(own_db_url)).get()
     cats = {c["id"]: c for c in g["categories"]}
