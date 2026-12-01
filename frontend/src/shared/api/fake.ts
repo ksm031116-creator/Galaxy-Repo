@@ -1,5 +1,6 @@
 import { ApiError } from "./client";
 import { validateSettings } from "../settings";
+import { bodyDiff, byteLength, shortHash, splitLines } from "./fakeYgg";
 import type {
   AccountItem,
   AccountStatus,
@@ -14,7 +15,18 @@ import type {
   ChangeSet,
   ChangeSetKind,
   ChangeSetList,
+  Commit,
+  CommitAction,
+  CommitField,
   Credentials,
+  YggDiff,
+  YggDiffQuery,
+  YggLog,
+  YggLogQuery,
+  YggStorage,
+  YggTree,
+  YggTreeBranch,
+  YggTreeQuery,
   PaperInfo,
   RelatedItem,
   UsageResponse,
@@ -81,6 +93,15 @@ export interface FakeUsage {
   week: number;
 }
 
+/** 변경(커밋) 하나와 그 변경 직후의 모습 */
+interface FakeCommit {
+  commit: Omit<Commit, "document_title" | "is_head">;
+  state: { title: string; summary: string | null; keywords: string[]; category: string; body: string };
+  order: number;
+  /** 이 변경에서 "원본"으로 보관한 파일 */
+  original: { name: string; size: number } | null;
+}
+
 type Who = { kind: ActorKind; login_id: string | null };
 
 /** 로그인 없이도 부를 수 있는 요청(health 는 Api 에 없다) */
@@ -109,6 +130,11 @@ export class FakeApi implements Api {
   /** 로그인 아이디별 토큰 사용량(시험이 값을 넣는다) */
   usage: Record<string, FakeUsage> = {};
   backups: BackupItem[] = [];
+  /** 자료별 변경(커밋) 기록(오래된 것부터). 시험이 직접 만지지 않고 서버 동작으로만 쌓인다 */
+  commitLog = new Map<number, FakeCommit[]>();
+  private commitOrder = 0;
+  private deduplicated = 0;
+  private docFingerprint = new Map<number, string>();
   private nextChangeSetId = 41;
   private nextAuditId = 500;
   private nextAccountId = 1;
@@ -200,6 +226,8 @@ export class FakeApi implements Api {
       ...rest,
     };
     this.documents.unshift(doc);
+    this.pushCommit(doc, "created", { kind: "user", login_id: doc.uploaded_by?.login_id ?? "owner" }, [], null, doc.created_at);
+    if (doc.original_name && doc.size_bytes !== null) this.docFingerprint.set(doc.id, `${doc.original_name}:${doc.size_bytes}`);
     return doc;
   }
 
@@ -252,10 +280,41 @@ export class FakeApi implements Api {
   }
 
   /** 바뀌기 전의 모습을 새 버전으로 남긴다(서버와 같다: 버전 N = N 번째 변경 전의 모습) */
-  private recordVersion(d: DocumentDetail, before: VersionSnapshot, by: Who, changeSetId: number | null): void {
+  private recordVersion(d: DocumentDetail, before: VersionSnapshot, by: Who, changeSetId: number | null, action: CommitAction = "edited", extraFields: CommitField[] = [], original: FakeCommit["original"] = null): void {
     const list = this.versionLog.get(d.id) ?? [];
     list.push({ version: { version_no: list.length + 1, at: new Date().toISOString(), changed_by: by, change_set_id: changeSetId }, snapshot: before });
     this.versionLog.set(d.id, list);
+    const fields = [...this.changedFields(before, d), ...extraFields] as CommitField[];
+    this.pushCommit(d, action, by, [...new Set(fields)], list.length, new Date().toISOString(), before.body_markdown ?? d.body_markdown, original);
+  }
+
+  /** 변경 하나를 기록한다. 번호는 앞 변경 번호와 그 시점의 모습에서 만든다(git 처럼) */
+  private pushCommit(d: DocumentDetail, action: CommitAction, by: Who, fields: CommitField[], versionNo: number | null, at: string, beforeBody: string | null = null, original: FakeCommit["original"] = null): void {
+    const list = this.commitLog.get(d.id) ?? [];
+    const state = { title: d.title, summary: d.summary, keywords: [...d.keywords], category: d.category?.name ?? "", body: d.body_markdown };
+    const prev = list[list.length - 1];
+    const diff = bodyDiff(beforeBody ?? "", d.body_markdown);
+    const bodyChanged = beforeBody === null || beforeBody !== d.body_markdown;
+    const id = shortHash(`${prev?.commit.id ?? ""}|${list.length}|${JSON.stringify(state)}|${action}`);
+    list.push({
+      commit: {
+        id,
+        document_id: d.id,
+        seq: list.length + 1,
+        version_no: versionNo,
+        at,
+        actor: { kind: by.kind, login_id: by.login_id },
+        action,
+        fields: action === "created" ? [] : fields,
+        added_lines: bodyChanged ? diff.added : 0,
+        removed_lines: bodyChanged ? diff.removed : 0,
+        has_original: action === "created" ? d.has_original : original !== null || (prev?.commit.has_original ?? false),
+      },
+      state,
+      order: this.commitOrder++,
+      original: action === "created" && d.original_name ? { name: d.original_name, size: d.size_bytes ?? 0 } : original,
+    });
+    this.commitLog.set(d.id, list);
   }
 
   /** 버전 하나의 바뀐 항목 = 그 버전의 모습과 그다음 모습(다음 버전 또는 지금)의 차이 */
@@ -300,7 +359,7 @@ export class FakeApi implements Api {
       mutate(d);
       d.row_version += 1;
       d.updated_at = new Date().toISOString();
-      this.recordVersion(d, snap, { kind: "ai", login_id: login }, id);
+      this.recordVersion(d, snap, { kind: "ai", login_id: login }, id, kind === "revert" ? "reverted" : "analyzed");
     }
     const cs: FakeChangeSet = {
       id,
@@ -549,7 +608,7 @@ export class FakeApi implements Api {
     if (patch.locks) Object.assign(d.locks, patch.locks);
     d.row_version += 1;
     d.updated_at = new Date().toISOString();
-    if (this.changedFields(before, d).length > 0) this.recordVersion(d, before, this.me(), null);
+    if (this.changedFields(before, d).length > 0) this.recordVersion(d, before, this.me(), null, "edited");
     this.logAudit("document.updated", this.docTarget(d));
     return structuredClone(d);
   }
@@ -816,7 +875,7 @@ export class FakeApi implements Api {
     if (!rec) throw new ApiError(404, "version.not_found");
     const before = this.snapshotOf(d);
     this.applySnapshot(d, rec.snapshot);
-    if (this.changedFields(before, d).length > 0) this.recordVersion(d, before, this.me(), null);
+    if (this.changedFields(before, d).length > 0) this.recordVersion(d, before, this.me(), null, "restored");
     this.logAudit("document.version_restored", this.docTarget(d));
     return { ...structuredClone(d), restore_notes: [] };
   }
@@ -839,7 +898,7 @@ export class FakeApi implements Api {
       if (!d) continue;
       const before = this.snapshotOf(d);
       this.applySnapshot(d, snap);
-      this.recordVersion(d, before, this.me(), null);
+      this.recordVersion(d, before, this.me(), null, "reverted");
     }
     cs.reverted_at = new Date().toISOString();
     this.logAudit("change_set.reverted", null);
@@ -949,6 +1008,178 @@ export class FakeApi implements Api {
     this.record("createBackup");
     this.requireOwner();
     return this.newJob("backup");
+  }
+
+  // ---- Yggdrasil Diff ----
+  private commitView(d: DocumentDetail, c: FakeCommit): Commit {
+    const list = this.commitLog.get(d.id) ?? [];
+    return structuredClone({ ...c.commit, document_title: d.title, is_head: list[list.length - 1] === c });
+  }
+
+  async getYggTree(query: YggTreeQuery = {}): Promise<YggTree> {
+    this.record("getYggTree", query);
+    const perDoc = Math.min(query.limit_per_document ?? 30, 100);
+    const max = query.max_documents ?? 200;
+    const live = this.documents.filter((d) => !d.deleted_at);
+    const lastOrder = (d: DocumentDetail) => this.commitLog.get(d.id)?.at(-1)?.order ?? 0;
+    const shown = new Set([...live].sort((a, b) => lastOrder(b) - lastOrder(a)).slice(0, max).map((d) => d.id));
+    const byTop = new Map<number, YggTreeBranch>();
+    for (const d of [...live].sort((a, b) => a.id - b.id)) {
+      if (!shown.has(d.id)) continue;
+      const ref = d.category ?? this.refOf(1);
+      const top = ref.path[0] ?? { id: ref.id, name: ref.name };
+      const topCat = this.categories.find((c) => c.id === top.id);
+      let branch = byTop.get(top.id);
+      if (!branch) {
+        branch = { category: { id: top.id, name: top.name, color_index: topCat?.color_index ?? ref.color_index }, documents: [] };
+        byTop.set(top.id, branch);
+      }
+      const commits = this.commitLog.get(d.id) ?? [];
+      branch.documents.push({
+        document: { id: d.id, title: d.title, kind: d.kind, category_path: ref.path.map((p) => p.name) },
+        total_commits: commits.length,
+        commits: commits.slice(-perDoc).map((c) => this.commitView(d, c)),
+      });
+    }
+    return {
+      generated_at: new Date().toISOString(),
+      total_documents: live.length,
+      shown_documents: shown.size,
+      branches: [...byTop.entries()].sort((a, b) => a[0] - b[0]).map(([, b]) => b),
+      storage: this.storageNow(),
+    };
+  }
+
+  async getYggLog(query: YggLogQuery = {}): Promise<YggLog> {
+    this.record("getYggLog", query);
+    const ids = query.category_id !== undefined ? this.descendantIds(query.category_id) : null;
+    const rows: { d: DocumentDetail; c: FakeCommit }[] = [];
+    for (const d of this.documents) {
+      if (d.deleted_at) continue;
+      if (query.document_id !== undefined && d.id !== query.document_id) continue;
+      if (ids && !(d.category && (ids.has(d.category.id) || d.category.path.some((p) => ids.has(p.id))))) continue;
+      for (const c of this.commitLog.get(d.id) ?? []) if (!query.actor || c.commit.actor.kind === query.actor) rows.push({ d, c });
+    }
+    rows.sort((a, b) => b.c.commit.at.localeCompare(a.c.commit.at) || b.c.order - a.c.order);
+    const start = query.cursor ? Number(query.cursor) : 0;
+    if (!Number.isInteger(start) || start < 0) throw new ApiError(400, "cursor.invalid");
+    const end = start + Math.min(query.limit ?? 50, 200);
+    return { items: rows.slice(start, end).map((r) => this.commitView(r.d, r.c)), next_cursor: end < rows.length ? String(end) : null };
+  }
+
+  async getYggDiff(query: YggDiffQuery): Promise<YggDiff> {
+    this.record("getYggDiff", query);
+    const d = this.mustFind(query.document_id);
+    const list = this.commitLog.get(d.id) ?? [];
+    const toIdx = list.findIndex((c) => c.commit.id === query.to);
+    if (toIdx < 0) throw new ApiError(404, "commit.not_found");
+    let fromIdx = toIdx - 1;
+    if (query.from !== undefined) {
+      fromIdx = list.findIndex((c) => c.commit.id === query.from);
+      if (fromIdx < 0) throw new ApiError(404, "commit.not_found");
+    }
+    const to = list[toIdx];
+    const from = fromIdx >= 0 ? list[fromIdx] : null;
+    const fields: YggDiff["fields"] = [];
+    const pairs: [string, unknown, unknown][] = [
+      ["title", from?.state.title ?? null, to.state.title],
+      ["summary", from?.state.summary ?? null, to.state.summary],
+      ["keywords", from?.state.keywords ?? [], to.state.keywords],
+      ["category", from?.state.category ?? null, to.state.category],
+    ];
+    for (const [field, before, after] of pairs) if (from && JSON.stringify(before) !== JSON.stringify(after)) fields.push({ field, before, after });
+    const beforeBody = from?.state.body ?? "";
+    // 두 쪽 모두 글이 없으면(변환 전 자료 등) 비교할 글이 없다
+    const comparable = !(beforeBody === "" && to.state.body === "");
+    const body = comparable ? bodyDiff(beforeBody, to.state.body) : { added: 0, removed: 0, truncated: false, hunks: [] };
+    return {
+      document_id: d.id,
+      from: from ? this.commitView(d, from) : null,
+      to: this.commitView(d, to),
+      fields,
+      body: { comparable, added: body.added, removed: body.removed, truncated: body.truncated, hunks: body.hunks },
+    };
+  }
+
+  /** 모든 버전을 따로 저장했을 때(raw)와, 같은 내용은 한 번만·앞 버전과 다른 줄만 저장했을 때(stored)의 크기를 어림한다 */
+  private storageNow(): YggStorage {
+    let raw = 0;
+    let stored = 0;
+    let full = 0;
+    let delta = 0;
+    let dup = this.deduplicated;
+    const seen = new Set<string>();
+    for (const [docId, list] of this.commitLog) {
+      const doc = this.documents.find((x) => x.id === docId);
+      if (!doc || doc.deleted_at) continue;
+      let prevBody: string | null = null;
+      list.forEach((c, i) => {
+        const body = c.state.body;
+        const size = byteLength(body);
+        raw += size;
+        if (seen.has(body)) {
+          dup += 1;
+        } else {
+          seen.add(body);
+          if (prevBody === null || i % 10 === 0) {
+            full += 1;
+            stored += Math.ceil(size * 0.45) + 32;
+          } else {
+            delta += 1;
+            const a = new Set(splitLines(prevBody));
+            const changed = splitLines(body).filter((l) => !a.has(l)).join("\n");
+            stored += Math.ceil(byteLength(changed) * 0.6) + 32;
+          }
+        }
+        prevBody = body;
+      });
+    }
+    const files = this.documents.filter((x) => !x.deleted_at && x.has_original);
+    const storedBytes = Math.min(stored, raw);
+    return {
+      objects: full + delta,
+      full_objects: full,
+      delta_objects: delta,
+      raw_bytes: raw,
+      stored_bytes: storedBytes,
+      saved_ratio: raw > 0 ? Math.max(0, 1 - storedBytes / raw) : 0,
+      deduplicated: dup,
+      originals: { files: files.length, bytes: files.reduce((n, x) => n + (x.size_bytes ?? 0), 0) },
+    };
+  }
+
+  async getYggStorage(): Promise<YggStorage> {
+    this.record("getYggStorage");
+    return this.storageNow();
+  }
+
+  async uploadRevision(id: number, file: File): Promise<DocumentDetail> {
+    this.record("uploadRevision", id, file.name);
+    const d = this.mustFind(id);
+    if (file.size === 0) throw new ApiError(400, "upload.empty");
+    if (file.size > MAX_BYTES) throw new ApiError(413, "upload.too_large");
+    const key = `${file.name}:${file.size}`;
+    if (this.docFingerprint.get(id) === key) throw new ApiError(409, "revision.unchanged");
+    for (const [other, k] of this.docFingerprint) {
+      if (other !== id && k === key && this.documents.some((x) => x.id === other && !x.deleted_at)) throw new ApiError(409, "document.duplicate");
+    }
+    const before = this.snapshotOf(d);
+    this.docFingerprint.set(id, key);
+    d.original_name = file.name;
+    d.size_bytes = file.size;
+    d.mime = file.type || d.mime;
+    d.has_original = true;
+    d.status = "queued";
+    d.body_markdown = `${d.body_markdown}\n새 버전 ${file.name} (${file.size} B)`;
+    d.row_version += 1;
+    d.updated_at = new Date().toISOString();
+    this.recordVersion(d, before, this.me(), null, "revision_uploaded", ["original"], { name: file.name, size: file.size });
+    this.logAudit("document.revision_uploaded", this.docTarget(d));
+    return structuredClone(d);
+  }
+
+  revisionOriginalUrl(id: number, commitId: string): string {
+    return `/api/documents/${id}/revisions/${commitId}/original`;
   }
 }
 
