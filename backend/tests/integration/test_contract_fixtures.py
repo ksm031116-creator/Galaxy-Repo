@@ -265,6 +265,17 @@ def upload(rec, client, name, data, label):
     return r.json()["items"][0]
 
 
+CODE_V1 = "def greet(name):\n    return 'hi ' + name\n\n\nprint(greet('a'))\n".encode()
+CODE_V2 = "def greet(name):\n    return 'hi ' + name\n\n\nprint(greet('b'))\nprint('end')\n".encode()
+
+
+def settle(drain):
+    """변환 줄과 AI 줄이 더 할 일이 없을 때까지 번갈아 돈다."""
+    for _ in range(10):
+        if drain(0) + drain(1) == 0:
+            return
+
+
 def test_single_owner_sequence(owner_db, tmp_path, monkeypatch):
     url = owner_db
     container, worker, drain = build_system(url, tmp_path, monkeypatch, papers=True)
@@ -406,6 +417,33 @@ def test_single_owner_sequence(owner_db, tmp_path, monkeypatch):
                                                 headers={"host": "127.0.0.1:8000", "origin": "http://127.0.0.1:8000"}), expect=403)
     rec.put("error_version_not_found", client.get(f"/api/documents/{mars}/versions/999", headers=GET), expect=404)
     rec.put("error_cursor_invalid", client.get("/api/documents", params={"cursor": "zzz"}, headers=GET), expect=400)
+
+    # Yggdrasil Diff: 앞 장면의 자료 수·순서가 바뀌지 않도록 흐름 맨 뒤에 둔다
+    code = client.post("/api/documents/files", files=[("files", ("greet.py", CODE_V1, "application/octet-stream"))], headers=POST)
+    assert code.status_code == 200, code.text
+    code_id = code.json()["items"][0]["document"]["id"]
+    settle(drain)
+    detail = client.get(f"/api/documents/{code_id}", headers=GET).json()
+    edited = client.patch(f"/api/documents/{code_id}", headers=POST, json={
+        "row_version": detail["row_version"], "title": "인사 함수", "body_markdown": detail["body_markdown"].replace("'hi '", "'hello '")})
+    assert edited.status_code == 200, edited.text
+    settle(drain)
+    rec.put("ygg_revision", client.post(f"/api/documents/{code_id}/revisions", headers=POST, files={"file": ("greet.py", CODE_V2)}), expect=200)
+    settle(drain)
+    rec.put("ygg_error_revision_unchanged", client.post(f"/api/documents/{code_id}/revisions", headers=POST, files={"file": ("greet.py", CODE_V2)}), expect=409)
+
+    rec.put("ygg_tree", client.get("/api/yggdrasil/tree", headers=GET), expect=200)
+    rec.put("ygg_log", client.get("/api/yggdrasil/log", headers=GET), expect=200)
+    log = rec.put("ygg_log_document", client.get("/api/yggdrasil/log", params={"document_id": code_id}, headers=GET), expect=200).json()["items"]
+    by_action = {}
+    for c in reversed(log):  # 오래된 것부터, 같은 종류는 처음 것
+        by_action.setdefault(c["action"], c)
+    rec.put("ygg_diff_edited", client.get("/api/yggdrasil/diff", params={"document_id": code_id, "to": by_action["edited"]["id"]}, headers=GET), expect=200)
+    rec.put("ygg_diff_revision", client.get("/api/yggdrasil/diff", params={"document_id": code_id, "to": by_action["revision_uploaded"]["id"]}, headers=GET), expect=200)
+    rec.put("ygg_diff_analyzed", client.get("/api/yggdrasil/diff", params={"document_id": code_id, "to": by_action["analyzed"]["id"]}, headers=GET), expect=200)
+    rec.put("ygg_diff_head", client.get("/api/yggdrasil/diff", params={"document_id": code_id, "to": log[0]["id"]}, headers=GET), expect=200)
+    rec.put("ygg_storage", client.get("/api/yggdrasil/storage", headers=GET), expect=200)
+    rec.put("ygg_error_commit_not_found", client.get("/api/yggdrasil/diff", params={"document_id": code_id, "to": "0000000"}, headers=GET), expect=404)
     rec.finish()
 
 

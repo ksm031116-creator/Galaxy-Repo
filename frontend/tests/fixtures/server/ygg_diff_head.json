@@ -1,0 +1,56 @@
+{
+  "document_id": 7,
+  "from": {
+    "id": "e88d406",
+    "document_id": 7,
+    "document_title": "인사 함수",
+    "seq": 4,
+    "is_head": false,
+    "at": "2026-12-01T09:00:00Z",
+    "actor": {
+      "kind": "user",
+      "login_id": "owner"
+    },
+    "action": "revision_uploaded",
+    "fields": [
+      "body_markdown",
+      "original"
+    ],
+    "version_no": 3,
+    "added_lines": 3,
+    "removed_lines": 2,
+    "restore_version_no": 4,
+    "document_language": "python",
+    "has_original": true
+  },
+  "to": {
+    "id": "a4e57d6",
+    "document_id": 7,
+    "document_title": "인사 함수",
+    "seq": 5,
+    "is_head": true,
+    "at": "2026-12-01T09:00:00Z",
+    "actor": {
+      "kind": "ai",
+      "login_id": "owner"
+    },
+    "action": "analyzed",
+    "fields": [],
+    "version_no": 4,
+    "added_lines": 0,
+    "removed_lines": 0,
+    "restore_version_no": null,
+    "document_language": "python",
+    "has_original": true
+  },
+  "fields": [],
+  "body": {
+    "comparable": true,
+    "added": 0,
+    "removed": 0,
+    "truncated": false,
+    "old_total_lines": 8,
+    "new_total_lines": 8,
+    "hunks": []
+  }
+}

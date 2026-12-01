@@ -313,5 +313,60 @@
     "method": "GET",
     "path": "/api/documents/1/versions",
     "status": 200
+  },
+  "ygg_diff_analyzed": {
+    "method": "GET",
+    "path": "/api/yggdrasil/diff?document_id=7&to=41a1600",
+    "status": 200
+  },
+  "ygg_diff_edited": {
+    "method": "GET",
+    "path": "/api/yggdrasil/diff?document_id=7&to=67a51c8",
+    "status": 200
+  },
+  "ygg_diff_head": {
+    "method": "GET",
+    "path": "/api/yggdrasil/diff?document_id=7&to=a4e57d6",
+    "status": 200
+  },
+  "ygg_diff_revision": {
+    "method": "GET",
+    "path": "/api/yggdrasil/diff?document_id=7&to=e88d406",
+    "status": 200
+  },
+  "ygg_error_commit_not_found": {
+    "method": "GET",
+    "path": "/api/yggdrasil/diff?document_id=7&to=0000000",
+    "status": 404
+  },
+  "ygg_error_revision_unchanged": {
+    "method": "POST",
+    "path": "/api/documents/7/revisions",
+    "status": 409
+  },
+  "ygg_log": {
+    "method": "GET",
+    "path": "/api/yggdrasil/log",
+    "status": 200
+  },
+  "ygg_log_document": {
+    "method": "GET",
+    "path": "/api/yggdrasil/log?document_id=7",
+    "status": 200
+  },
+  "ygg_revision": {
+    "method": "POST",
+    "path": "/api/documents/7/revisions",
+    "status": 200
+  },
+  "ygg_storage": {
+    "method": "GET",
+    "path": "/api/yggdrasil/storage",
+    "status": 200
+  },
+  "ygg_tree": {
+    "method": "GET",
+    "path": "/api/yggdrasil/tree",
+    "status": 200
   }
 }
