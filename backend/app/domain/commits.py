@@ -10,6 +10,10 @@
   보여 주고 실제 시각은 `recorded_at` 에 둔다. 번호·순서(`seq`)·종류 맞춤은 모두 실제 시각과 내용만으로 정한다.
 - 변경의 종류는 같은 묶음에서 쓰인 변경 로그(같은 시각)로 알아낸다. 로그가 없으면 변경 묶음이 있거나 AI가 한 것은 analyzed,
   아니면 edited 로 본다.
+- 규모(자료 1,250개·변경 2,700개)를 위해 목록은 **본문 글 없이 본문 지문만으로** 만든다(`plan_commits`). 번호에 넣는 본문
+  값이 원래 `sha256(본문 글의 UTF-8)` 이고, 객체 저장소의 지문(`body_hash`)과 `document_texts.body_hash` 도 같은 값이라
+  번호가 바뀌지 않는다. 더해진·지워진 줄 수는 `line_key`(옛 지문, 새 지문, 코드 울타리를 벗기는가)로 한 번 세어
+  저장해 두고 다시 쓴다(`count_lines`, `apply_line_counts`).
 """
 from __future__ import annotations
 
@@ -22,6 +26,7 @@ from app.domain.text_diff import count_changes, split_lines
 from app.domain.versions import fill_snapshots, original_of
 
 ID_LENGTH = 7
+EMPTY_HASH = hashlib.sha256(b"").hexdigest()
 _FIELD_ORDER = ("title", "summary", "keywords", "category", "body_markdown", "original")
 _ACTIONS = {
     "document.updated": "edited", "document.analyzed": "analyzed", "document.version_restored": "restored",
@@ -46,23 +51,47 @@ def _canonical(state: dict) -> str:
     original = state["original"]
     return json.dumps({
         "title": state["title"], "summary": state["summary"], "keywords": list(state["keywords"] or []),
-        "category_id": state["category_id"], "body": _body_hash(state["body"]),
+        "category_id": state["category_id"], "body": state["body_hash"],
         "original": original["content_hash"] if original else None,
     }, ensure_ascii=False, sort_keys=True)
 
 
+def _snapshot_hash(snap: dict) -> str | None:
+    """스냅샷의 본문 지문. 저장된 모양(`body_hash`)이든 예전 모양(본문 글)이든 받는다. 본문 칸이 없으면 None."""
+    if isinstance(snap.get("body_hash"), str):
+        return snap["body_hash"]
+    return _body_hash(snap["body_markdown"]) if isinstance(snap.get("body_markdown"), str) else None
+
+
+def _doc_hash(doc: dict) -> str | None:
+    return doc["body_hash"] if "body_hash" in doc else _body_hash(doc.get("markdown"))
+
+
 def _states(doc: dict, versions: list[dict]) -> list[dict]:
-    filled = fill_snapshots([v["snapshot"] for v in versions])
+    # 빈 본문 칸 채우기는 `fill_snapshots` 규칙 하나를 그대로 쓴다: 본문 글 자리에 지문을 넣어 채운 뒤 다시 읽는다.
+    marked = []
+    for v in versions:
+        snap = {k: x for k, x in v["snapshot"].items() if k not in ("body_markdown", "body_hash")}
+        digest = _snapshot_hash(v["snapshot"])
+        if digest is not None:
+            snap["body_markdown"] = digest
+        marked.append(snap)
+    current = _doc_hash(doc)
     states: list[dict] = []
-    for snap in filled:
+    for snap in fill_snapshots(marked):
         states.append({"title": snap.get("title"), "summary": snap.get("summary"),
                        "keywords": list(snap.get("keywords") or []), "category_id": snap.get("category_id"),
-                       "body": snap["body_markdown"] if isinstance(snap.get("body_markdown"), str) else doc.get("markdown"),
+                       "body_hash": snap["body_markdown"] if isinstance(snap.get("body_markdown"), str) else current,
                        "original": snap["original"] if "original" in snap else original_of(doc)})
     states.append({"title": doc.get("title"), "summary": doc.get("summary"),
                    "keywords": list(doc.get("keywords") or []), "category_id": doc.get("category_id"),
-                   "body": doc.get("markdown"), "original": original_of(doc)})
+                   "body_hash": current, "original": original_of(doc)})
     return states
+
+
+def _norm(digest: str | None) -> str:
+    """본문이 없으면(None) 빈 글과 같게 본다. 고치기 전 `(old or "") != (new or "")` 비교와 같다."""
+    return digest if digest is not None else EMPTY_HASH
 
 
 def _changed(old: dict, new: dict) -> list[str]:
@@ -71,7 +100,7 @@ def _changed(old: dict, new: dict) -> list[str]:
         if name == "category":
             differs = old["category_id"] != new["category_id"]
         elif name == "body_markdown":
-            differs = (old["body"] or "") != (new["body"] or "")
+            differs = _norm(old["body_hash"]) != _norm(new["body_hash"])
         elif name == "original":
             differs = (old["original"] or {}).get("content_hash") != (new["original"] or {}).get("content_hash")
         else:
@@ -128,9 +157,30 @@ def _texts(old_body: str | None, old_language: str | None, new_body: str | None,
 
 
 def diff_texts(old: dict | None, new: dict) -> tuple[str | None, str | None]:
-    """(옛 글, 새 글). `old`·`new` 는 `build_commits` 가 만든 변경이고, 처음 넣은 변경은 `old` 가 None 이다."""
+    """(옛 글, 새 글). `old`·`new` 는 `state["body"]`(본문 글)가 붙은 변경이고, 처음 넣은 변경은 `old` 가 None 이다."""
     return _texts(old["state"]["body"] if old else None, old["document_language"] if old else None,
                   new["state"]["body"], new["document_language"], has_old=old is not None)
+
+
+def count_lines(key: tuple[str, str, bool], old_text: str | None, new_text: str | None) -> tuple[int, int]:
+    """`line_key` 하나의 (더해진 줄, 지워진 줄). 처음 넣은 변경은 key[0] 이 "" 이다.
+
+    `_texts` 는 언어 이름의 참거짓만 보므로(두 쪽 모두 코드 파일일 때만 울타리를 벗긴다) key[2] 하나로 충분하다.
+    """
+    lang = "code" if key[2] else None
+    if key[0] == "":
+        text = _texts(None, None, new_text, lang, has_old=False)[1]
+        return (len(split_lines(text)), 0) if text else (0, 0)
+    before, after = _texts(old_text, lang, new_text, lang, has_old=True)
+    return count_changes(before or "", after or "")
+
+
+def apply_line_counts(commits: list[dict], counts: dict) -> None:
+    """`plan_commits` 가 비워 둔 줄 수를 채운다. 표에 없는 키는 그대로(None) 둔다."""
+    for c in commits:
+        key = c["line_key"]
+        if key is not None and key in counts:
+            c["added_lines"], c["removed_lines"] = counts[key]
 
 
 def _marked(real_at: str, mark: dict | None) -> dict:
@@ -140,8 +190,12 @@ def _marked(real_at: str, mark: dict | None) -> dict:
             "note": mark.get("note")}
 
 
-def build_commits(doc: dict, versions: list[dict], audit: list[dict], marks: dict | None = None) -> list[dict]:
-    """오래된 것부터. 항목마다 API 의 Commit 필드와, 차이 보기에 쓸 `state`(본문 포함)를 담는다."""
+def plan_commits(doc: dict, versions: list[dict], audit: list[dict], marks: dict | None = None) -> list[dict]:
+    """오래된 것부터. 본문 글 없이 지문만으로 만든다.
+
+    항목마다 API 의 Commit 필드, `state`(본문 지문 `body_hash`), 줄 수를 셀 키 `line_key` 를 담는다. 셀 것이 없으면
+    (`line_key` 가 None) 줄 수는 0, 있으면 None 이고 `apply_line_counts` 로 채운다.
+    """
     marks = marks or {}
     versions = sorted(versions, key=lambda v: v["version_no"])
     states = _states(doc, versions)
@@ -160,27 +214,50 @@ def build_commits(doc: dict, versions: list[dict], audit: list[dict], marks: dic
         if k == 0:
             actor = ({"kind": created["actor_kind"], "login_id": created.get("actor_login_id")} if created
                      else {"kind": "user", "login_id": uploader.get("login_id")})
-            text = _texts(None, None, state["body"], languages[0], has_old=False)[1]
-            added, removed = (len(split_lines(text)), 0) if text else (0, 0)
+            digest = state["body_hash"]
+            key = ("", digest, bool(languages[0])) if digest not in (None, EMPTY_HASH) else None
             view = {**_marked(_iso(doc["created_at"]), marks.get(0)), "actor": actor, "action": "created", "fields": [],
-                    "version_no": None, "added_lines": added, "removed_lines": removed}
+                    "version_no": None}
         else:
             row = versions[k - 1]
             prev = states[k - 1]
             fields = _changed(prev, state)
-            before, after = _texts(prev["body"], languages[k - 1], state["body"], languages[k], has_old=True)
-            added, removed = count_changes(before or "", after or "") if "body_markdown" in fields else (0, 0)
+            key = ((_norm(prev["body_hash"]), _norm(state["body_hash"]), bool(languages[k - 1]) and bool(languages[k]))
+                   if "body_markdown" in fields else None)
             view = {**_marked(_iso(row["created_at"]), marks.get(row["version_no"])),
                     "actor": {"kind": row["changed_by_kind"], "login_id": row.get("changed_by_login")},
-                    "action": _classify(row, entries, used), "fields": fields, "version_no": row["version_no"],
-                    "added_lines": added, "removed_lines": removed}
+                    "action": _classify(row, entries, used), "fields": fields, "version_no": row["version_no"]}
         original = state["original"]
         commits.append({
             "id": full_ids[k][:length], "document_id": doc["id"], "document_title": doc.get("title"), "seq": k + 1,
             "is_head": k == len(states) - 1, **view,
+            "added_lines": None if key else 0, "removed_lines": None if key else 0,
             "restore_version_no": versions[k]["version_no"] if k < len(versions) else None,
             "document_language": languages[k],
             "has_original": doc.get("kind") in ("file", "paper") and original is not None,
-            "state": state,
+            "state": state, "line_key": key,
         })
+    return commits
+
+
+def build_commits(doc: dict, versions: list[dict], audit: list[dict], marks: dict | None = None) -> list[dict]:
+    """본문 글을 가진 입력(스냅샷의 `body_markdown`, 자료의 `markdown`)에서 줄 수까지 채운 변경 목록.
+
+    `state["body"]` 에 그 시점의 본문 글을 붙인다(작은 시험과 본문을 이미 가진 쪽이 쓴다). 많은 자료의 목록은
+    `plan_commits` 와 저장해 둔 줄 수를 쓴다.
+    """
+    texts: dict[str, str] = {EMPTY_HASH: ""}
+    for v in versions:
+        body = v["snapshot"].get("body_markdown")
+        if isinstance(body, str):
+            texts[_body_hash(body)] = body
+    if doc.get("markdown") is not None:
+        texts[_body_hash(doc["markdown"])] = doc["markdown"]
+    commits = plan_commits(doc, versions, audit, marks)
+    apply_line_counts(commits, {c["line_key"]: count_lines(c["line_key"], texts.get(c["line_key"][0]),
+                                                           texts.get(c["line_key"][1]))
+                                for c in commits if c["line_key"] is not None})
+    for c in commits:
+        digest = c["state"]["body_hash"]
+        c["state"]["body"] = texts.get(digest) if digest is not None else None
     return commits
