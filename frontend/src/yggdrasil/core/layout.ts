@@ -50,6 +50,10 @@ const PUSH_MAX = 8000;
 /** 한 가지에 바로 달린 자료가 이보다 많으면 CHUNK_SIZE 개 안팎씩 이름 없는 잔가지 묶음으로 나눈다 */
 const CHUNK_OVER = 8;
 const CHUNK_SIZE = 5;
+/** 이어지는 가지를 따라 다음 갈림까지의 최소 거리: 원가지 / 아래 가지가 갈라질 때 / 자료 가지가 갈라질 때 */
+const MIN_FORK_TRUNK = 60;
+const MIN_FORK_LIMB = 40;
+const MIN_FORK_TWIG = 24;
 
 export interface LaidNode {
   commit: Commit;
@@ -389,7 +393,8 @@ function buildLimb(node: LimbSpec, h0: number, lo: number, hi: number): Shape {
     const cL = flatL(child);
     const rT = flatT(rest);
     const rL = flatL(rest);
-    let ell = node.depth === 0 ? 50 : p.c.kind === "limb" ? 26 : 15;
+    // 갈림 사이 최소 간격: 너무 붙으면 작은 가지에서 자료 가지가 한 점에서 뻗는 빗자루처럼 보인다
+    let ell = node.depth === 0 ? MIN_FORK_TRUNK : p.c.kind === "limb" ? MIN_FORK_LIMB : MIN_FORK_TWIG;
     // 위쪽 전체를 이어지는 방향으로 밀어 올려 옆 가지와 닿지 않는 가장 가까운 자리
     for (; ell < PUSH_MAX; ell += PUSH_STEP) if (!collide(cT, cL, rT, rL, ell * vx, ell * vy, p.c.kind === "limb" ? w : -1, ell * vx, ell * vy)) break;
     translate(rest, ell * vx, ell * vy);
