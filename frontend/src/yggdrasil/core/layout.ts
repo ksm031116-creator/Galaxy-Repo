@@ -640,6 +640,11 @@ function buildLimb(node: LimbSpec, h0: number, lo: number, hi: number, cx: Ctx, 
     hi,
     node.uid,
   );
+  // 마지막 단계에 자료가 적으면(12개 이하) 잔가지를 원가지를 따라 고르게: 원가지 길이를 가장 긴 잔가지에 맞추고
+  // 밑동 30% 지점부터 끝까지 같은 간격으로 단다(긴 맨가지 끝에 잔가지가 몰려 빗자루가 되지 않게)
+  const twigLen = (c: Spec): number => (c.kind === "leaf" ? NODE_START + (c.n - 1) * NODE_STEP : c.kind === "limb" ? Math.max(0, ...c.kids.map(twigLen)) : 0);
+  const even = node.role === "root" && !cx.small && node.docs <= 12 && kids.length > 1 ? (0.7 * 0.9 * Math.max(...kids.map(twigLen))) / (kids.length - 1) : 0;
+  let forks = 0;
   let rest: Shape | null = null;
   for (let k = kids.length - 1; k >= 0; k--) {
     const p = plan[k];
@@ -654,7 +659,7 @@ function buildLimb(node: LimbSpec, h0: number, lo: number, hi: number, cx: Ctx, 
     const w = widthAt(p.wtAfter);
     // 원가지에 긴 자료 잔가지가 바로 달리면(마지막 단계) 갈림 사이를 잔가지 길이에 맞춰 벌린다: 한 곳에서 빗자루처럼 뻗지 않게
     const longTwig = node.role === "root" && c.kind === "leaf" && !cx.small ? Math.min(150, 0.2 * (NODE_START + (c.n - 1) * NODE_STEP)) : 0;
-    const start = Math.max(longTwig, node.role === "root" ? MIN_FORK_TRUNK : c.kind === "leaf" ? MIN_FORK_TWIG : MIN_FORK_LIMB);
+    const start = Math.max(longTwig, even, node.role === "root" ? MIN_FORK_TRUNK : c.kind === "leaf" ? MIN_FORK_TWIG : MIN_FORK_LIMB);
     const childT = flatT(child);
     const childL = flatL(child);
     const restT = flatT(rest);
@@ -673,12 +678,13 @@ function buildLimb(node: LimbSpec, h0: number, lo: number, hi: number, cx: Ctx, 
       const rest0 = collider(childT, childL, [], restT, restL, w, false, cx.gap);
       for (ell = start; ell < PUSH_MAX; ell += PUSH_STEP) if (!rest0(ell * vx, ell * vy)) break;
     }
+    forks += ell;
     translate(rest, ell * vx, ell * vy);
     rest.lim.push({ x1: 0, y1: 0, x2: ell * vx, y2: ell * vy, w, cw: node.role === "chunk" ? w : segCw(w, 0, 0, ell * vx, ell * vy), owner: node, k });
     merge(rest, child);
   }
   const shape = rest ?? emptyShape();
-  const base = node.role === "root" ? TRUNK_BASE : node.role === "bough" ? 34 + 6 * Math.sqrt(node.docs) : 16 + 4 * Math.sqrt(node.docs);
+  const base = node.role === "root" ? (even > 0 ? Math.max(TRUNK_BASE, (0.3 / 0.7) * forks) : TRUNK_BASE) : node.role === "bough" ? 34 + 6 * Math.sqrt(node.docs) : 16 + 4 * Math.sqrt(node.docs);
   const bx = ux(h0) * base;
   const by = uy(h0) * base;
   translate(shape, bx, by);

@@ -63,7 +63,7 @@ function sprite(kind: NodeKind): HTMLCanvasElement | null {
 /** 배율이 이보다 작으면(전체 보기 등) 빛 무늬 대신 또렷한 점으로 마디를 그린다. 빛 번짐끼리 붙어 마디가 뭉개 보이지 않게 한다. */
 export const CRISP_BELOW = 0.6;
 
-function drawCrispNodes(g: Ctx, branches: LaidBranch[], k: number, selectedDoc: number | null) {
+function drawCrispNodes(g: Ctx, branches: LaidBranch[], k: number, selectedDoc: number | null, minR: number) {
   const groups: Array<{ alpha: number; list: LaidBranch[] }> =
     selectedDoc === null
       ? [{ alpha: 1, list: branches }]
@@ -79,7 +79,7 @@ function drawCrispNodes(g: Ctx, branches: LaidBranch[], k: number, selectedDoc: 
         for (const n of b.nodes) {
           const st = nodeStyle(n.commit);
           if (st.kind !== kind) continue;
-          const r = nodeScreenPx(st.size * (b.small ? 0.8 : 1), k) / 2 / k;
+          const r = Math.max(minR, nodeScreenPx(st.size * (b.small ? 0.8 : 1), k) / 2) / k;
           if (kind === "ai") {
             g.moveTo(n.x, n.y - r * 1.2);
             g.lineTo(n.x + r * 1.2, n.y);
@@ -302,8 +302,9 @@ export function drawStatic(g: Ctx, L: BranchLayout, view: View, w: number, h: nu
     g.fill();
   }
 
-  // 마디
-  if (k < CRISP_BELOW) drawCrispNodes(g, L.branches, k, state.selectedDoc);
+  // 마디. 마지막 단계에 자료가 적으면 화면에서 반지름 4px 이상(빛 무늬의 점은 무늬 지름의 9/64)
+  const minR = L.final && L.branches.length <= 12 ? 4 : 0;
+  if (k < CRISP_BELOW) drawCrispNodes(g, L.branches, k, state.selectedDoc, minR);
   else
     for (const br of L.branches) {
       g.globalAlpha = dimmed && br.documentId !== state.selectedDoc ? 0.4 : 1;
@@ -311,7 +312,7 @@ export function drawStatic(g: Ctx, L: BranchLayout, view: View, w: number, h: nu
         const st = nodeStyle(n.commit);
         const img = sprite(st.kind);
         if (!img) continue;
-        const size = nodeWorldSize(st.size * (br.small ? 2.6 : 3.2), k);
+        const size = Math.max(nodeWorldSize(st.size * (br.small ? 2.6 : 3.2), k), (minR * 64) / 9 / k);
         g.drawImage(img, n.x - size / 2, n.y - size / 2, size, size);
       }
     }
