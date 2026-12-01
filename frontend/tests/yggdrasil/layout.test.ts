@@ -111,12 +111,13 @@ describe("layoutTree: 골라 들어간 카테고리 하나를 크게 본 가지"
     const starts = l.branches.map((b) => b.path[0]);
     const distinct = new Set(starts.map((p) => `${Math.round(p.x / 4)},${Math.round(p.y / 4)}`));
     expect(distinct.size).toBeGreaterThanOrEqual(Math.ceil(docs * 0.75));
-    const h = l.bounds.maxY - l.bounds.minY;
+    // 기준: 나무 높이의 30%(자료가 적고 가지가 길면 높이 대부분이 자료 가지라 150px 로 둔다)
+    const spread = Math.min((l.bounds.maxY - l.bounds.minY) * 0.3, 150);
     const sy = starts.map((p) => p.y);
-    expect(Math.max(...sy) - Math.min(...sy)).toBeGreaterThan(h * 0.3);
+    expect(Math.max(...sy) - Math.min(...sy)).toBeGreaterThan(spread);
     // 한 원 위도 아니다: 원가지 밑동에서 잰 거리가 넓게 퍼져 있다
     const r = starts.map((p) => Math.hypot(p.x, p.y));
-    expect(Math.max(...r) - Math.min(...r)).toBeGreaterThan(h * 0.3);
+    expect(Math.max(...r) - Math.min(...r)).toBeGreaterThan(spread);
   });
 
   it("원가지는 화면 아래 밖에서 들어와 위로 가며 가늘어지고, 곁가지도 끝으로 갈수록 가늘다", () => {
