@@ -98,7 +98,8 @@ def plan_restore(snapshot: dict, current: dict, *, category_exists: bool, uncate
     if isinstance(snapshot.get("body_markdown"), str):
         plan.body = snapshot["body_markdown"]
     wanted = snapshot.get("original")
-    if isinstance(wanted, dict) and wanted.get("content_hash")             and wanted["content_hash"] != (original_of(current) or {}).get("content_hash"):
+    now_hash = (original_of(current) or {}).get("content_hash")
+    if isinstance(wanted, dict) and wanted.get("content_hash") and wanted["content_hash"] != now_hash:
         plan.original = dict(wanted)
     target = {**now, **{k: v for k, v in plan.fields.items() if k in ("title", "summary", "keywords", "category_id")}}
     if plan.body is not None:
