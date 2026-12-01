@@ -40,6 +40,7 @@ from app.domain.ai_output import InvalidAiOutput, reason_copies_document, valida
 from app.domain.category_path import clamp_max_depth
 from app.domain.category_root import enforce_root, subtree_ids
 from app.domain.document_status import DocumentStatus, final_status
+from app.domain.galaxy_hierarchy import star_spread
 from app.domain.galaxy_layout import star_position
 from app.domain.versions import snapshot_of
 
@@ -266,8 +267,11 @@ class AnalyzeDocument:
 
             final_category = changes.get("category_id", d.category_id) or uncategorized
             if not store.star_exists(d.id):
-                center = _center(categories.get(final_category))
-                store.insert_star(d.id, star_position(center, d.id, list(d.embedding) if d.embedding else None))
+                info = categories.get(final_category)
+                # 카테고리의 별 원 안에 들도록 자료 수·깊이로 퍼짐을 정한다(FR118)
+                spread = star_spread(store.category_document_count(final_category), info.depth if info else 1)
+                store.insert_star(d.id, star_position(_center(info), d.id, list(d.embedding) if d.embedding else None,
+                                                      spread))
 
             login = store.account_login(ctx.requested_by)
             # 소유자가 팀원의 자료를 대신 정리했으면 "누구를 위해"는 올린 사람이다(AI05). 사용량은 소유자 몫이다.

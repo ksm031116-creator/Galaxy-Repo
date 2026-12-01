@@ -173,6 +173,11 @@ class PgAnalysisStore:
             "SELECT EXISTS (SELECT 1 FROM star_positions WHERE document_id = %s)", (document_id,)
         ).fetchone()[0]
 
+    def category_document_count(self, category_id: int) -> int:
+        return self._conn.execute(
+            "SELECT count(*) FROM documents WHERE category_id = %s AND deleted_at IS NULL", (category_id,)
+        ).fetchone()[0]
+
     def insert_star(self, document_id: int, position) -> bool:
         cur = self._conn.execute(
             "INSERT INTO star_positions (document_id, x, y, z, layout_version)"

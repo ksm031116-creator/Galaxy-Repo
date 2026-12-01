@@ -1,5 +1,6 @@
 // 은하 화면이 서버와 주고받는 창구. 화면 쪽은 GalaxyApi 만 안다(진짜 / 데모 둘 다 같은 모양).
 import { apiFetch } from "../shared/api/client";
+import { normalizeGalaxy } from "./core/drill";
 import { fakeSearch, generateFakeGalaxy } from "./core/fake";
 import type { Galaxy } from "./core/types";
 
@@ -30,7 +31,8 @@ interface JobResponse {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export const realApi: GalaxyApi = {
-  getGalaxy: () => apiFetch<Galaxy>("/api/galaxy"),
+  // radius·total_document_count 가 없던 서버(또는 기록)면 화면에서 계산해 채운다(FR118)
+  getGalaxy: async () => normalizeGalaxy(await apiFetch<Galaxy>("/api/galaxy")),
 
   // 서버는 limit 을 50 으로 자른다(계약 "검색과 AI 답변")
   async search(query) {

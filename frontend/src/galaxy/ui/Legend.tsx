@@ -1,18 +1,22 @@
 import { useTranslation } from "react-i18next";
 import type { LegendEntry } from "../core/labels";
+import { DIRECT_COLOR, DIRECT_SHAPE } from "../core/drill";
 import { CATEGORY_COLORS, CATEGORY_SHAPES, PENDING_COLOR } from "../core/palette";
 
 interface Props {
+  /** 전체면 맨 위 카테고리, 초점이 있으면 그 바로 아래 카테고리(FR118) */
   entries: LegendEntry[];
-  focusKey: string | null;
   hidden: ReadonlySet<string>;
-  onFocus: (key: string | null) => void;
+  /** 줄을 누르면 그 카테고리 안으로 들어간다 */
+  onEnter: (categoryId: number) => void;
   onToggleHidden: (key: string) => void;
+  /** 초점 카테고리에 바로 든 자료 수(전체 보기면 null) */
+  direct: number | null;
 }
 
 const TIER_ALPHA = [1, 0.8, 0.6, 0.4];
 
-export function Legend({ entries, focusKey, hidden, onFocus, onToggleHidden }: Props) {
+export function Legend({ entries, hidden, onEnter, onToggleHidden, direct }: Props) {
   const { t } = useTranslation();
   return (
     <section className="galaxy-legend" aria-label={t("galaxy.legend.title")}>
@@ -23,19 +27,21 @@ export function Legend({ entries, focusKey, hidden, onFocus, onToggleHidden }: P
           const name = e.key === "other" ? t("galaxy.legend.other") : e.name;
           return (
             <li key={e.key} className={isHidden ? "is-hidden" : undefined}>
-              <button
-                type="button"
-                className="galaxy-legend-row"
-                aria-pressed={focusKey === e.key}
-                title={t("galaxy.legend.focus", { name })}
-                onClick={() => onFocus(focusKey === e.key ? null : e.key)}
-              >
-                <span className="galaxy-legend-shape" style={{ color: CATEGORY_COLORS[e.colorIndex] }} aria-hidden="true">
-                  {CATEGORY_SHAPES[e.colorIndex]}
+              {e.categoryId !== null ? (
+                <button
+                  type="button"
+                  className="galaxy-legend-row"
+                  aria-label={t("galaxy.drill.enter", { name })}
+                  title={t("galaxy.drill.enter", { name })}
+                  onClick={() => onEnter(e.categoryId as number)}
+                >
+                  <LegendRowBody colorIndex={e.colorIndex} name={name} count={e.count} />
+                </button>
+              ) : (
+                <span className="galaxy-legend-row">
+                  <LegendRowBody colorIndex={e.colorIndex} name={name} count={e.count} />
                 </span>
-                <span className="galaxy-legend-name">{name}</span>
-                <span className="galaxy-legend-count">{e.count}</span>
-              </button>
+              )}
               <button
                 type="button"
                 className="galaxy-legend-eye"
@@ -48,7 +54,19 @@ export function Legend({ entries, focusKey, hidden, onFocus, onToggleHidden }: P
             </li>
           );
         })}
+        {direct !== null && direct > 0 && (
+          <li>
+            <span className="galaxy-legend-row">
+              <span className="galaxy-legend-shape" style={{ color: DIRECT_COLOR }} aria-hidden="true">
+                {DIRECT_SHAPE}
+              </span>
+              <span className="galaxy-legend-name">{t("galaxy.drill.direct")}</span>
+              <span className="galaxy-legend-count">{direct}</span>
+            </span>
+          </li>
+        )}
       </ul>
+      <p className="galaxy-legend-help">{t("galaxy.drill.help")}</p>
       <p className="galaxy-legend-help">{t("galaxy.legend.colorHelp")}</p>
       <p className="galaxy-legend-help">{t("galaxy.legend.brightHelp")}</p>
       <div className="galaxy-legend-tiers" aria-hidden="true">
@@ -73,5 +91,17 @@ export function Legend({ entries, focusKey, hidden, onFocus, onToggleHidden }: P
         {t("galaxy.legend.pending")}
       </p>
     </section>
+  );
+}
+
+function LegendRowBody({ colorIndex, name, count }: { colorIndex: number; name: string; count: number }) {
+  return (
+    <>
+      <span className="galaxy-legend-shape" style={{ color: CATEGORY_COLORS[colorIndex] }} aria-hidden="true">
+        {CATEGORY_SHAPES[colorIndex]}
+      </span>
+      <span className="galaxy-legend-name">{name}</span>
+      <span className="galaxy-legend-count">{count}</span>
+    </>
   );
 }

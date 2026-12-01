@@ -145,3 +145,9 @@ def test_pending_ring_clears_up_to_200_categories():
     for i in range(50):
         x, _, z = pending_position(f"doc-{i}")
         assert math.hypot(x, z) >= inner
+
+
+def test_pending_ring_can_be_pushed_outside_a_bigger_galaxy():
+    p = pending_position("doc-1", ring_radius=3000.0)
+    assert math.hypot(p[0], p[2]) >= 3000.0 - PENDING_RING_SPREAD
+    assert pending_position("doc-1") == pending_position("doc-1", ring_radius=PENDING_RING_RADIUS)

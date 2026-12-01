@@ -8,7 +8,12 @@ export interface GalaxyCategory {
   /** 0부터 시작, 10을 넘으면 팔레트를 돌려 쓴다. 없으면 은회색. */
   color_index: number | null;
   center: Vec3;
+  /** 그 카테고리에 바로 든 자료 수 */
   document_count: number;
+  /** 아래 카테고리까지 합친 자료 수(FR118). 서버가 주지 않던 기록에서는 화면이 계산해 채운다(core/drill normalizeGalaxy). */
+  total_document_count: number;
+  /** 자기 별과 아래 카테고리 전부를 감싸는 공의 반지름(FR118). 없으면 화면이 계산해 채운다. */
+  radius: number;
 }
 
 export interface GalaxyStar {
@@ -37,4 +42,6 @@ export interface GalaxyLabel {
   /** 카테고리 깊이: 0 = 최상위 */
   depth: number;
   selected?: boolean;
+  /** 카테고리 이름표면 그 번호(눌러서 들어간다) */
+  categoryId?: number;
 }

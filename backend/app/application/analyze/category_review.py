@@ -27,8 +27,9 @@ from app.application.analyze.ai_lane import (
 from app.application.ports.ai_runner import CATEGORY_REVIEW, AiBadOutput, AiCallError, AiCallRequest, AiRunner
 from app.application.ports.analysis_store import AuditEntry
 from app.domain.ai_output import SPLIT_MIN_DOCUMENTS, InvalidAiOutput, validate_review
-from app.domain.category_path import child_center, clamp_max_depth, name_key
+from app.domain.category_path import clamp_max_depth, name_key
 from app.domain.category_root import merge_stays_in_root, stays_in_roots
+from app.domain.galaxy_hierarchy import next_center
 from app.domain.galaxy_layout import category_center
 
 
@@ -155,6 +156,11 @@ class ReviewCategories:
         moved_all: list[int] = []
         created: list[int] = []
         roots = store.document_roots_in(src.id)  # 뿌리가 있는 자료 -> 뿌리(FR116)
+        # 새 하위 카테고리는 src 둘레의 다음 자리(계층 배치, FR118). 기존 중심은 다시 계산하지 않는다
+        stats = store.active_categories(with_stats=True)
+        counts = {c.id: c.document_count for c in stats}
+        tree = {c.id: c.parent_id for c in stats}
+        unc = next((c.id for c in stats if c.is_uncategorized), None)
         for group in action.groups:
             child = children.get(name_key(group.name))
             # 새 하위 카테고리는 src 바로 아래에 생기므로, 뿌리 안인지는 src 로 가늠한다
@@ -167,11 +173,12 @@ class ReviewCategories:
                 depth = src.depth + 1
                 new_id = store.create_category(
                     group.name, group.description or None, slot,
-                    child_center(src.center or category_center(src.slot_index or 0), slot, depth),
+                    next_center(counts, unc, tree, src.id, src.center or category_center(src.slot_index or 0)),
                     src.color_index or 0, src.id, depth)
                 if new_id is None:  # 자리 번호가 겹쳤다. 이 묶음만 건너뛴다
                     continue
                 created.append(new_id)
+                counts[new_id], tree[new_id] = 0, src.id
                 store.add_change_item(cs, "category", new_id, "created", None,
                                       {"name": group.name, "parent_id": src.id, "depth": depth})
                 to_id = new_id

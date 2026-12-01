@@ -170,7 +170,8 @@ describe("server responses match the client types", () => {
     for (const name of ["galaxy", "galaxy_pending", "galaxy_relayout"]) {
       const g = fx(name);
       check(`Galaxy(${name})`, g, ["layout_version", "categories", "stars"]);
-      g.categories.forEach((c: unknown) => check(`GalaxyCategory(${name})`, c, ["id", "parent_id", "name", "color_index", "center", "document_count"]));
+      // radius·total_document_count(FR118)는 이 기록 뒤에 생긴 칸이다. 기록에 없으면 화면이 계산해 채운다(core/drill normalizeGalaxy).
+      g.categories.forEach((c: unknown) => check(`GalaxyCategory(${name})`, c, ["id", "parent_id", "name", "color_index", "center", "document_count"], ["radius", "total_document_count"]));
       g.stars.forEach((s: unknown) => check(`GalaxyStar(${name})`, s, ["document_id", "title", "category_id", "position", "pending", "status", "created_at"]));
     }
     // 처리 중 별은 분류된 별에서 아주 먼 고리(반지름 약 1000)에 놓인다

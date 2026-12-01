@@ -122,6 +122,9 @@ class MemoryAnalysisStore:
     def star_exists(self, document_id):
         return document_id in self.stars
 
+    def category_document_count(self, category_id):
+        return sum(1 for d in self.docs.values() if d.category_id == category_id)
+
     def insert_star(self, document_id, position):
         if document_id in self.stars:
             return False

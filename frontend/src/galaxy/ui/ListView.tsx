@@ -11,16 +11,24 @@ interface Props {
   matchIds: ReadonlySet<number> | null;
   selectedId: number | null;
   onSelect: (documentId: number) => void;
+  /** 초점 카테고리(FR118). 있으면 그 안의 자료만, 바로 아래 카테고리별로 묶는다. */
+  focusId?: number | null;
 }
 
-export function ListView({ galaxy, matchIds, selectedId, onSelect }: Props) {
+export function ListView({ galaxy, matchIds, selectedId, onSelect, focusId = null }: Props) {
   const { t } = useTranslation();
   const groups = useMemo(() => {
     const map = new Map<number | "pending", { name: string; colorIndex: number; stars: Galaxy["stars"] }>();
     const catById = new Map(galaxy.categories.map((c) => [c.id, c]));
     for (const s of galaxy.stars) {
       if (matchIds && !matchIds.has(s.document_id)) continue;
-      const top = s.pending ? undefined : pathOf(galaxy.categories, s.category_id)[0];
+      const path = s.pending ? [] : pathOf(galaxy.categories, s.category_id);
+      let top = path[0];
+      if (focusId !== null) {
+        const at = path.findIndex((c) => c.id === focusId);
+        if (at < 0) continue; // 초점 밖(처리 중 포함)은 보이지 않는다
+        top = path[at + 1] ?? path[at]; // 바로 아래 카테고리, 초점에 바로 든 자료는 초점 자신
+      }
       const key: number | "pending" = top ? top.id : "pending";
       if (!map.has(key)) {
         const cat = top ?? catById.get(s.category_id);
@@ -29,7 +37,7 @@ export function ListView({ galaxy, matchIds, selectedId, onSelect }: Props) {
       map.get(key)!.stars.push(s);
     }
     return [...map.entries()];
-  }, [galaxy, matchIds]);
+  }, [galaxy, matchIds, focusId]);
 
   return (
     <div className="galaxy-list">

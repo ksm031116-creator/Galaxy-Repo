@@ -1,0 +1,89 @@
+// Yggdrasil Diff 에서 큰 가지 이름표를 눌러 카테고리로 들어가기와 길 표시(FR118). 카테고리 고르기(select)와 같은 상태다.
+import "./slow";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createMemoryRouter, RouterProvider, useLocation } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AppProviders } from "../../src/app/App";
+import ko from "../../src/locales/ko/common.json";
+import type { FakeApi } from "../../src/shared/api/fake";
+import { YggdrasilPage } from "../../src/yggdrasil/YggdrasilPage";
+import { makeFake } from "../helpers";
+
+const RECT = { left: 0, top: 0, width: 800, height: 600, right: 800, bottom: 600, x: 0, y: 0, toJSON: () => ({}) };
+
+beforeEach(() => {
+  const ctx = new Proxy({}, { get: (_t, p) => (p === "createRadialGradient" ? () => ({ addColorStop() {} }) : () => {}), set: () => true });
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
+  vi.spyOn(HTMLCanvasElement.prototype, "getBoundingClientRect").mockReturnValue(RECT as DOMRect);
+  window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as unknown as typeof window.matchMedia;
+});
+afterEach(() => vi.restoreAllMocks());
+
+/** 연구 › 자율 지게차 › 논문, 학습 */
+function seed() {
+  const api = makeFake();
+  const research = api.addCategory({ name: "연구" });
+  const forklift = api.addCategory({ name: "자율 지게차", parent_id: research.id });
+  const papers = api.addCategory({ name: "논문", parent_id: forklift.id });
+  const study = api.addCategory({ name: "학습" });
+  api.seedDocument({ title: "Paper", category_id: papers.id, body_markdown: "a" });
+  api.seedDocument({ title: "Plan", category_id: forklift.id, body_markdown: "b" });
+  api.seedDocument({ title: "Note", category_id: research.id, body_markdown: "c" });
+  api.seedDocument({ title: "Lecture", category_id: study.id, body_markdown: "d" });
+  return { api, research, forklift, papers, study };
+}
+
+const treeCalls = (api: FakeApi) => api.calls.filter((c) => c.method === "getYggTree").map((c) => c.args[0]);
+const trail = () => screen.getByRole("navigation", { name: ko.categoryTrail.label });
+const boughNames = () => screen.getAllByTestId("ygg-bough-label").map((x) => x.textContent).sort();
+
+function renderPage(api: FakeApi, path = "/yggdrasil") {
+  const Probe = () => <output data-testid="loc">{useLocation().search}</output>;
+  const router = createMemoryRouter([{ path: "/yggdrasil", element: <><YggdrasilPage /><Probe /></> }], { initialEntries: [path] });
+  render(<AppProviders api={api}><RouterProvider router={router} /></AppProviders>);
+}
+
+describe("Yggdrasil drill-down", () => {
+  it("clicking a bough label enters that category: tree, log, select and address follow", async () => {
+    const { api, research, forklift } = seed();
+    renderPage(api);
+    await screen.findByTestId("ygg-canvas");
+    const label = await screen.findByRole("button", { name: ko.yggdrasil.tree.enterCategory.replace("{{name}}", "연구") });
+    await userEvent.click(label);
+    await waitFor(() => expect(treeCalls(api)).toContainEqual({ category_id: research.id }));
+    await waitFor(() => expect(boughNames()).toEqual(["연구", "자율 지게차"].sort()));
+    expect(screen.getByTestId("loc").textContent).toContain(`category=${research.id}`);
+    expect(screen.getByLabelText(ko.yggdrasil.log.filterCategory)).toHaveValue(String(research.id));
+    expect(within(trail()).getByText("연구")).toHaveAttribute("aria-current", "page");
+
+    // 한 단계 더: 자율 지게차
+    await userEvent.click(screen.getByRole("button", { name: ko.yggdrasil.tree.enterCategory.replace("{{name}}", "자율 지게차") }));
+    await waitFor(() => expect(treeCalls(api)).toContainEqual({ category_id: forklift.id }));
+    expect(within(trail()).getAllByRole("button").map((b) => b.textContent)).toEqual([ko.categoryTrail.all, "연구"]);
+    expect(within(trail()).getByText("자율 지게차")).toHaveAttribute("aria-current", "page");
+  });
+
+  it("the breadcrumb goes back up and agrees with the select", async () => {
+    const { api, research, forklift } = seed();
+    renderPage(api, `/yggdrasil?category=${forklift.id}`);
+    await screen.findByTestId("ygg-canvas");
+    await waitFor(() => expect(within(trail()).getByText("자율 지게차")).toHaveAttribute("aria-current", "page"));
+    await userEvent.click(within(trail()).getByRole("button", { name: "연구" }));
+    await waitFor(() => expect(screen.getByLabelText(ko.yggdrasil.log.filterCategory)).toHaveValue(String(research.id)));
+    await waitFor(() => expect(treeCalls(api).at(-1)).toEqual({ category_id: research.id }));
+
+    // select 로 바꾸면 길 표시도 바뀐다
+    await userEvent.selectOptions(screen.getByLabelText(ko.yggdrasil.log.filterCategory), "");
+    await waitFor(() => expect(within(trail()).getByText(ko.categoryTrail.all)).toHaveAttribute("aria-current", "page"));
+    expect(screen.getByTestId("loc").textContent).not.toContain("category=");
+  });
+
+  it("a leaf category shows one branch with its documents", async () => {
+    const { api, papers } = seed();
+    renderPage(api, `/yggdrasil?category=${papers.id}`);
+    await screen.findByTestId("ygg-canvas");
+    await waitFor(() => expect(boughNames()).toEqual(["논문"]));
+    expect(within(trail()).getAllByRole("button").map((b) => b.textContent)).toEqual([ko.categoryTrail.all, "연구", "자율 지게차"]);
+  });
+});

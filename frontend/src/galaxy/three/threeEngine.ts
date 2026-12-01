@@ -3,11 +3,11 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { boundingSphere, classifiedIndices, frameTarget, framingDistance, pendingIndices } from "../core/framing";
 import { computeHighlight, createHighlightOutput, type HighlightOutput, type HighlightState } from "../core/highlight";
-import { labelLevel, selectLabels } from "../core/labels";
+import { labelLevel, selectLabels, type LabelScope } from "../core/labels";
 import type { StarModel } from "../core/model";
 import { hexToRgb, colorForIndex } from "../core/palette";
 import { pickNearest, projectPoints } from "../core/picking";
-import type { Galaxy } from "../core/types";
+import type { Galaxy, Vec3 } from "../core/types";
 import type { EngineOptions, GalaxyEngine } from "../engine";
 import type { BloomHandle } from "./bloom";
 import { FRAGMENT_SHADER, VERTEX_SHADER } from "./shaders";
@@ -62,6 +62,9 @@ export class ThreeGalaxyEngine implements GalaxyEngine {
   private target: HighlightOutput = createHighlightOutput(0);
   private shownBright: Float32Array = new Float32Array(0);
   private brightAttr: THREE.BufferAttribute | null = null;
+  private colorAttr: THREE.BufferAttribute | null = null;
+  private labelScope: LabelScope | null = null;
+  private focusColors: Float32Array | null = null;
   private sizeAttr: THREE.BufferAttribute | null = null;
   private flagAttr: THREE.BufferAttribute | null = null;
   private starScreen: Float32Array = new Float32Array(0);
@@ -178,7 +181,10 @@ export class ThreeGalaxyEngine implements GalaxyEngine {
 
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(model.positions, 3));
-    geo.setAttribute("aColor", new THREE.BufferAttribute(model.colors, 3));
+    // 초점에 따라 다시 칠할 수 있게 서버 색(model.colors)을 복사한 버퍼를 쓴다
+    this.colorAttr = new THREE.BufferAttribute(new Float32Array(model.colors), 3).setUsage(THREE.DynamicDrawUsage);
+    if (this.focusColors && this.focusColors.length === model.colors.length) (this.colorAttr.array as Float32Array).set(this.focusColors);
+    geo.setAttribute("aColor", this.colorAttr);
     const size = new Float32Array(n);
     this.shownBright = new Float32Array(model.baseBrightness);
     const flag = new Float32Array(n);
@@ -277,6 +283,26 @@ export class ThreeGalaxyEngine implements GalaxyEngine {
       this.animatingBright = true;
     }
     this.dirty = true;
+  }
+
+  setFocus(scope: LabelScope | null, colors: Float32Array | null): void {
+    this.labelScope = scope;
+    this.focusColors = colors;
+    const attr = this.colorAttr;
+    if (attr && this.model) {
+      const arr = attr.array as Float32Array;
+      arr.set(colors && colors.length === arr.length ? colors : this.model.colors);
+      attr.needsUpdate = true;
+    }
+    this.labelsDirty = true;
+    this.dirty = true;
+  }
+
+  frameSphere(center: Vec3, radius: number): void {
+    if (!this.model) return;
+    this.pristine = false;
+    const d = Math.max(this.controls.minDistance * 2, framingDistance(Math.max(radius, 1e-3), FOV, this.camera.aspect, 1.1));
+    this.flyTo(this.tmpV.set(center[0], center[1], center[2]), Math.min(d, this.controls.maxDistance));
   }
 
   frameAll(): void {
@@ -418,10 +444,11 @@ export class ThreeGalaxyEngine implements GalaxyEngine {
     const all = boundingSphere(m.positions);
     const reach = Math.hypot(all.center[0] - t.target[0], all.center[1] - t.target[1], all.center[2] - t.target[2]) + all.radius;
     this.controls.maxDistance = Math.max(this.baseDistance * 3, reach * 2.6);
-    this.camera.near = this.baseDistance * 0.004;
+    // 맨 아래 카테고리까지 확대해 들어가도 별이 잘리지 않게 가까운 면을 충분히 당긴다(깊이 검사는 쓰지 않는다)
+    this.camera.near = Math.max(0.001, this.baseDistance * 0.0002);
     this.camera.far = Math.max(this.baseDistance * 12, this.controls.maxDistance * 2.2);
     this.camera.updateProjectionMatrix();
-    this.controls.minDistance = this.baseDistance * 0.01;
+    this.controls.minDistance = this.baseDistance * 0.002;
     for (const mat of [this.starMat, this.nebulaMat]) mat.uniforms.uScale.value = this.baseDistance;
     this.background.scale.setScalar(Math.max(this.baseDistance * 6, this.controls.maxDistance * 1.7));
   }
@@ -496,6 +523,7 @@ export class ThreeGalaxyEngine implements GalaxyEngine {
     const dist = this.camera.position.distanceTo(this.controls.target);
     const labels = selectLabels({
       level: labelLevel(dist / this.baseDistance),
+      scope: this.labelScope,
       categories: this.galaxy.categories,
       catScreen: this.catScreen,
       stars: this.galaxy.stars,

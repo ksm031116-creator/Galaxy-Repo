@@ -28,6 +28,13 @@
 - 구현 라이브러리: three.js 별 119,836개, MIT (https://api.github.com/repos/mrdoob/three.js). React에서 쓰기 위한 `@react-three/fiber`는 별 34,032개, MIT (https://api.github.com/repos/pmndrs/react-three-fiber).
 - 무엇이 효과적인가(설계에 반영): (1) 순수한 검정 배경, (2) 별은 작은 점이고 색은 한 가지 의미만 가짐(온도 -> 우리는 카테고리), (3) 별을 고르면 화면은 그대로 두고 작은 카드만 뜸, (4) 크게 보이는 장식 대신 점의 밝기 차이로 깊이를 표현.
 
+### 1-2-1. 카테고리로 확대해 들어가기(FR118): D3 "Zoomable Circle Packing" + "100,000 Stars"의 날아가기
+
+- 2D 기준은 D3 공식 예제 "Zoomable Circle Packing"(https://observablehq.com/@d3/zoomable-circle-packing). D3는 별이 가장 많은 시각화 라이브러리 중 하나다(d3/d3, 별 약 11만 개로 알고 있으나 이번 작업에서 수치를 다시 확인하지는 못했다). 빌리는 것: 원을 누르면 그 원이 화면에 꽉 차게 부드럽게 확대되고, 원 바깥(빈 곳)을 누르면 한 단계 위로 올라간다. 확대된 단계의 바로 아래 원 이름만 보인다.
+- 3D 기준은 위의 "100,000 Stars": 대상을 누르면 카메라가 그쪽으로 날아가 맞춘다. 우리는 카테고리 묶음을 감싸는 공(`center`, `radius`)이 화면에 꽉 차게 0.7초 동안 날아간다(움직임 줄이기면 바로 이동). 바깥 별은 지우지 않고 밝기 12%로 흐리게 남겨 지금 어디에 있는지 알 수 있게 한다.
+- 길 표시(breadcrumb)는 shadcn/ui의 Breadcrumb 구성(`nav aria-label` + 순서 목록, 마지막 단계는 `aria-current="page"`, 구분자 `›`)을 따른다. 전체 구조와 Yggdrasil Diff가 같은 부품(`components/category-trail.tsx`)을 쓴다. `Esc`와 뒤로 가기는 한 단계 위.
+- 들어간 단계의 범례는 그 카테고리의 바로 아래 카테고리들이고, 색은 팔레트 10색을 단계마다 다시 나눠 준다(색 + 모양 기호, 색만으로 구분하지 않는다). 그 카테고리에 바로 든 자료는 "바로 든 자료" 한 줄(흰 점, ◇)로 보인다.
+
 ### 1-3. 글꼴 체계: Pretendard + Geist Mono
 
 - 한글/영문 본문: Pretendard. npm `pretendard` 최근 한 달 다운로드 약 280만 회 (https://api.npmjs.org/downloads/point/last-month/pretendard), GitHub 별 3,674개, 마지막 푸시 2026-07-23 (https://github.com/orioncactus/pretendard). 라이선스는 SIL Open Font License 1.1이다(GitHub API가 "기타"로만 표시해 README 기준으로 알고 있는 내용이며, 배포 전 저장소의 LICENSE 파일로 다시 확인할 것). 한국어 웹 서비스에서 가장 흔히 쓰이는 선택이라는 점은 별 수와 다운로드로 뒷받침되지만, 다른 한글 글꼴(Noto Sans KR, 나눔 등)과 직접 비교한 수치는 확인하지 못했다.
@@ -390,7 +397,7 @@ body { font-family: var(--font-sans); font-feature-settings: "tnum" 0; word-brea
 - 검색어를 넣으면 일치 항목 별은 크기 1.4배, 밝기 1.0, 흰 링, 나머지 전부 밝기 25%로 낮춤. 일치 수를 패널에 "12건 일치" 표시. Enter 시 일치 별들이 모두 보이도록 카메라를 맞춤(구 경계 계산). 지우면 `--dur-base`로 원상복귀.
 
 ### 9-7. 범례
-- 왼쪽 아래, 배경 `--bg-1` 85% + 경계, 모서리 `--radius-md`. 카테고리 10줄(색 점 + 모양 기호 + 이름 + 개수), 줄 클릭 = 그 카테고리만 강조/해제, 눈 모양 버튼으로 숨기기. 카테고리가 10개를 넘으면 가장 큰 9개 + "기타"(`--cat-10`)로 묶는다.
+- 왼쪽 아래, 배경 `--bg-1` 85% + 경계, 모서리 `--radius-md`. 카테고리 10줄(색 점 + 모양 기호 + 이름 + 개수), 줄 클릭 = 그 카테고리로 확대해 들어가기(FR118, 1-2-1), 눈 모양 버튼으로 숨기기. 카테고리가 10개를 넘으면 가장 큰 9개 + "기타"(`--cat-10`)로 묶는다.
 
 ### 9-8. 조작
 - 마우스: 드래그 회전, 우클릭 드래그 이동, 휠 줌(`OrbitControls`, 감쇠 0.08). 키보드: 방향키 회전, +/- 줌, 0 처음 위치, F 선택 항목으로 이동, Tab으로 다음 별(가까운 순).

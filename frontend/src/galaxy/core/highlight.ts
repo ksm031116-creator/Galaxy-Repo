@@ -7,6 +7,8 @@ export interface HighlightState {
   matchMask: Uint8Array | null; // null = 검색 안 함
   focusMask: Uint8Array | null; // 범례에서 강조한 카테고리
   hiddenMask: Uint8Array | null; // 범례에서 숨긴 카테고리
+  /** 초점 카테고리 밖의 별(1 = 흐리게, FR118). 초점이 없으면 null. 없애지는 않는다. */
+  dimMask?: Uint8Array | null;
 }
 
 /** flag: 0 보통, 1 흰 링(호버/검색 일치), 2 선택 링, 3 처리 중(속 빈 링) */
@@ -20,6 +22,8 @@ export const HOVER_SCALE = 1.5;
 export const MATCH_SCALE = 1.4;
 export const DIM_OTHER_CATEGORY = 0.4;
 export const DIM_SEARCH = 0.25;
+/** 초점 카테고리 밖의 별 밝기 배율: 어디에 있는지 알 수 있을 만큼만 남긴다 */
+export const DIM_OUTSIDE_FOCUS = 0.12;
 
 export function createHighlightOutput(count: number): HighlightOutput {
   return { brightness: new Float32Array(count), scale: new Float32Array(count), flag: new Float32Array(count) };
@@ -48,6 +52,7 @@ export function computeHighlight(model: StarModel, st: HighlightState, out: High
     let f = model.pending[i] ? 3 : 0;
 
     if (st.focusMask && !st.focusMask[i]) b *= DIM_OTHER_CATEGORY;
+    if (st.dimMask && st.dimMask[i]) b *= DIM_OUTSIDE_FOCUS;
     if (st.matchMask) {
       if (st.matchMask[i]) {
         b = 1;
