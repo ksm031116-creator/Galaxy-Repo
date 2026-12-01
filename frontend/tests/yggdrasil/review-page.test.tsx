@@ -7,8 +7,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppProviders } from "../../src/app/App";
 import ko from "../../src/locales/ko/common.json";
 import type { FakeApi } from "../../src/shared/api/fake";
+import * as layoutMod from "../../src/yggdrasil/core/layout";
 import { YggdrasilPage } from "../../src/yggdrasil/YggdrasilPage";
 import { makeFake } from "../helpers";
+
+vi.mock("../../src/yggdrasil/core/layout", async (orig) => {
+  const real = await orig<typeof import("../../src/yggdrasil/core/layout")>();
+  return { ...real, layoutTree: vi.fn(real.layoutTree) };
+});
+const layoutSpy = layoutMod.layoutTree as unknown as ReturnType<typeof vi.fn>;
 
 const RECT = { left: 0, top: 0, width: 800, height: 600, right: 800, bottom: 600, x: 0, y: 0, toJSON: () => ({}) };
 
@@ -26,6 +33,7 @@ beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
   vi.spyOn(HTMLCanvasElement.prototype, "getBoundingClientRect").mockReturnValue(RECT as DOMRect);
   motion(true);
+  layoutSpy.mockClear();
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -74,5 +82,32 @@ describe("Yggdrasil Diff: 뒤로·앞으로 가기", () => {
     await act(() => router.navigate(`/yggdrasil?category=${sea.id}`));
     await waitFor(() => expect(screen.getByLabelText(ko.yggdrasil.log.filterCategory)).toHaveValue(String(sea.id)));
     await waitFor(() => expect(api.calls.some((c) => c.method === "getYggTree" && JSON.stringify(c.args).includes(`"category_id":${sea.id}`))).toBe(true));
+  });
+});
+
+describe("Yggdrasil Diff 첫 화면: 쓰지 않는 배치를 계산하지 않는다", () => {
+  it("첫 화면에서는 나무 자료가 와도 layoutTree 를 돌리지 않는다", async () => {
+    const { api } = await seed();
+    renderPage(api);
+    await screen.findByTestId("ygg-overview");
+    await screen.findByTestId("ygg-storage"); // 나무 자료가 왔다(저장 공간 카드)
+    expect(layoutSpy).not.toHaveBeenCalled();
+  });
+
+  it("첫 화면에서 ?doc= 만 있으면 나무 자료에서 그 자료의 가장 최근 변경을 고른다", async () => {
+    const { api } = await seed();
+    const doc = api.seedDocument({ title: "Edited", category_id: (await api.listCategories()).items[0].id, body_markdown: "x" });
+    await api.updateDocument(doc.id, { row_version: doc.row_version, body_markdown: "x2" });
+    const head = (await api.getYggLog({ document_id: doc.id, limit: 1 })).items[0].id;
+    renderPage(api, `/yggdrasil?doc=${doc.id}`);
+    await waitFor(() => expect(screen.getByTestId("loc").textContent).toContain(`commit=${head}`));
+    expect(layoutSpy).not.toHaveBeenCalled();
+  });
+
+  it("확대 화면에서는 layoutTree 로 그린다", async () => {
+    const { api, forest } = await seed();
+    renderPage(api, `/yggdrasil?category=${forest.id}`);
+    await screen.findByTestId("ygg-canvas");
+    expect(layoutSpy).toHaveBeenCalled();
   });
 });
