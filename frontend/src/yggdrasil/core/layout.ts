@@ -228,7 +228,7 @@ export function planKids(items: PlanItem[], h0: number, lo: number, hi: number, 
     const TH = (c.limb ? LIMB_ANGLE : TWIG_ANGLE) * DEG * (0.85 + 0.3 * hash01(c.uid * 7 + 1, 2));
     const f = clamp(rem / Math.max(1e-9, c.wt + rem), 0.45, 0.92);
     const aLat = TH * f;
-    const aLead = (TH - aLat) * 0.9;
+    const aLead = (TH - aLat) * 0.7; // 이어지는 가지는 조금만 꺾여 원가지가 들어온 방향(가로로 넓게)을 오래 지킨다
     const margin = (c.limb ? 12 : 8) * DEG;
     const minFork = margin + 2 * DEG;
     const room = (s: number) => (s < 0 ? h - lo : hi - h);
@@ -544,7 +544,7 @@ function buildOrb(o: OrbSpec, h: number, lo: number, hi: number, cx: Ctx): Shape
     sh.lim.push({ x1: x, y1: y, x2: nx, y2: ny, w: w0 + (1.6 - w0) * ((i + 1) / N), owner: o, k: i });
     x = nx;
     y = ny;
-    hh = clamp(hh * 0.86, lo, hi);
+    hh = clamp(hh * 0.93, lo, hi);
   }
   const r = clamp(3.2 + 2.4 * Math.log10(1 + o.commits), 5, 12);
   sh.orbs.push({ spec: o, x, y, r });

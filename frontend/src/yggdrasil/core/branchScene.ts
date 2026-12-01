@@ -26,10 +26,10 @@ export interface BranchScene extends SceneInput {
 const DEG = Math.PI / 180;
 const ENTRY = ENTRY_LIMIT * DEG;
 
-/** 맨 위 카테고리 가지의 방향: 첫 화면에서 뻗은 쪽으로, 35~60° 기울여 아래 구석에서 들어오게 */
+/** 맨 위 카테고리 가지의 방향: 첫 화면에서 뻗은 쪽으로, 45~62° 기울여 아래 구석에서 들어오게(가로로 넓은 칸을 채우게 많이 눕힌다) */
 function topHeading(angle: number): number {
   const side = angle > 1e-6 ? 1 : -1;
-  return side * Math.max(35 * DEG, Math.min(60 * DEG, Math.abs(angle) + 15 * DEG));
+  return side * Math.max(45 * DEG, Math.min(62 * DEG, Math.abs(angle) + 25 * DEG));
 }
 
 /** 카테고리 하나의 가지 화면 구조. 모르는 카테고리이거나 자료가 없으면 null */
