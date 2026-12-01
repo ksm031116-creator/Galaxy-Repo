@@ -19,7 +19,7 @@ from app.adapters.outbound.postgres.related import PgRelatedRepository
 from app.adapters.outbound.postgres.versions import PgVersionReadRepository
 from app.adapters.outbound.postgres.objects import PgObjectRepository
 from app.adapters.outbound.postgres.revisions import PgRevisionRepository
-from app.adapters.outbound.postgres.yggdrasil import PgYggdrasilRepository
+from app.adapters.outbound.postgres.yggdrasil import PgDiffStatsRepository, PgYggdrasilRepository
 from app.adapters.outbound.postgres.layout import PgLayoutStore
 from app.adapters.outbound.postgres.search_index import PgSearchIndex
 from app.adapters.outbound.postgres.usage import PgUsageStore
@@ -51,5 +51,6 @@ REPOSITORY_FACTORIES: dict = {
     "objects": PgObjectRepository,
     "revisions": PgRevisionRepository,
     "yggdrasil": PgYggdrasilRepository,
+    "diff_stats": PgDiffStatsRepository,
     "change_marks": PgChangeMarkRepository,
 }

@@ -17,10 +17,10 @@ def test_migration_creates_exactly_the_14_step1_tables(conn):
         "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'"
     ).fetchall()
     names = {r[0] for r in rows} - {"alembic_version"}
-    assert names == STEP1_TABLES | {"sessions", "papers", "objects", "object_stats", "change_marks"} and len(STEP1_TABLES) == 14  # sessions(0010)와 papers·objects·object_stats·change_marks 는 뒤 단계에서 더한다
+    assert names == STEP1_TABLES | {"sessions", "papers", "objects", "object_stats", "change_marks", "diff_stats"} and len(STEP1_TABLES) == 14  # sessions(0010)와 papers·objects·object_stats·change_marks·diff_stats(0016) 는 뒤 단계에서 더한다
 
 
-def test_0015_adds_category_root_id_with_a_set_null_foreign_key_and_head_is_0015(conn):
+def test_0015_adds_category_root_id_with_a_set_null_foreign_key(conn):
     col = conn.execute("SELECT data_type, is_nullable FROM information_schema.columns "
                        "WHERE table_name='documents' AND column_name='category_root_id'").fetchone()
     assert col == ("bigint", "YES")
@@ -29,7 +29,7 @@ def test_0015_adds_category_root_id_with_a_set_null_foreign_key_and_head_is_0015
                       "conkey = ARRAY[(SELECT attnum FROM pg_attribute WHERE attrelid = 'documents'::regclass "
                       "AND attname = 'category_root_id')]").fetchone()
     assert fk == ("n", "categories")  # ON DELETE SET NULL
-    assert conn.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0015"
+    assert conn.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0016"  # 맨 뒤는 0016(diff_stats)
 
 
 def test_vector_extension_and_gin_index_exist(conn):

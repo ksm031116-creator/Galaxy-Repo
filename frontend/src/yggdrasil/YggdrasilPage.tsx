@@ -1,6 +1,6 @@
 // Yggdrasil Diff 화면: 나무(그림) + 변경 목록 + 차이 칸. 선택(자료·변경)은 이 화면 하나가 쥐고 주소(?doc=&commit=)와 맞춘다.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Info } from "lucide-react";
 import { ApiProvider, useApi } from "../shared/api/context";
@@ -8,6 +8,7 @@ import { codeOf, errorKey } from "../shared/api/errors";
 import { httpApi } from "../shared/api/http";
 import { useLoad } from "../shared/hooks";
 import type { Api, Commit } from "../shared/api/types";
+import { categoryOptions } from "./core/categoryOptions";
 import { createDemoMethods } from "./core/demo";
 import { layoutTree } from "./core/layout";
 import { DiffPanel } from "./ui/DiffPanel";
@@ -50,10 +51,24 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
   const [docId, setDocId] = useState<number | null>(() => (params.get("doc") ? Number(params.get("doc")) : null));
   const [commitId, setCommitId] = useState<string | null>(() => params.get("commit"));
   const [refresh, setRefresh] = useState(0);
-  const [filters, setFilters] = useState<LogFilters>({ documentId: null, categoryId: null, actor: null });
+  const [filters, setFilters] = useState<LogFilters>(() => {
+    const cat = Number(params.get("category"));
+    return { documentId: null, categoryId: Number.isInteger(cat) && cat > 0 ? cat : null, actor: null };
+  });
   const [fps, setFps] = useState<number | null>(null);
 
-  const tree = useLoad(() => api.getYggTree(), [api, refresh]);
+  // 카테고리 고르기는 목록과 나무에 함께 쓰이고 주소(?category=)에 남는다
+  const categoryId = filters.categoryId;
+  const tree = useLoad(() => (categoryId === null ? api.getYggTree() : api.getYggTree({ category_id: categoryId })), [api, refresh, categoryId]);
+  const categoryList = useLoad(() => api.listCategories(), [api, refresh]);
+  const changeFilters = (f: LogFilters) => {
+    setFilters(f);
+    if (f.categoryId === filters.categoryId) return;
+    const p = new URLSearchParams(params);
+    if (f.categoryId !== null) p.set("category", String(f.categoryId));
+    else p.delete("category");
+    setParams(p, { replace: true });
+  };
   const layout = useMemo(() => (tree.data ? layoutTree(tree.data) : null), [tree.data]);
 
   // ---- 목록(페이지 단위) ----
@@ -138,7 +153,10 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
   };
 
   const docs = useMemo(() => (tree.data ? tree.data.branches.flatMap((b) => b.documents.map((d) => ({ id: d.document.id, title: d.document.title }))) : []), [tree.data]);
-  const cats = useMemo(() => (tree.data ? tree.data.branches.map((b) => ({ id: b.category.id, name: b.category.name })) : []), [tree.data]);
+  const cats = useMemo(() => {
+    if (categoryList.data) return categoryOptions(categoryList.data.items);
+    return tree.data ? tree.data.branches.map((b) => ({ id: b.category.id, name: b.category.name })) : []; // 카테고리 목록을 못 받았을 때
+  }, [categoryList.data, tree.data]);
   const partial = !!tree.data && tree.data.shown_documents < tree.data.total_documents;
 
   return (
@@ -156,12 +174,7 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
       {partial && tree.data && (
         <p role="status" data-testid="ygg-partial" className="mb-3 flex items-center gap-2 rounded-[var(--radius-sm)] bg-info-soft px-3 py-2 text-[13px] text-info">
           <Info className="size-4 shrink-0" aria-hidden />
-          <span>
-            {t("yggdrasil.partial", { shown: tree.data.shown_documents, total: tree.data.total_documents })}{" "}
-            <Link to="/" className="underline">
-              {t("yggdrasil.partialLink")}
-            </Link>
-          </span>
+          <span>{t("yggdrasil.partial", { shown: tree.data.shown_documents, total: tree.data.total_documents })}</span>
         </p>
       )}
 
@@ -201,7 +214,7 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
             loading={logLoading}
             error={logError}
             filters={filters}
-            onFilters={setFilters}
+            onFilters={changeFilters}
             documents={docs}
             categories={cats}
           />

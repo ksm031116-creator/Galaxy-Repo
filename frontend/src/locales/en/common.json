@@ -809,8 +809,7 @@
   "yggdrasil": {
     "subtitle": "See the change history of your files as a tree. Older changes sit near the trunk, the newest at the branch tips.",
     "demo": "Demo tree: {{documents}} documents, {{commits}} changes",
-    "partial": "Showing the {{shown}} most recently changed of {{total}} documents in the tree.",
-    "partialLink": "See the rest in the document list",
+    "partial": "Drew the {{shown}} documents with the most changes out of {{total}}. Pick a category to see the documents in it.",
     "original": "Download this version's original",
     "openDocument": "Open document",
     "history": {

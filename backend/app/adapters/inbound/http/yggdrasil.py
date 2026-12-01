@@ -14,8 +14,8 @@ def build_router(container) -> APIRouter:
     actor_of = container.get("current_actor")
 
     @router.get("/api/yggdrasil/tree")
-    def tree(limit_per_document: int | None = None, max_documents: int | None = None):
-        return queries.tree(limit_per_document, max_documents)
+    def tree(limit_per_document: int | None = None, max_documents: int | None = None, category_id: int | None = None):
+        return queries.tree(limit_per_document, max_documents, category_id)
 
     @router.get("/api/yggdrasil/log")
     def log(document_id: int | None = None, category_id: int | None = None, actor: str | None = None,

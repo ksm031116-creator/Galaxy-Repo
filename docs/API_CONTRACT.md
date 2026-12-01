@@ -428,7 +428,7 @@
 
 | 요청 | 설명 | 응답 |
 |---|---|---|
-| `GET /api/yggdrasil/tree` | 나무를 그릴 자료. 쿼리 `limit_per_document`(기본 30, 최대 100), `max_documents`(기본 200) | 200 Tree |
+| `GET /api/yggdrasil/tree` | 나무를 그릴 자료. 쿼리 `limit_per_document`(기본 30, 최대 100), `max_documents`(기본 200), `category_id`(그 카테고리와 아래의 자료만) | 200 Tree / 404 `category.not_found` |
 | `GET /api/yggdrasil/log` | 변경 목록(최근 것부터). 쿼리 `document_id`, `category_id`, `actor`(`user`·`ai`·`system`), `limit`(기본 50), `cursor` | 200 `{ "items": [Commit], "next_cursor": null }` |
 | `GET /api/yggdrasil/diff` | 두 변경 사이의 차이. 쿼리 `document_id`, `to`(커밋 번호), `from`(생략하면 `to`의 바로 앞) | 200 Diff / 404 `commit.not_found` |
 | `GET /api/yggdrasil/storage` | 저장 공간 | 200 Storage |
@@ -513,6 +513,8 @@
 
 - 트리의 자료 `document`에는 `kind` 옆에 `language`(코드·설정 파일 자료의 언어 이름, 아니면 null)가 있다.
 - `branches`는 맨 위 카테고리별이다(아래 카테고리의 자료도 그 가지에 든다). "미분류"도 가지 하나다.
+- `category_id`를 주면 그 카테고리와 아래의 자료만 담고, `branches`는 **그 카테고리의 바로 아래 카테고리별**이다(그 카테고리에 바로 든 자료는 그 카테고리 이름의 가지 하나). 없는 카테고리면 404 `category.not_found`.
+- 자료가 `max_documents`보다 많으면 **변경이 많은 자료부터, 같으면 최근에 바뀐 것부터** 고른다. `total_documents`·`shown_documents`는 필터 안에서의 수다.
 - 자료 안의 `commits`는 오래된 것부터다. `limit_per_document`를 넘으면 최근 것만 주고 `total_commits`로 전체 수를 알린다.
 - `storage`는 아래 Storage와 같다.
 
@@ -555,5 +557,6 @@
 
 | 종류 | 줄 | 누가 넣는가 | 하는 일 |
 |---|---|---|---|
-| `gc_objects` | ingest | 휴지통 비우기 뒤, 하루 한 번 | 아무도 쓰지 않는 객체 지우기 |
+| `gc_objects` | ingest | 휴지통 비우기 뒤, 하루 한 번 | 아무도 쓰지 않는 객체와 그 지문의 변경 줄 수(`diff_stats`) 지우기 |
+| `fill_diff_stats` | (작업 줄이 아니라 worker 예약 고리) | worker 가 켜질 때와 그 뒤 1분마다, 20초 한도 | 아직 세지 않은 변경의 더해진·지워진 줄 수를 세어 `diff_stats`에 넣기 |
 

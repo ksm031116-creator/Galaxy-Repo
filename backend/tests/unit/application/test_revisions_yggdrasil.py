@@ -11,6 +11,7 @@ from app.application.errors import AppError
 from app.application.ingest.intake import IntakeService
 from app.application.yggdrasil.queries import YggdrasilQueries
 from app.domain.commits import build_commits
+from app.domain.line_delta import content_hash
 from app.domain.versions import snapshot_of
 from tests.unit.fakes_lane import _VersionsRead as _BaseVersionsRead
 from app.application.objects.store import ObjectStoreService
@@ -37,13 +38,23 @@ class _Ygg:
     def __init__(self, s):
         self.s = s
 
-    def live_documents(self, *, document_id=None, category_ids=None, limit=None):
+    def live_documents(self, *, document_id=None, category_ids=None, limit=None, order="recent"):
         docs = [d for d in self.s.docs.values() if not d["deleted_at"]
                 and (document_id is None or d["id"] == document_id)
                 and (category_ids is None or d["category_id"] in category_ids)]
         docs.sort(key=lambda d: (d["updated_at"], d["id"]), reverse=True)
+        if order == "commits":
+            docs.sort(key=lambda d: sum(v["document_id"] == d["id"] for v in self.s.versions), reverse=True)
         total = len(docs)
         return [_Docs(self.s)._view(d) for d in docs[:limit]], total
+
+    def texts_for(self, hashes):
+        """본문 지문 -> 글. 버전 스냅샷과 지금 본문에서 찾는다."""
+        texts = [v["snapshot"]["body_markdown"] for v in self.s.versions
+                 if isinstance(v["snapshot"].get("body_markdown"), str)]
+        texts += [t["markdown"] for t in self.s.texts.values()]
+        found = {content_hash(t): t for t in texts}
+        return {h: found[h] for h in hashes if h in found}
 
     def versions_for(self, ids):
         out = {i: [] for i in ids}
@@ -57,6 +68,18 @@ class _Ygg:
     def audit_for(self, ids):
         return [{"at": a["at"], "action": a["action"], "target_id": a["target_id"], "actor_kind": a["actor_kind"],
                  "actor_login_id": a["actor_login_id"], "detail": a["detail"]} for a in self.s.audit if "at" in a]
+
+
+class _DiffStats:
+    def __init__(self):
+        self.rows = {}
+
+    def get_many(self, keys):
+        return {k: self.rows[k] for k in keys if k in self.rows}
+
+    def put_many(self, counts):
+        for k, v in counts.items():
+            self.rows.setdefault(k, v)
 
 
 class _Tree:
@@ -104,12 +127,16 @@ class Uow(FakeUow):
         self.objects = store.objects
         self.category_tree = _Tree()
         self.versions_read = _VersionsRead(store)
+        if not hasattr(store, "diff_stats"):
+            store.diff_stats = _DiffStats()
+        self.diff_stats = store.diff_stats
 
 
 @pytest.fixture
 def env():
     store = Store()
     store.objects = FakeObjects()
+    store.diff_stats = _DiffStats()
     base = now()
     store.clock = base
     tick = {"n": 0}

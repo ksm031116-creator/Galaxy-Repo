@@ -2,6 +2,7 @@
 
 - 객체: 참조 수를 실제 버전 스냅샷에서 다시 센 뒤, 참조가 0이고 다른 객체의 차이 기준이 아닌 것을 지운다.
   기준이 되는 객체는 **지우지 않고 남긴다**(그 위의 차이를 풀어 다시 쓰는 대신). 끝 쪽부터 지우므로 사슬 전체가 쓸려 나간다.
+- 변경 줄 수(`diff_stats`): 객체에도 지금 본문에도 없는 지문의 행을 지운다.
 - 원본 파일: 자료(휴지통 포함)나 어떤 변경의 스냅샷도 가리키지 않는 파일. 막 올라온 파일을 지우지 않게 grace 초보다
   오래된 것만 지운다.
 """
@@ -12,6 +13,7 @@ from collections.abc import Callable
 from app.application.ports.ingest import BlobStore
 from app.application.ports.jobs import Job
 from app.application.ports.objects import BlobInventory
+from app.domain.commits import EMPTY_HASH
 
 log = logging.getLogger("gc")
 ORIGINAL_GRACE_SECONDS = 3600
@@ -36,6 +38,7 @@ class GcService:
                 if n == 0:
                     break
                 removed_objects += n
+            stats_removed = uow.diff_stats.delete_orphans(EMPTY_HASH)  # 더 이상 없는 본문 지문의 줄 수
             referenced = uow.revisions.referenced_originals()
         removed_files = 0
         now = self._clock()
@@ -47,6 +50,8 @@ class GcService:
                 removed_files += 1
             except OSError:
                 log.exception("could not delete original %s", sha)
+        if stats_removed:
+            log.info("gc_objects: removed %s line-count rows", stats_removed)
         return {"objects_removed": removed_objects, "originals_removed": removed_files}
 
     def handle(self, job: Job) -> None:
