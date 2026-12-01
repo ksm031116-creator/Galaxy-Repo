@@ -11,10 +11,13 @@ from collections.abc import Iterable
 
 from app.domain.code_files import is_code_file
 
-MAX_UPLOAD_BYTES = 100 * 1024 * 1024
+MAX_UPLOAD_BYTES = 200 * 1024 * 1024  # FR113 (FR01 의 100MB 에서 올림)
 MAX_NAME_LENGTH = 200
 ZIP_MAX_TOTAL_BYTES = 200 * 1024 * 1024
 ZIP_MAX_ENTRIES = 10_000
+# pptx·xlsx 는 영상·그림이 든 정상 파일이 수백 MB 일 수 있어 전체 합계로 막지 않는다.
+# 실제로 읽는 건 XML 항목뿐이므로 그 합계만 제한한다(압축 폭탄은 XML 쪽으로 만들어야 읽힌다).
+ZIP_MAX_XML_BYTES = 50 * 1024 * 1024
 
 _PDF = b"%PDF-"
 _ZIP = b"PK\x03\x04"
@@ -51,6 +54,8 @@ def detect_format(file_name: str, head: bytes) -> str | None:
         return "pdf" if head.startswith(_PDF) else None
     if ext in ("docx", "hwpx"):
         return ext if head.startswith(_ZIP) else None
+    if ext in ("pptx", "xlsx"):  # 암호를 건 파일은 ZIP 이 아니라 OLE 상자에 담긴다 -> 변환기가 convert.encrypted
+        return ext if head.startswith((_ZIP, _OLE)) else None
     if ext == "hwp":
         return "hwp" if head.startswith(_OLE) else None
     if ext in _TEXT_EXT:
@@ -63,6 +68,7 @@ def detect_format(file_name: str, head: bytes) -> str | None:
 @dataclass(frozen=True)
 class ZipEntry:
     size: int
+    name: str = ""
 
 
 def zip_is_safe(entries: Iterable[ZipEntry]) -> bool:
@@ -72,5 +78,18 @@ def zip_is_safe(entries: Iterable[ZipEntry]) -> bool:
         count += 1
         total += e.size
         if count > ZIP_MAX_ENTRIES or total > ZIP_MAX_TOTAL_BYTES:
+            return False
+    return True
+
+
+def zip_xml_is_safe(entries: Iterable[ZipEntry]) -> bool:
+    """항목 수와, XML 항목(.xml·.rels)의 크기 합계만 본다. 미디어 항목은 크기에 세지 않는다."""
+    count = 0
+    xml_total = 0
+    for e in entries:
+        count += 1
+        if e.name.lower().endswith((".xml", ".rels")):
+            xml_total += e.size
+        if count > ZIP_MAX_ENTRIES or xml_total > ZIP_MAX_XML_BYTES:
             return False
     return True

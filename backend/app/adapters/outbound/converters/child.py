@@ -24,6 +24,11 @@ def main(argv: list[str]) -> int:
         elif fmt == "hwpx":
             md, note = readers.read_hwpx(path)
             conv = "hwpx-reader"
+        elif fmt in ("pptx", "xlsx"):
+            from app.adapters.outbound.converters import office_readers
+
+            md, note = (office_readers.read_pptx if fmt == "pptx" else office_readers.read_xlsx)(path)
+            conv = "pptx-reader" if fmt == "pptx" else "xlsx-reader"
         elif fmt == "code":
             md, note, conv = readers.read_code(path, name), None, "code"
         elif fmt in ("md", "txt"):

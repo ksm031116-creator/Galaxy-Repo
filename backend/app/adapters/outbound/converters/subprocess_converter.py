@@ -7,11 +7,12 @@ import zipfile
 from pathlib import Path
 
 from app.application.ports.ingest import ConversionError, ConversionResult, ProcessRunner
-from app.domain.file_rules import ZipEntry, detect_format, zip_is_safe
+from app.domain.file_rules import ZipEntry, detect_format, zip_is_safe, zip_xml_is_safe
 
 TIMEOUT_SECONDS = 60
 MEMORY_LIMIT_BYTES = 1024 * 1024 * 1024
 NODE_HEAP_MB = 900
+_OLE = b"\xd0\xcf\x11\xe0"
 _BACKEND_ROOT = str(Path(__file__).resolve().parents[4])  # .../backend
 
 
@@ -29,6 +30,10 @@ class SubprocessConverter:
         fmt = detect_format(file_name, head)
         if fmt is None:
             raise ConversionError("convert.unsupported")
+        if fmt in ("pptx", "xlsx"):
+            if head.startswith(_OLE):  # 암호를 건 OOXML 은 ZIP 이 아니라 OLE 상자에 담긴다
+                raise ConversionError("convert.encrypted")
+            _check_zip(path, xml_only=True)
         if fmt in ("docx", "hwpx"):
             _check_zip(path)
         if fmt == "hwp":
@@ -81,11 +86,12 @@ def _clean(text: str) -> str:
     return text.replace("\x00", "")
 
 
-def _check_zip(path: str) -> None:
+def _check_zip(path: str, xml_only: bool = False) -> None:
+    """xml_only: 읽을 XML 항목의 합계만 센다(pptx·xlsx 의 큰 영상이 정상 파일을 막지 않도록)."""
     try:
         with zipfile.ZipFile(path) as zf:
-            entries = [ZipEntry(size=i.file_size) for i in zf.infolist()]
+            entries = [ZipEntry(size=i.file_size, name=i.filename) for i in zf.infolist()]
     except zipfile.BadZipFile as exc:
         raise ConversionError("convert.corrupt") from exc
-    if not zip_is_safe(entries):
+    if not (zip_xml_is_safe(entries) if xml_only else zip_is_safe(entries)):
         raise ConversionError("convert.archive_too_large")
