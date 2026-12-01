@@ -17,15 +17,15 @@ import math
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
-from app.domain.galaxy_layout import GOLDEN_ANGLE_DEG, Point
+from app.domain.galaxy_layout import FLATTEN, Point
 
 STAR_DENSITY = 5.0
 MIN_STAR_RADIUS = 16.0
 MIN_STAR_DECAY = 0.75
 GAP = 24.0
 GAP_DECAY = 0.5
-_TWO_PI = 2.0 * math.pi
-_GOLDEN = math.radians(GOLDEN_ANGLE_DEG)
+# star_position 의 한 별 자리 = 중심 + 퍼짐 x (a, 0.25b, c), a·b·c 는 (-1, 1). 별이 별 원 안에 들도록 퍼짐을 이만큼 줄인다.
+MAX_UNIT_OFFSET = math.sqrt(2.0 + FLATTEN * FLATTEN)
 
 Offset = tuple[float, float]  # (x, z)
 
@@ -34,6 +34,11 @@ def star_radius(document_count: int, depth: int) -> float:
     """카테고리 안의 별이 퍼지는 원의 반지름. depth: 맨 위 = 1."""
     floor = MIN_STAR_RADIUS * MIN_STAR_DECAY ** max(depth - 1, 0)
     return max(floor, STAR_DENSITY * math.sqrt(max(document_count, 0)))
+
+
+def star_spread(document_count: int, depth: int) -> float:
+    """star_position 에 넘길 퍼짐. 모든 별이 반지름 star_radius 의 공 안에 든다."""
+    return star_radius(document_count, depth) / MAX_UNIT_OFFSET
 
 
 def gap_at(depth: int) -> float:

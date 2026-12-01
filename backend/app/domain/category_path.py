@@ -4,22 +4,18 @@
 - 이름 비교 키: 모든 공백을 지우고 대소문자를 무시한다(`브랜드 사례` == `브랜드사례`, `Brand` == `brand`). 같은 부모 안에서만 견준다.
 - 경로가 최대 깊이보다 길면 앞에서 최대 깊이까지만 쓴다. 이름 하나가 못 쓸 글자(너무 길거나 비었음)면 거기서 끊는다.
 - "미분류"(보호된 카테고리) 아래에는 하위 카테고리를 만들지 않는다.
-- 자식 카테고리의 중심: 부모 중심에서 자리 번호로 정한 방향(황금각)과 깊이에 따른 거리만큼 떨어진 곳. 한 번 정해 저장한다.
+- 자식 카테고리의 중심은 계층 배치(`galaxy_hierarchy.next_center`)로 부모 둘레의 다음 자리에 한 번 정해 저장한다.
 - 자식의 색은 부모의 색(= 맨 위 조상의 색)을 그대로 쓴다.
 """
 from __future__ import annotations
 
-import math
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from app.domain.ai_output import clean_path, sanitize_category_name  # noqa: F401  (clean_path는 여기서도 쓴다)
-from app.domain.galaxy_layout import GOLDEN_ANGLE_DEG, Point
 
 MAX_DEPTH_LIMIT = 4
 DEFAULT_MAX_DEPTH = 4
-CHILD_DISTANCE = 70.0
-CHILD_DISTANCE_DECAY = 0.8
 
 
 def name_key(name: str) -> str:
@@ -59,9 +55,3 @@ def resolve_path(path: Sequence[str], nodes: Iterable[tuple[int, int | None, str
             return PathResolution(found, ())
     return PathResolution(parent_id, ())
 
-
-def child_center(parent_center: Point, slot_index: int, depth: int) -> Point:
-    """부모 중심 가까이, 자리 번호로 방향을 정하는 자식 중심. 깊을수록 가깝다."""
-    angle = math.radians(slot_index * GOLDEN_ANGLE_DEG)
-    r = CHILD_DISTANCE * CHILD_DISTANCE_DECAY ** max(depth - 2, 0)
-    return (parent_center[0] + r * math.cos(angle), parent_center[1], parent_center[2] + r * math.sin(angle))

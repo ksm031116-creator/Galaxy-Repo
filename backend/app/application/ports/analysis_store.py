@@ -104,6 +104,9 @@ class AnalysisStore(Protocol):
     # 별 자리
     def star_exists(self, document_id: int) -> bool: ...
     def insert_star(self, document_id: int, position: Point) -> bool: ...
+    def category_document_count(self, category_id: int) -> int:
+        """그 카테고리에 바로 든(휴지통 아닌) 자료 수. 새 별의 퍼짐을 정할 때 쓴다(FR118)."""
+        ...
 
     # 기록
     def create_change_set(self, kind: str, actor_kind: str, requested_by: int | None, job_id: int | None,

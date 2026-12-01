@@ -104,5 +104,5 @@ def test_galaxy_with_200_categories_and_2000_documents_is_fast(own_db_url):
     g = queries.get()
     elapsed = time.perf_counter() - started
     print(f"\nGET /api/galaxy (categories {len(g['categories'])}, stars {len(g['stars'])}): {elapsed * 1000:.1f} ms")
-    assert len(g["categories"]) >= 200 and len(g["stars"]) == 2000
+    assert len(g["categories"]) >= 200 and len(g["stars"]) >= 2000  # 같은 모듈의 앞 시험 자료도 함께 있다
     assert elapsed < 1.0

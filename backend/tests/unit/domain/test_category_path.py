@@ -1,5 +1,5 @@
 """다단계 카테고리 경로 풀이 (FR12)."""
-from app.domain.category_path import child_center, clean_path, clamp_max_depth, name_key, resolve_path
+from app.domain.category_path import clean_path, clamp_max_depth, name_key, resolve_path
 
 TREE = [(1, None, "미분류"), (2, None, "마케팅"), (3, 2, "브랜드"), (4, 3, "사례"), (5, None, "여행")]
 
@@ -51,13 +51,3 @@ def test_max_depth_is_clamped():
     assert clamp_max_depth(None) == 4 and clamp_max_depth(0) == 1 and clamp_max_depth(9) == 4
     assert clamp_max_depth(2) == 2 and clamp_max_depth(True) == 4
 
-
-def test_child_center_is_deterministic_and_near_the_parent():
-    parent = (100.0, 0.0, -40.0)
-    a = child_center(parent, 7, 2)
-    assert a == child_center(parent, 7, 2)
-    d = ((a[0] - 100) ** 2 + (a[2] + 40) ** 2) ** 0.5
-    assert abs(d - 70.0) < 1e-9 and a[1] == 0.0
-    deeper = child_center(parent, 7, 3)
-    assert ((deeper[0] - 100) ** 2 + (deeper[2] + 40) ** 2) ** 0.5 < d
-    assert child_center(parent, 8, 2) != a

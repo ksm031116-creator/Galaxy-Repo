@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from app.domain.galaxy_hierarchy import plan_hierarchy, star_radius
+from app.domain.galaxy_hierarchy import MAX_UNIT_OFFSET, plan_hierarchy, star_radius
 from app.domain.galaxy_layout import DEFAULT_RADIUS, Point, star_position
 
 
@@ -52,11 +52,11 @@ def plan_categories(counts: Mapping[int, int], uncategorized_id: int | None,
 
 def plan_stars(stars: Sequence[StarInput], placed: Mapping[int, PlacedCategory],
                uncategorized_id: int | None) -> dict[int, Point]:
-    """카테고리가 없거나 살아 있지 않은 자료는 미분류 자리에 놓는다."""
+    """카테고리가 없거나 살아 있지 않은 자료는 미분류 자리에 놓는다. 별은 별 원(radius) 안에 든다."""
     fallback = placed.get(uncategorized_id) if uncategorized_id is not None else None
     out: dict[int, Point] = {}
     for s in stars:
         cat = placed.get(s.category_id) or fallback
         center, radius = (cat.center, cat.radius) if cat else ((0.0, 0.0, 0.0), DEFAULT_RADIUS)
-        out[s.document_id] = star_position(center, s.document_id, s.embedding, radius)
+        out[s.document_id] = star_position(center, s.document_id, s.embedding, radius / MAX_UNIT_OFFSET)
     return out

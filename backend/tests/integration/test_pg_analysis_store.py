@@ -16,7 +16,7 @@ from app.application.ports.ai_runner import AiCallResult, AiUsage
 from app.application.ports.analysis_store import AuditEntry
 from app.application.search.answers import AnswerQuestion, GetJob, RequestAnswer
 from app.application.search.search_documents import SearchDocuments
-from app.domain import galaxy_layout
+from app.domain.galaxy_hierarchy import next_center
 from tests.integration.fresh_db import own_db_url  # noqa: F401  (모듈 전용 시험용 데이터베이스)
 from tests.eval.seed import insert_category, insert_document, owner_id, uncategorized_id
 
@@ -185,6 +185,11 @@ def test_analyze_end_to_end_on_postgres(own_db_url):
         job = PgAiJobStore(c).enqueue("analyze", "ai", {"document_id": d}, requested_by=owner, document_id=d)
         c.execute("UPDATE jobs SET status = 'running', attempts = 1 WHERE id = %s", (job,))
         c.commit()
+        before = PgAnalysisStore(c).active_categories(with_stats=True)
+        unc = uncategorized_id(c)
+    # 새 맨 위 카테고리는 지금 나무의 다음 자리(계층 배치, FR118)
+    expected = next_center({x.id: x.document_count for x in before}, unc, {x.id: x.parent_id for x in before},
+                           None, (0.0, 0.0, 0.0))
     answer = {"title": "리브랜딩 사례", "summary": "AI 요약", "keywords": ["브랜드"], "category_id": None,
               "new_category_path": ["브랜드 전략"], "new_category_description": "브랜드", "reason": "브랜드 이야기"}
     svc = AnalyzeDocument(uow_factory(own_db_url), FakeAi(answer), clock=lambda: NOW)
@@ -196,7 +201,7 @@ def test_analyze_end_to_end_on_postgres(own_db_url):
         cat = c.execute("SELECT name, slot_index, center_x, center_z, is_new FROM categories WHERE id = %s",
                         (row[4],)).fetchone()
         assert cat[0] == "브랜드 전략" and cat[4] is True
-        assert (cat[2], 0.0, cat[3]) == pytest.approx(galaxy_layout.category_center(cat[1]))
+        assert (cat[2], 0.0, cat[3]) == pytest.approx(expected)
         assert c.execute("SELECT count(*) FROM star_positions WHERE document_id = %s", (d,)).fetchone()[0] == 1
         assert c.execute("SELECT count(*) FROM audit_log WHERE target_id = %s AND action = 'document.analyzed'"
                          " AND actor_kind = 'ai'", (d,)).fetchone()[0] == 1
