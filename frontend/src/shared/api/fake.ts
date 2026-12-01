@@ -1123,12 +1123,12 @@ export class FakeApi implements Api {
           seen.add(body);
           if (prevBody === null || i % 10 === 0) {
             full += 1;
-            stored += Math.ceil(size * 0.45) + 32;
+            stored += Math.ceil(size * 0.45) + 2;
           } else {
             delta += 1;
             const a = new Set(splitLines(prevBody));
             const changed = splitLines(body).filter((l) => !a.has(l)).join("\n");
-            stored += Math.ceil(byteLength(changed) * 0.6) + 32;
+            stored += Math.ceil(byteLength(changed) * 0.6) + 2;
           }
         }
         prevBody = body;
