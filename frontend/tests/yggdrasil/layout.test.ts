@@ -1,10 +1,35 @@
 import { describe, expect, it } from "vitest";
 import { createDemoTree } from "../../src/yggdrasil/core/demo";
-import { layoutTree, MAX_ROOTS, NODE_START, NODE_STEP, rootCount } from "../../src/yggdrasil/core/layout";
+import { CROWN, layoutTree, MAX_ROOTS, NODE_START, NODE_STEP, rootCount } from "../../src/yggdrasil/core/layout";
 import { fitView, toScreen, toWorld, zoomAt } from "../../src/yggdrasil/core/view";
 import { doc, tree } from "./helpers";
 
 describe("layoutTree", () => {
+  it("큰 가지가 많아도 양 끝 가지가 줄기가 갈라지는 자리 아래로 처지지 않는다", () => {
+    // 화면 y 는 아래가 +. 가지가 6개를 넘으면 부채꼴이 너무 벌어져 양 끝 가지가 아래를 향하던 문제(소유자 지적 12-01).
+    for (const n of [2, 4, 6, 8, 12]) {
+      const l = layoutTree(tree(Array.from({ length: n }, (_, i) => ({ id: i + 1, docs: [i + 1] }))));
+      for (const b of l.boughs) {
+        expect(b.tip.y, `가지 ${n}개 중 ${b.categoryId}번의 끝`).toBeLessThan(CROWN.y - 40);
+        for (const pt of b.path.slice(1)) expect(pt.y, `가지 ${n}개 중 ${b.categoryId}번`).toBeLessThan(CROWN.y);
+      }
+      // 자료 가지도 갈라지는 자리보다 한참 아래로 내려가지 않는다
+      for (const br of l.branches) expect(br.path[br.path.length - 1].y, `자료 가지 ${br.documentId}`).toBeLessThan(CROWN.y + 30);
+    }
+  });
+
+  it("바깥 가지는 끝으로 갈수록 위로 휘어 오른다", () => {
+    const l = layoutTree(tree(Array.from({ length: 8 }, (_, i) => ({ id: i + 1, docs: [i + 1] }))));
+    const first = l.boughs[0];
+    const last = l.boughs[l.boughs.length - 1];
+    for (const b of [first, last]) {
+      const mid = b.path[Math.floor(b.path.length / 2)];
+      const startSlope = Math.abs(mid.x - CROWN.x) / Math.max(1, CROWN.y - mid.y);
+      const endSlope = Math.abs(b.tip.x - mid.x) / Math.max(1, mid.y - b.tip.y);
+      expect(endSlope, `${b.categoryId}번: 뒤쪽 절반이 앞쪽 절반보다 가파르게 오른다`).toBeLessThan(startSlope);
+    }
+  });
+
   it("is deterministic: the same input gives the same picture", () => {
     const t = tree([{ id: 1, docs: [1, 2, 3] }, { id: 2, docs: [4, 5] }]);
     expect(layoutTree(t)).toEqual(layoutTree(structuredClone(t)));
