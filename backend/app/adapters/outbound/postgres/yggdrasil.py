@@ -44,6 +44,13 @@ class PgYggdrasilRepository:
         return self._q("SELECT id, parent_id, name, COALESCE(color_index, 0) AS color_index FROM categories "
                        "WHERE deleted_at IS NULL ORDER BY id").fetchall()
 
+    def live_counts_by_category(self) -> list[dict]:
+        """휴지통에 없는 자료를 바로 든 카테고리별로: category_id, documents(자료 수), versions(그 자료들의 버전 수 합)."""
+        return self._q(
+            "SELECT d.category_id, count(*) AS documents, COALESCE(sum(v.n), 0)::int AS versions FROM documents d "
+            "LEFT JOIN (SELECT document_id, count(*) AS n FROM document_versions GROUP BY document_id) v "
+            "ON v.document_id = d.id WHERE d.deleted_at IS NULL GROUP BY d.category_id").fetchall()
+
     def live_documents(self, *, document_id: int | None = None, category_ids: list[int] | None = None,
                        limit: int | None = None, order: str = "recent") -> tuple[list[dict], int]:
         """(고른 자료들, 조건에 맞는 전체 수). 휴지통의 자료는 없다. 본문 글 대신 `body_hash` 를 담는다.

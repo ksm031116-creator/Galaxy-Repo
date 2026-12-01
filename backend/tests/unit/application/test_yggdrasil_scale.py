@@ -96,6 +96,15 @@ class FakeYgg:
         return [{"id": i, "parent_id": p, "name": n, "color_index": c} for i, (p, n, c) in sorted(CATS.items())
                 if i not in DELETED_CATS]
 
+    def live_counts_by_category(self):
+        out = {}
+        for d in self.d.docs.values():
+            if not d.get("deleted_at"):
+                row = out.setdefault(d["category_id"], {"category_id": d["category_id"], "documents": 0, "versions": 0})
+                row["documents"] += 1
+                row["versions"] += len(self.d.versions[d["id"]])
+        return list(out.values())
+
     def texts_for(self, hashes):
         self.reads += len(set(hashes))
         return {x: self.d.texts[x] for x in hashes if x in self.d.texts}
