@@ -89,7 +89,7 @@ describe("Yggdrasil Diff page", () => {
     expect(api.calls.filter((c) => c.method === "getYggTree")).toHaveLength(1);
   });
 
-  it("says so, and points to the list, when not every document is drawn", async () => {
+  it("says so, and points to the category filter, when not every document is drawn", async () => {
     const { api } = await seed();
     const real = api.getYggTree.bind(api);
     api.getYggTree = async (q) => ({ ...(await real(q)), total_documents: 450, shown_documents: 200 });
@@ -97,7 +97,7 @@ describe("Yggdrasil Diff page", () => {
     const note = screen.getByTestId("ygg-partial");
     expect(note).toHaveTextContent("200");
     expect(note).toHaveTextContent("450");
-    expect(within(note).getByRole("link", { name: ko.yggdrasil.partialLink })).toHaveAttribute("href", "/");
+    expect(note).toHaveTextContent("카테고리를 고르면");
   });
 
   it("lists commits like git log with short id, sentence, fields and +/- counts", async () => {
