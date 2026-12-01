@@ -55,7 +55,7 @@ export function createDemoTree(documents: number): YggTree {
 }
 
 /** ?demo 모드용 가짜 창구: 같은 가짜 나무로 목록·차이·저장 공간까지 답한다. 서버를 부르지 않는다. */
-export function createDemoMethods(documents: number): Pick<Api, "getYggTree" | "getYggLog" | "getYggDiff" | "getYggStorage" | "restoreVersion" | "revisionOriginalUrl" | "listCategories"> {
+export function createDemoMethods(documents: number): Pick<Api, "getYggOverview" | "getYggTree" |"getYggLog" | "getYggDiff" | "getYggStorage" | "restoreVersion" | "revisionOriginalUrl" | "listCategories"> {
   const tree = createDemoTree(documents);
   const all = tree.branches.flatMap((b) => b.documents.flatMap((d) => d.commits)).sort((a, b) => b.at.localeCompare(a.at) || b.seq - a.seq);
   const branchOf = (categoryId: number) => {
@@ -64,6 +64,11 @@ export function createDemoMethods(documents: number): Pick<Api, "getYggTree" | "
     return b;
   };
   return {
+    // 첫 화면: 데모의 카테고리는 한 단계뿐이라 맨 위 카테고리가 저마다 구슬 하나가 된다
+    getYggOverview: async () => ({
+      generated_at: tree.generated_at,
+      categories: tree.branches.map((b) => ({ id: b.category.id, parent_id: null, name: b.category.name, color_index: b.category.color_index, documents: b.documents.length, commits: b.documents.reduce((n, d) => n + d.total_commits, 0) })),
+    }),
     // 데모의 카테고리는 한 단계뿐이라, 고르면 그 가지 하나만 남는다(서버 규칙: 바로 든 자료는 그 카테고리 가지)
     getYggTree: async (q = {}) => {
       if (q.category_id === undefined) return tree;

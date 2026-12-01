@@ -41,6 +41,8 @@ function seed() {
 
 const treeCalls = (api: FakeApi) => api.calls.filter((c) => c.method === "getYggTree").map((c) => c.args[0]);
 const trail = () => screen.getByRole("navigation", { name: ko.categoryTrail.label });
+/** 첫 화면(카테고리 나무)의 카테고리 버튼: "{이름} 가지로 들어가기, 변경 N건" */
+const branchButton = (name: string) => screen.findByRole("button", { name: (n) => n.startsWith(ko.yggdrasil.overview.enter.replace("{{name}}", name).split("{{commits}}")[0]) });
 const boughNames = () => screen.getAllByTestId("ygg-bough-label").map((x) => x.textContent).sort();
 
 function renderPage(api: FakeApi, path = "/yggdrasil") {
@@ -53,12 +55,12 @@ describe("Yggdrasil drill-down", () => {
   it("clicking a bough label enters that category: tree, log, select and address follow", async () => {
     const { api, research, forklift } = seed();
     renderPage(api);
-    await screen.findByTestId("ygg-canvas");
-    const label = await screen.findByRole("button", { name: ko.yggdrasil.tree.enterCategory.replace("{{name}}", "연구") });
-    await userEvent.click(label);
+    // 첫 화면은 카테고리 나무: 큰 가지(연구)를 누르면 짧게 확대한 뒤 들어간다
+    await screen.findByTestId("ygg-overview");
+    await userEvent.click(await branchButton("연구"));
     await waitFor(() => expect(treeCalls(api)).toContainEqual({ category_id: research.id, max_documents: 80 }));
     await waitFor(() => expect(boughNames()).toEqual(["연구", "자율 지게차"].sort()));
-    expect(screen.getByTestId("loc").textContent).toContain(`category=${research.id}`);
+    await waitFor(() => expect(screen.getByTestId("loc").textContent).toContain(`category=${research.id}`)); // 확대 움직임 뒤에 들어가 주소가 조금 늦게 바뀐다
     expect(screen.getByLabelText(ko.yggdrasil.log.filterCategory)).toHaveValue(String(research.id));
     expect(within(trail()).getByText("연구")).toHaveAttribute("aria-current", "page");
 
@@ -84,16 +86,17 @@ describe("Yggdrasil drill-down", () => {
     expect(screen.getByTestId("loc").textContent).not.toContain("category=");
   });
 
+  // 마디 범례는 카테고리 안(변경 마디 나무)에만 있다. 첫 화면에는 마디가 없어 범례도 없다
   it("범례를 접어도 이름표로 들어가고, 다시 열어도 범례는 접힌 채다", async () => {
-    const { api, research } = seed();
-    renderPage(api);
+    const { api, research, forklift } = seed();
+    renderPage(api, `/yggdrasil?category=${research.id}`);
     await screen.findByTestId("ygg-canvas");
     await userEvent.click(screen.getByRole("button", { name: ko.legendToggle.collapse }));
     expect(screen.queryByRole("list", { name: ko.yggdrasil.legend.title })).toBeNull();
-    await userEvent.click(await screen.findByRole("button", { name: ko.yggdrasil.tree.enterCategory.replace("{{name}}", "연구") }));
-    await waitFor(() => expect(treeCalls(api)).toContainEqual({ category_id: research.id, max_documents: 80 }));
+    await userEvent.click(await screen.findByRole("button", { name: ko.yggdrasil.tree.enterCategory.replace("{{name}}", "자율 지게차") }));
+    await waitFor(() => expect(treeCalls(api)).toContainEqual({ category_id: forklift.id, max_documents: 80 }));
     cleanup();
-    renderPage(api);
+    renderPage(api, `/yggdrasil?category=${research.id}`);
     await screen.findByTestId("ygg-canvas");
     expect(screen.getByRole("button", { name: ko.legendToggle.expand })).toHaveAttribute("aria-expanded", "false");
   });

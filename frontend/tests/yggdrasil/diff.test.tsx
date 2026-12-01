@@ -191,7 +191,7 @@ describe("diff panel in the page", () => {
     const { api, d, items } = await seedEdited();
     const older = items[1]; // created: 직후 모습 = 버전 1
     expect(older.restore_version_no).toBe(1);
-    renderApp(api, `/yggdrasil?doc=${d.id}&commit=${older.id}`);
+    renderApp(api, `/yggdrasil?category=1&doc=${d.id}&commit=${older.id}`); // 마디 나무는 카테고리 안에서만 보인다
     const panel = await screen.findByTestId("ygg-diffpanel");
     await within(panel).findByTestId("ygg-diff-view");
     const treeCalls = api.calls.filter((c) => c.method === "getYggTree").length;

@@ -380,6 +380,21 @@ export interface YggTree {
   storage: YggStorage;
 }
 
+/** 첫 화면(카테고리 나무)용 카테고리 하나. documents·commits 는 아래 카테고리까지 합친 값(휴지통 제외) */
+export interface YggOverviewCategory {
+  id: number;
+  parent_id: number | null;
+  name: string;
+  color_index: number;
+  documents: number;
+  commits: number;
+}
+
+export interface YggOverview {
+  generated_at: string;
+  categories: YggOverviewCategory[];
+}
+
 export interface YggTreeQuery {
   limit_per_document?: number;
   max_documents?: number;
@@ -485,6 +500,7 @@ export interface Api {
   listRelated(id: number, limit?: number): Promise<{ items: RelatedItem[] }>;
   listBackups(): Promise<{ items: BackupItem[] }>;
   createBackup(): Promise<{ job_id: number }>;
+  getYggOverview(): Promise<YggOverview>;
   getYggTree(query?: YggTreeQuery): Promise<YggTree>;
   getYggLog(query?: YggLogQuery): Promise<YggLog>;
   getYggDiff(query: YggDiffQuery): Promise<YggDiff>;
