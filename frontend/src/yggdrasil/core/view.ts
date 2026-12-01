@@ -28,7 +28,7 @@ export function toWorld(v: View, p: Pt): Pt {
 
 /** (cx, cy) 화면 점을 고정한 채 배율을 factor 배 한다 */
 export function zoomAt(v: View, factor: number, cx: number, cy: number): View {
-  const k = Math.min(maxK, Math.max(MIN_ZOOM, v.k * factor));
+  const k = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, v.k * factor));
   const f = k / v.k;
   return { k, tx: cx - (cx - v.tx) * f, ty: cy - (cy - v.ty) * f };
 }

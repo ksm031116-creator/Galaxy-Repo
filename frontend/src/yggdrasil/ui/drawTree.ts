@@ -1,23 +1,22 @@
-// 2D 캔버스로 나무를 그린다. 그림자 번짐(shadowBlur) 대신 "넓고 옅은 선 + 가늘고 밝은 선" 두 겹과 미리 만든 빛 무늬(sprite)로 빛을 낸다.
-import type { LaidBranch, Pt, TreeLayout } from "../core/layout";
+// 가지 화면을 2D 캔버스로 그린다. 질감은 첫 화면(drawOverview)과 같다: 빛 번짐 세 겹 + 몸통색 + 밝은 속심(0.42),
+// 끝으로 갈수록 가늘어지는 굵기, 살짝 굽은 선, 가늘고 흐린 장식 잔가지와 빛점, 구슬의 빛무리, 이름표 알약. 바탕은 같은 어두운 공간과 별.
+import { hash01, type BranchLabel, type BranchLayout, type LaidBranch, type Pt } from "../core/layout";
 import { nodeScreenPx, nodeStyle, NODE_COLORS, type NodeKind } from "../core/nodeStyle";
-import type { View } from "../core/view";
+import type { RGB } from "../core/overviewTree";
+import { toScreen, type View } from "../core/view";
 
 export interface DrawState {
   /** 선택된 자료(없으면 null). 있으면 그 가지만 밝고 나머지는 40% */
   selectedDoc: number | null;
   selectedCommit: string | null;
-  /** 가지 색(첫 화면에서 이 가지가 받은 얼음빛 색). 있으면 첫 화면처럼 "몸통색 + 밝은 속심" 두 겹에 빛 번짐 세 겹으로 그린다 */
-  tint?: [number, number, number];
+  /** 가지 색(첫 화면에서 이 가지가 받은 얼음빛 색) */
+  tint: RGB;
+  /** 마우스를 올리거나 키보드로 고른 곁가지 */
+  hotCategory: number | null;
+  font: string;
 }
 
-const BG_EDGE = "#03060a";
-const BG_CENTER = "#0a1a24";
-
-function strokePath(ctx: CanvasRenderingContext2D, pts: Pt[]) {
-  ctx.moveTo(pts[0].x, pts[0].y);
-  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-}
+type Ctx = CanvasRenderingContext2D;
 
 const sprites = new Map<string, HTMLCanvasElement>();
 
@@ -64,8 +63,7 @@ function sprite(kind: NodeKind): HTMLCanvasElement | null {
 /** 배율이 이보다 작으면(전체 보기 등) 빛 무늬 대신 또렷한 점으로 마디를 그린다. 빛 번짐끼리 붙어 마디가 뭉개 보이지 않게 한다. */
 export const CRISP_BELOW = 0.6;
 
-/** 작게 볼 때의 마디: 모양(원/마름모/고리)과 색은 같고, 화면 지름은 nodeScreenPx(최소 3px). 같은 모양·밝기끼리 한 번에 그린다. */
-function drawCrispNodes(ctx: CanvasRenderingContext2D, branches: LaidBranch[], k: number, selectedDoc: number | null) {
+function drawCrispNodes(g: Ctx, branches: LaidBranch[], k: number, selectedDoc: number | null) {
   const groups: Array<{ alpha: number; list: LaidBranch[] }> =
     selectedDoc === null
       ? [{ alpha: 1, list: branches }]
@@ -74,36 +72,36 @@ function drawCrispNodes(ctx: CanvasRenderingContext2D, branches: LaidBranch[], k
           { alpha: 1, list: branches.filter((b) => b.documentId === selectedDoc) },
         ];
   for (const { alpha, list } of groups) {
-    ctx.globalAlpha = alpha;
+    g.globalAlpha = alpha;
     for (const kind of ["person", "ai", "restore"] as const) {
-      ctx.beginPath();
+      g.beginPath();
       for (const b of list)
         for (const n of b.nodes) {
           const st = nodeStyle(n.commit);
           if (st.kind !== kind) continue;
-          const r = nodeScreenPx(st.size, k) / 2 / k;
+          const r = nodeScreenPx(st.size * (b.small ? 0.8 : 1), k) / 2 / k;
           if (kind === "ai") {
-            ctx.moveTo(n.x, n.y - r * 1.2);
-            ctx.lineTo(n.x + r * 1.2, n.y);
-            ctx.lineTo(n.x, n.y + r * 1.2);
-            ctx.lineTo(n.x - r * 1.2, n.y);
-            ctx.closePath();
+            g.moveTo(n.x, n.y - r * 1.2);
+            g.lineTo(n.x + r * 1.2, n.y);
+            g.lineTo(n.x, n.y + r * 1.2);
+            g.lineTo(n.x - r * 1.2, n.y);
+            g.closePath();
           } else {
-            ctx.moveTo(n.x + r, n.y);
-            ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+            g.moveTo(n.x + r, n.y);
+            g.arc(n.x, n.y, r, 0, Math.PI * 2);
           }
         }
       if (kind === "restore") {
-        ctx.strokeStyle = NODE_COLORS.restore;
-        ctx.lineWidth = 1.2 / k;
-        ctx.stroke();
+        g.strokeStyle = NODE_COLORS.restore;
+        g.lineWidth = 1.2 / k;
+        g.stroke();
       } else {
-        ctx.fillStyle = NODE_COLORS[kind];
-        ctx.fill();
+        g.fillStyle = NODE_COLORS[kind];
+        g.fill();
       }
     }
   }
-  ctx.globalAlpha = 1;
+  g.globalAlpha = 1;
 }
 
 /** 노드를 화면에서 거의 일정한 크기로 보이게 하는 세계 단위 크기 */
@@ -111,123 +109,295 @@ export function nodeWorldSize(size: number, k: number): number {
   return (size * Math.max(0.6, Math.min(1.8, Math.sqrt(k)))) / k;
 }
 
-export function drawBackground(ctx: CanvasRenderingContext2D, w: number, h: number) {
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  const g = ctx.createRadialGradient(w / 2, h * 0.55, 10, w / 2, h * 0.55, Math.max(w, h) * 0.75);
-  g.addColorStop(0, BG_CENTER);
-  g.addColorStop(1, BG_EDGE);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, w, h);
+/** 꺾은선을 부드럽게(모서리 깎기 두 번). 굵기도 함께 나눈다. 끝점은 그대로 */
+function smooth(pts: Pt[], ws: number[]): { p: Pt[]; w: number[] } {
+  let p = pts;
+  let w = ws;
+  for (let it = 0; it < 2 && p.length > 2; it++) {
+    const np: Pt[] = [p[0]];
+    const nw: number[] = [w[0]];
+    for (let i = 0; i < p.length - 1; i++) {
+      const a = p[i];
+      const b = p[i + 1];
+      const wa = w[Math.min(w.length - 1, i + 1)];
+      if (i > 0) {
+        np.push({ x: 0.75 * a.x + 0.25 * b.x, y: 0.75 * a.y + 0.25 * b.y });
+        nw.push(wa);
+      }
+      if (i < p.length - 2) {
+        np.push({ x: 0.25 * a.x + 0.75 * b.x, y: 0.25 * a.y + 0.75 * b.y });
+        nw.push(wa);
+      }
+    }
+    np.push(p[p.length - 1]);
+    nw.push(w[w.length - 1]);
+    p = np;
+    w = nw;
+  }
+  return { p, w };
 }
 
-/** 움직이지 않는 부분 전체(바탕, 원가지, 곁가지, 자료 가지, 마디). 확대·선택이 바뀔 때만 다시 그린다. */
-export function drawStatic(ctx: CanvasRenderingContext2D, layout: TreeLayout, view: View, w: number, h: number, dpr: number, state: DrawState) {
-  drawBackground(ctx, w * dpr, h * dpr);
-  ctx.setTransform(view.k * dpr, 0, 0, view.k * dpr, view.tx * dpr, view.ty * dpr);
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  const px = 1 / view.k;
+/** 굵기가 부드럽게 줄어드는 가지 몸통: 구간마다 그 굵기로 긋는다 */
+function body(g: Ctx, s: { p: Pt[]; w: number[] }, scale: number, min: number) {
+  for (let i = 1; i < s.p.length; i++) {
+    const w0 = s.w[i - 1];
+    const w1 = s.w[i];
+    g.lineWidth = Math.max(min, ((w0 + w1) / 2) * scale);
+    g.beginPath();
+    g.moveTo(s.p[i - 1].x, s.p[i - 1].y);
+    g.lineTo(s.p[i].x, s.p[i].y);
+    g.stroke();
+  }
+}
 
-  const glowLine = (pts: Pt[], width: number, alpha: number) => {
-    ctx.beginPath();
-    strokePath(ctx, pts);
-    ctx.strokeStyle = `rgba(58,160,216,${0.16 * alpha})`;
-    ctx.lineWidth = (width + 9) * px;
-    ctx.stroke();
-    ctx.strokeStyle = `rgba(143,233,255,${0.32 * alpha})`;
-    ctx.lineWidth = (width + 3.5) * px;
-    ctx.stroke();
-    ctx.strokeStyle = `rgba(242,253,255,${alpha})`;
-    ctx.lineWidth = width * px;
-    ctx.stroke();
-  };
-  // 굵기가 꼭짓점마다 다른 가지: 구간마다 그 시작 굵기로 긋는다(밑동이 굵고 끝이 가늘다)
-  const taper = (pts: Pt[], widths: number[], alpha: number) => {
-    for (let i = 1; i < pts.length; i++) glowLine([pts[i - 1], pts[i]], widths[i], alpha);
-  };
+function halo(g: Ctx, s: { p: Pt[]; w: number[] }, extra: number, style: string) {
+  const avg = s.w.reduce((a, b) => a + b, 0) / Math.max(1, s.w.length);
+  g.strokeStyle = style;
+  g.lineWidth = avg + extra;
+  g.beginPath();
+  g.moveTo(s.p[0].x, s.p[0].y);
+  for (let i = 1; i < s.p.length; i++) g.lineTo(s.p[i].x, s.p[i].y);
+  g.stroke();
+}
 
-  // 원가지(화면 아래 밖에서 들어온다) -> 곁가지 -> 그 아래 가지. 뿌리와 바닥은 이 화면(확대한 가지)에 그리지 않는다.
-  const big: Array<{ path: Pt[]; widths: number[] }> = [{ path: layout.trunk, widths: layout.trunkWidths }, ...layout.boughs, ...layout.limbs];
-  if (state.tint) {
-    // 첫 화면(drawOverview)과 같은 질감: 번짐 세 겹(굵기 +18/+8/+3, 옅게) -> 몸통색 -> 밝은 속심(굵기 0.42)
-    const [r, g, b] = state.tint;
-    const col = (a: number) => `rgba(${r},${g},${b},${a})`;
-    const pass = (style: string, scale: number, extra: number) => {
-      ctx.strokeStyle = style;
-      for (const l of big)
-        for (let i = 1; i < l.path.length; i++) {
-          ctx.lineWidth = Math.max(0.6, l.widths[i] * scale + extra) * px;
-          ctx.beginPath();
-          ctx.moveTo(l.path[i - 1].x, l.path[i - 1].y);
-          ctx.lineTo(l.path[i].x, l.path[i].y);
-          ctx.stroke();
-        }
-    };
-    pass(col(0.04), 1, 18);
-    pass(col(0.09), 1, 8);
-    pass(col(0.2), 1, 3);
-    pass(col(0.97), 1, 0);
-    pass("rgba(244,253,255,0.9)", 0.42, 0);
-  } else {
-    taper(layout.trunk, layout.trunkWidths, 1);
-    for (const b of layout.boughs) taper(b.path, b.widths, 0.95);
-    for (const b of layout.limbs) taper(b.path, b.widths, 0.9);
+export function drawBackground(g: Ctx, w: number, h: number, dpr: number) {
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const bg = g.createRadialGradient(w * 0.46, h * 0.42, 20, w * 0.5, h * 0.5, Math.max(w, h) * 0.75);
+  bg.addColorStop(0, "#0b2030");
+  bg.addColorStop(0.55, "#071520");
+  bg.addColorStop(1, "#03060a");
+  g.fillStyle = bg;
+  g.fillRect(0, 0, w, h);
+  const n = Math.round((w * h) / 3800);
+  for (let i = 0; i < n; i++) {
+    g.fillStyle = `rgba(200,235,255,${(0.08 + 0.3 * hash01(i, 41)).toFixed(2)})`;
+    g.beginPath();
+    g.arc(hash01(i, 42) * w, hash01(i, 43) * h, 0.3 + 0.7 * hash01(i, 44), 0, 7);
+    g.fill();
+  }
+}
+
+/** 이름표 알약(첫 화면의 drawPill 과 같은 모양) */
+function drawPill(g: Ctx, a: BranchLabel, col: (a: number) => string, hot: boolean, ff: string) {
+  const big = a.kind !== "mini";
+  g.fillStyle = big ? "rgba(6,18,28,0.92)" : "rgba(4,11,18,0.8)";
+  g.strokeStyle = hot ? "rgba(255,255,255,0.95)" : col(big ? 0.75 : 0.32);
+  g.lineWidth = (big ? 1.1 : 0.8) * (a.h / 21);
+  g.beginPath();
+  if (typeof g.roundRect === "function") g.roundRect(a.x, a.y, a.w, a.h, a.h / 2);
+  else g.rect(a.x, a.y, a.w, a.h);
+  g.fill();
+  g.stroke();
+  const u = a.h / (big ? 21 : 17);
+  g.textBaseline = "middle";
+  g.textAlign = "left";
+  g.font = `500 ${a.font}px ${ff}`;
+  g.fillStyle = big ? "#f2fbff" : "rgba(226,244,252,0.96)";
+  g.fillText(a.text, a.x + 8 * u, a.y + a.h / 2 + 0.5 * u);
+  if (a.count) {
+    g.font = `500 ${11 * u}px ${ff}`;
+    g.fillStyle = col(0.95);
+    g.fillText(a.count, a.x + 8 * u + a.nameW + 6 * u, a.y + a.h / 2 + 0.5 * u);
+  }
+}
+
+/** 움직이지 않는 부분 전체. 확대·선택이 바뀔 때만 다시 그린다. */
+export function drawStatic(g: Ctx, L: BranchLayout, view: View, w: number, h: number, dpr: number, state: DrawState) {
+  drawBackground(g, w, h, dpr);
+  const k = view.k;
+  const [r, gg, b] = state.tint;
+  const col = (a: number) => `rgba(${r},${gg},${b},${a})`;
+  // 가지 둘레의 옅은 빛(첫 화면의 수관 빛)
+  const c = toScreen(view, { x: (L.bounds.minX + L.bounds.maxX) / 2, y: (L.bounds.minY + L.bounds.maxY) / 2 });
+  const cg = g.createRadialGradient(c.x, c.y, 10, c.x, c.y, Math.max(w, h) * 0.5);
+  cg.addColorStop(0, "rgba(90,180,235,0.12)");
+  cg.addColorStop(0.6, "rgba(70,140,220,0.05)");
+  cg.addColorStop(1, "rgba(70,140,220,0)");
+  g.fillStyle = cg;
+  g.fillRect(0, 0, w, h);
+
+  g.setTransform(k * dpr, 0, 0, k * dpr, view.tx * dpr, view.ty * dpr);
+  g.lineCap = "round";
+  g.lineJoin = "round";
+  const px = 1 / k;
+  const minW = (world: number, screen: number) => Math.max(world, screen * px);
+
+  // 장식 잔가지(자료가 아니다: 가늘고 흐리게, 마디 없음)와 구슬 둘레 작은 가지
+  for (const d of L.deco) {
+    g.strokeStyle = col(d.a);
+    g.lineWidth = minW(d.w, 0.6);
+    g.beginPath();
+    g.moveTo(d.p.x, d.p.y);
+    g.quadraticCurveTo(d.c.x, d.c.y, d.e.x, d.e.y);
+    g.stroke();
+  }
+  for (const m of L.minis) {
+    g.strokeStyle = col(0.7);
+    g.lineWidth = minW(1.3, 0.8);
+    g.beginPath();
+    g.moveTo(m.p.x, m.p.y);
+    g.quadraticCurveTo(m.c.x, m.c.y, m.e.x, m.e.y);
+    g.stroke();
   }
 
-  // 자료 가지: 선택이 있으면 나머지는 40%. 같은 밝기끼리 한 번에 그어 비용을 줄인다.
+  // 원가지·곁가지·묶음: 번짐 세 겹 -> 몸통색 -> 밝은 속심
+  const big = [{ p: L.trunk, w: L.trunkWidths }, ...L.boughs.map((x) => ({ p: x.path, w: x.widths })), ...L.limbs.map((x) => ({ p: x.path, w: x.widths }))].map((x) => smooth(x.p, x.w));
+  big.forEach((s) => halo(g, s, 18, col(0.04)));
+  big.forEach((s) => halo(g, s, 8, col(0.09)));
+  big.forEach((s) => halo(g, s, 3, col(0.2)));
+
+  // 자료 잔가지: 선택이 있으면 나머지는 40%. 보이지 않는 오래된 변경이 있으면 밑동 쪽을 흐리게
   const dimmed = state.selectedDoc !== null;
-  // 작게 볼 때는 바깥 빛을 좁혀 이웃 가지와 번져 붙지 않게 한다
-  const halo = view.k < CRISP_BELOW ? 2 : 5;
-  const batch = (list: LaidBranch[], alpha: number, width: number) => {
-    if (!list.length) return;
-    ctx.beginPath();
-    for (const b of list) strokePath(ctx, b.path);
-    ctx.strokeStyle = `rgba(58,160,216,${0.14 * alpha})`;
-    ctx.lineWidth = (width + halo) * px;
-    ctx.stroke();
-    ctx.strokeStyle = `rgba(143,233,255,${0.8 * alpha})`;
-    ctx.lineWidth = width * px;
-    ctx.stroke();
-    ctx.beginPath();
-    for (const b of list) for (const tw of b.twigs) strokePath(ctx, tw);
-    ctx.strokeStyle = `rgba(190,240,255,${0.35 * alpha})`;
-    ctx.lineWidth = 0.7 * px;
-    ctx.stroke();
-  };
-  const normal = layout.branches.filter((b) => b.documentId !== state.selectedDoc);
-  batch(normal, dimmed ? 0.4 : 1, 1.3);
-  const sel = layout.branches.filter((b) => b.documentId === state.selectedDoc);
-  batch(sel, 1, 2.4);
+  for (const br of L.branches) {
+    const sel = br.documentId === state.selectedDoc;
+    const alpha = dimmed && !sel ? 0.4 : 1;
+    const lw = minW(sel ? 2.2 : br.small ? 1.1 : 1.3, sel ? 1.6 : 0.9);
+    const cut = br.faded && br.nodes.length ? Math.max(0, br.nodes[0].s - (br.nodes[1] ? br.nodes[1].s - br.nodes[0].s : 8) * 0.6) : 0;
+    let acc = 0;
+    for (let i = 1; i < br.path.length; i++) {
+      const a = br.path[i - 1];
+      const z = br.path[i];
+      const len = Math.hypot(z.x - a.x, z.y - a.y);
+      const parts: Array<[Pt, Pt, number]> = [];
+      if (cut > acc && cut < acc + len) {
+        const f = (cut - acc) / len;
+        const m = { x: a.x + (z.x - a.x) * f, y: a.y + (z.y - a.y) * f };
+        parts.push([a, m, 0.28], [m, z, 1]);
+      } else parts.push([a, z, acc + len <= cut ? 0.28 : 1]);
+      for (const [p, q, f] of parts) {
+        g.strokeStyle = col(0.16 * alpha * f);
+        g.lineWidth = lw + 3 * px;
+        g.beginPath();
+        g.moveTo(p.x, p.y);
+        g.lineTo(q.x, q.y);
+        g.stroke();
+        g.strokeStyle = col(0.82 * alpha * f);
+        g.lineWidth = lw;
+        g.stroke();
+      }
+      acc += len;
+    }
+  }
+
+  const order = big.map((s, i) => ({ s, i, w: s.w[0] })).sort((a, z) => a.w - z.w);
+  g.strokeStyle = col(0.97);
+  order.forEach(({ s }) => body(g, s, 1, 0.8 * px));
+  g.strokeStyle = "rgba(244,253,255,0.9)";
+  order.forEach(({ s }) => body(g, s, 0.42, 0.4 * px));
+
+  for (const d of L.dots) {
+    g.fillStyle = col(+(d.a * 0.22).toFixed(2));
+    g.beginPath();
+    g.arc(d.x, d.y, minW(d.r * 2.6, 1.6), 0, 7);
+    g.fill();
+    g.fillStyle = `rgba(240,252,255,${d.a.toFixed(2)})`;
+    g.beginPath();
+    g.arc(d.x, d.y, minW(d.r, 0.6), 0, 7);
+    g.fill();
+  }
+  for (const m of L.minis) {
+    g.fillStyle = col(0.95);
+    g.beginPath();
+    g.arc(m.e.x, m.e.y, minW(2, 1.4), 0, 7);
+    g.fill();
+  }
 
   // 마디
-  if (view.k < CRISP_BELOW) drawCrispNodes(ctx, layout.branches, view.k, state.selectedDoc);
-  else {
-    for (const b of layout.branches) {
-      const isSel = b.documentId === state.selectedDoc;
-      ctx.globalAlpha = dimmed && !isSel ? 0.4 : 1;
-      for (const n of b.nodes) {
+  if (k < CRISP_BELOW) drawCrispNodes(g, L.branches, k, state.selectedDoc);
+  else
+    for (const br of L.branches) {
+      g.globalAlpha = dimmed && br.documentId !== state.selectedDoc ? 0.4 : 1;
+      for (const n of br.nodes) {
         const st = nodeStyle(n.commit);
         const img = sprite(st.kind);
         if (!img) continue;
-        const size = nodeWorldSize(st.size * 3.2, view.k);
-        ctx.drawImage(img, n.x - size / 2, n.y - size / 2, size, size);
+        const size = nodeWorldSize(st.size * (br.small ? 2.6 : 3.2), k);
+        g.drawImage(img, n.x - size / 2, n.y - size / 2, size, size);
       }
     }
+  g.globalAlpha = 1;
+
+  // 구슬(첫 화면과 같은 그림)
+  for (const bo of L.boughs) {
+    const o = bo.orb;
+    if (!o) continue;
+    const gr = g.createRadialGradient(o.x, o.y, 0, o.x, o.y, o.r * 3.6);
+    gr.addColorStop(0, col(0.6));
+    gr.addColorStop(0.4, col(0.2));
+    gr.addColorStop(1, col(0));
+    g.fillStyle = gr;
+    g.beginPath();
+    g.arc(o.x, o.y, o.r * 3.6, 0, 7);
+    g.fill();
+    g.fillStyle = col(1);
+    g.beginPath();
+    g.arc(o.x, o.y, o.r, 0, 7);
+    g.fill();
+    g.fillStyle = "#ffffff";
+    g.beginPath();
+    g.arc(o.x, o.y, o.r * 0.55, 0, 7);
+    g.fill();
+    if (state.hotCategory === bo.categoryId) {
+      g.strokeStyle = "rgba(255,255,255,0.95)";
+      g.lineWidth = 1.6 * px;
+      g.beginPath();
+      g.arc(o.x, o.y, o.r + 6, 0, 7);
+      g.stroke();
+    }
   }
-  ctx.globalAlpha = 1;
+
+  for (const a of L.labels) drawPill(g, a, col, a.kind !== "mini" && state.hotCategory === a.categoryId, state.font);
 
   // 선택한 마디의 고리
   if (state.selectedCommit) {
-    for (const b of layout.branches) {
-      const n = b.nodes.find((x) => x.commit.id === state.selectedCommit);
+    for (const br of L.branches) {
+      const n = br.nodes.find((x) => x.commit.id === state.selectedCommit);
       if (!n) continue;
-      ctx.beginPath();
-      ctx.arc(n.x, n.y, nodeWorldSize(9, view.k), 0, Math.PI * 2);
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 1.6 * px;
-      ctx.stroke();
+      g.beginPath();
+      g.arc(n.x, n.y, nodeWorldSize(9, k), 0, Math.PI * 2);
+      g.strokeStyle = "#ffffff";
+      g.lineWidth = 1.6 * px;
+      g.stroke();
       break;
     }
+  }
+
+  // 마지막 단계: 자료 제목 이름표(화면 글자 크기). 서로·마디와 겹치지 않는 만큼만, 나머지는 마우스를 올리면
+  if (L.final) drawTitles(g, L, view, dpr, w, h, state.font, col);
+}
+
+function drawTitles(g: Ctx, L: BranchLayout, view: View, dpr: number, w: number, h: number, ff: string, col: (a: number) => string) {
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.font = `500 11px ${ff}`;
+  g.textBaseline = "middle";
+  const nodes = L.branches.flatMap((b) => b.nodes.map((n) => toScreen(view, n)));
+  const placed: Array<{ x: number; y: number; w: number; h: number }> = [];
+  for (const br of [...L.branches].sort((a, b) => b.nodes.length - a.nodes.length || a.documentId - b.documentId)) {
+    const p = br.path;
+    const tip = toScreen(view, p[p.length - 1]);
+    const prev = toScreen(view, p[Math.max(0, p.length - 2)]);
+    const dx = tip.x - prev.x;
+    const text = br.title.length > 18 ? `${br.title.slice(0, 17)}…` : br.title;
+    const tw = (g.measureText(text) as TextMetrics | undefined)?.width ?? text.length * 6;
+    const bw = tw + 12;
+    const bh = 16;
+    const x = dx < -2 ? tip.x - 6 - bw : dx > 2 ? tip.x + 6 : tip.x - bw / 2;
+    const y = Math.abs(dx) > 2 ? tip.y - bh / 2 - 4 : tip.y - bh - 6;
+    if (x < 4 || y < 40 || x + bw > w - 4 || y + bh > h - 4) continue;
+    if (placed.some((q) => x < q.x + q.w + 3 && q.x < x + bw + 3 && y < q.y + q.h + 2 && q.y < y + bh + 2)) continue;
+    if (nodes.some((n) => n.x > x - 4 && n.x < x + bw + 4 && n.y > y - 4 && n.y < y + bh + 4)) continue;
+    placed.push({ x, y, w: bw, h: bh });
+    g.fillStyle = "rgba(4,11,18,0.78)";
+    g.strokeStyle = col(0.3);
+    g.lineWidth = 0.8;
+    g.beginPath();
+    if (typeof g.roundRect === "function") g.roundRect(x, y, bw, bh, bh / 2);
+    else g.rect(x, y, bw, bh);
+    g.fill();
+    g.stroke();
+    g.fillStyle = "rgba(226,244,252,0.92)";
+    g.textAlign = "left";
+    g.fillText(text, x + 6, y + bh / 2 + 0.5);
   }
 }
 
@@ -239,35 +409,36 @@ function pointAt(pts: Pt[], f: number): Pt {
   return { x: pts[a].x + (pts[b].x - pts[a].x) * u, y: pts[a].y + (pts[b].y - pts[a].y) * u };
 }
 
-/** 원가지 밑동에서 가지 끝으로 흐르는 빛(6초 주기). 단계마다 시간 창을 나눠 원가지 -> 곁가지 -> 그 아래 가지 -> 자료 가지 순으로 이어진다. */
-export function drawFlow(ctx: CanvasRenderingContext2D, layout: TreeLayout, view: View, dpr: number, timeMs: number) {
+/** 원가지 밑동에서 가지 끝으로 흐르는 빛(6초 주기): 원가지 -> 곁가지 -> 묶음 -> 자료 잔가지 */
+export function drawFlow(g: Ctx, L: BranchLayout, view: View, dpr: number, timeMs: number) {
   const p = (timeMs % 6000) / 6000;
-  ctx.setTransform(view.k * dpr, 0, 0, view.k * dpr, view.tx * dpr, view.ty * dpr);
+  g.setTransform(view.k * dpr, 0, 0, view.k * dpr, view.tx * dpr, view.ty * dpr);
   const img = sprite("person");
   if (!img) return;
   const dot = (pt: Pt, size: number, alpha: number) => {
-    ctx.globalAlpha = alpha;
-    ctx.drawImage(img, pt.x - size / 2, pt.y - size / 2, size, size);
+    g.globalAlpha = alpha;
+    g.drawImage(img, pt.x - size / 2, pt.y - size / 2, size, size);
   };
   const stage = (lo: number, hi: number) => (p >= lo && p <= hi ? (p - lo) / (hi - lo) : -1);
   const size = 16 / view.k;
   const trunkF = stage(0, 0.3);
-  if (trunkF >= 0) dot(pointAt(layout.trunk, trunkF), size * 1.3, 0.9);
-  const boughF = stage(0.25, 0.55);
-  if (boughF >= 0) for (const b of layout.boughs) dot(pointAt(b.path, boughF), size * 1.1, 0.8);
-  const limbF = stage(0.45, 0.75);
-  if (limbF >= 0) for (const b of layout.limbs) dot(pointAt(b.path, limbF), size, 0.75);
+  // 원가지의 화면 밖 부분(앞 4점)은 건너뛴다
+  if (trunkF >= 0) dot(pointAt(L.trunk.slice(3), trunkF), size * 1.3, 0.9);
+  const boughF = stage(0.25, 0.6);
+  if (boughF >= 0) for (const b of L.boughs) dot(pointAt(b.path, boughF), size * 1.1, 0.8);
+  const limbF = stage(0.5, 0.75);
+  if (limbF >= 0) for (const b of L.limbs) dot(pointAt(b.path, limbF), size, 0.75);
   const branchF = stage(0.7, 1);
-  if (branchF >= 0) for (const b of layout.branches) dot(pointAt(b.path, branchF), size * 0.9, 0.7);
-  ctx.globalAlpha = 1;
+  if (branchF >= 0) for (const b of L.branches) dot(pointAt(b.path, branchF), size * 0.9, 0.7);
+  g.globalAlpha = 1;
 }
 
-export function drawHover(ctx: CanvasRenderingContext2D, view: View, dpr: number, p: Pt | null) {
+export function drawHover(g: Ctx, view: View, dpr: number, p: Pt | null) {
   if (!p) return;
-  ctx.setTransform(view.k * dpr, 0, 0, view.k * dpr, view.tx * dpr, view.ty * dpr);
-  ctx.beginPath();
-  ctx.arc(p.x, p.y, nodeWorldSize(8, view.k), 0, Math.PI * 2);
-  ctx.strokeStyle = "rgba(143,233,255,0.9)";
-  ctx.lineWidth = 1.2 / view.k;
-  ctx.stroke();
+  g.setTransform(view.k * dpr, 0, 0, view.k * dpr, view.tx * dpr, view.ty * dpr);
+  g.beginPath();
+  g.arc(p.x, p.y, nodeWorldSize(8, view.k), 0, Math.PI * 2);
+  g.strokeStyle = "rgba(143,233,255,0.9)";
+  g.lineWidth = 1.2 / view.k;
+  g.stroke();
 }

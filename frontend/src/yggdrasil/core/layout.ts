@@ -494,8 +494,10 @@ function collider(cT: number[], cL: number[], cP: number[], rT: number[], rL: nu
 }
 
 function buildTwig(leaf: LeafSpec, h: number, lo: number, hi: number, cx: Ctx): Shape {
-  const stem = cx.small ? 10 : 26;
-  const total = cx.small ? SMALL_START + (leaf.n - 1) * SMALL_STEP + 5 : NODE_START + (leaf.n - 1) * NODE_STEP + 6;
+  // 작은 마디는 이름표 배율(unit)만큼 함께 키운다: 크게 줄여 보는 가지에서도 마디가 한 알씩 보이게
+  const u = cx.small ? cx.unit : 1;
+  const stem = cx.small ? 10 * u : 26;
+  const total = cx.small ? (SMALL_START + (leaf.n - 1) * SMALL_STEP + 5) * u : NODE_START + (leaf.n - 1) * NODE_STEP + 6;
   const pts: number[][] = [[0, 0]];
   let x = ux(h) * stem;
   let y = uy(h) * stem;
@@ -698,7 +700,8 @@ export interface LayoutOptions {
  */
 export function layoutBranch(scene: SceneInput, tree: YggTree | null, opts: LayoutOptions = {}): BranchLayout {
   const final = scene.kids.length === 0;
-  const cx: Ctx = { small: !final, gap: final ? 18 : 14, unit: opts.unit ?? 1, measure: opts.measure ?? estimateText };
+  const unit = opts.unit ?? 1;
+  const cx: Ctx = { small: !final, gap: final ? 18 : 14 * unit, unit, measure: opts.measure ?? estimateText };
   const docsOf = (id: number) =>
     (tree?.branches.find((b) => b.category.id === id)?.documents ?? [])
       .slice()
@@ -756,7 +759,7 @@ export function layoutBranch(scene: SceneInput, tree: YggTree | null, opts: Layo
     let length = 0;
     for (let i = 1; i < path.length; i++) length += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
     const nodes: LaidNode[] = leaf.commits.map((commit, i) => {
-      const s = cx.small ? SMALL_START + i * SMALL_STEP : NODE_START + (commit.seq - 1) * NODE_STEP;
+      const s = cx.small ? (SMALL_START + i * SMALL_STEP) * unit : NODE_START + (commit.seq - 1) * NODE_STEP;
       const p = along(path, s);
       return { commit, x: p.x, y: p.y, s };
     });

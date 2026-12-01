@@ -10,10 +10,13 @@ export interface OverviewCanvasProps {
   categories: YggOverviewCategory[];
   onEnterCategory: (categoryId: number) => void;
   reducedMotion: boolean;
+  /** 가지 화면에서 나왔을 때: 방금 있던 맨 위 카테고리. 그 가지 자리를 중심으로 크게 시작해 제자리로 줄어든다(0.3초) */
+  arriveFrom?: number | null;
 }
 
 /** 확대 움직임 길이(ms) */
 export const ZOOM_MS = 450;
+const ARRIVE_MS = 300;
 const ZOOM_SCALE = 1.6; // 끝에서 2.6배
 /** 계산 좌표 폭을 묶는 단위 */
 const WIDTH_STEP = 10;
@@ -32,7 +35,7 @@ function viewOf(L: OverviewLayout, w: number, h: number): View {
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
-export function OverviewCanvas({ categories, onEnterCategory, reducedMotion }: OverviewCanvasProps) {
+export function OverviewCanvas({ categories, onEnterCategory, reducedMotion, arriveFrom = null }: OverviewCanvasProps) {
   const { t } = useTranslation();
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -131,15 +134,39 @@ export function OverviewCanvas({ categories, onEnterCategory, reducedMotion }: O
     [layout, size],
   );
 
+  // 나오는 움직임: 처음 그릴 수 있게 된 때 한 번만(도중에 자료가 새로 와도 ref 로 그려 처음부터 다시 하지 않는다)
+  const [arriving, setArriving] = useState(() => (!reducedMotion && arriveFrom !== null ? arriveFrom : null));
+  const ready = size.w > 0;
   useEffect(() => {
-    if (!zoom) paint(0, null, hot);
-  }, [paint, hot, zoom]);
+    if (!zoom && arriving === null) paint(0, null, hot);
+  }, [paint, hot, zoom, arriving]);
+  useEffect(() => {
+    if (arriving === null || !ready) return;
+    const ti = layoutRef.current.tops.findIndex((x) => x.id === arriving);
+    if (ti < 0) {
+      setArriving(null);
+      return;
+    }
+    const focus = layoutRef.current.tops[ti].focus;
+    const start = performance.now();
+    let raf = 0;
+    const step = (now: number) => {
+      const p = Math.min(1, (now - start) / ARRIVE_MS);
+      paintRef.current(1 - ease(p), focus, null);
+      if (p < 1) raf = requestAnimationFrame(step);
+      else setArriving(null);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [arriving, ready]);
 
   // 확대 움직임: 확대 상태에만 묶는다. 그리기 함수는 ref 로 읽어, 도중에 자료가 새로 와도 처음부터 다시 하지 않는다
   const enterRef = useRef(onEnterCategory);
   enterRef.current = onEnterCategory;
   const paintRef = useRef(paint);
   paintRef.current = paint;
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
   useEffect(() => {
     if (!zoom) return;
     const start = performance.now();
