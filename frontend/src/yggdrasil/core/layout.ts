@@ -1,16 +1,20 @@
-// 나무 배치(순수 계산). 같은 입력이면 언제나 같은 그림이 나오고, 화면·시간·무작위에 기대지 않는다.
+// 가지 확대 화면의 배치(순수 계산). 같은 입력이면 언제나 같은 그림이 나오고, 화면·시간·무작위에 기대지 않는다.
 //
-// 배치 규칙: "자료마다 자기 각도 칸을 받는 부채꼴"(방사형 덴드로그램, D3 radial tree/cluster 와 같은 생각).
-//  - 부채꼴: 줄기 꼭대기(CROWN)를 중심으로 위쪽 ±85°(FAN_HALF). 어떤 가지도 수평보다 아래로 눕지 않는다.
-//  - 칸 나누기: 부채꼴을 큰 가지(카테고리 번호 순) 구역으로 나누되 자료 수에 비례하게(큰 가지마다 최소 몫이 있다),
-//    구역 사이에는 칸 1.5개 폭의 틈을 둔다. 구역 안에서 자료마다 같은 폭의 각도 칸을 자료 번호 순으로 받는다.
-//    그래서 자료가 새로 생기면 칸이 다시 나뉘어 기존 가지가 조금 움직인다. 순서(자료 번호)와 큰 가지는 그대로다.
-//  - 고리 반지름 ring: 이웃한 두 칸의 가운데가 ring 에서 SLOT_GAP 이상 떨어지게 정한다(최소 MIN_RING). 자료가 많을수록 나무가 커진다.
-//  - 자료 가지 = (가) 큰 가지 위의 붙는 자리 P 에서 칸의 고리 위 자리 S 까지의 곡선 + (나) S 부터 CROWN 에서 바깥으로 뻗는 곧은 방사선.
-//    곡선은 CROWN 기준 극좌표에서 반지름은 고르게, 각도는 부드러운 계단(smoothstep)으로 바뀐다: 큰 가지와 방사선이 모두 CROWN 에서
-//    뻗는 직선이라 양 끝에서 그 방향으로 닿는다. 붙는 자리는 깃털 순서(가운데에서 먼 칸일수록 줄기 쪽)라 같은 쪽의 곡선끼리 엇갈리지 않는다.
-//  - 마디는 (나) 위에만 놓인다: 마디 k(그 자료 안의 순서 seq)는 S 에서 NODE_START + (seq-1)*NODE_STEP 바깥. 방사선끼리는 바깥으로
-//    갈수록 멀어지므로 마디가 겹치지 않는다. 변경이 생기면 가지 끝에 마디가 하나 더 붙을 뿐 앞의 마디는 그대로다.
+// 이 화면은 "카테고리 하나를 골랐을 때 그 가지를 크게 본 모습"이다(2026-12-01 다시 만듦. 직전의 부채꼴은
+// 겹침은 없었지만 줄기 꼭대기 한 점에서 모두 뻗어 나무로 보이지 않았다).
+//  - 갈래: 원가지(고른 카테고리, 화면 아래 밖에서 들어온다) -> 곁가지(서버의 branches = 바로 아래 카테고리)
+//    -> 그 아래 카테고리 단계마다 가지(document.category_path 에서 곁가지 이름 다음 단계) -> 자료 가지(잔가지, 마디가 놓인다).
+//  - 갈림: 한 가지의 자식들을 아래에서부터 하나씩 떼어 낸다. 갈림마다 "옆으로 나가는 가지 하나 + 계속 이어지는 가지"로
+//    나뉘고, 옆 가지는 좌우를 번갈아 간다. 무게(그 너머의 자료 수)가 큰 쪽이 덜 꺾인다. 마지막 자식이 가지 끝을 잇는다.
+//    자식 순서: 아래 카테고리 가지(자료 많은 순)가 밑동 쪽, 자료 가지(자료 번호 순)가 끝 쪽.
+//  - 간격(겹치지 않음): 위에서 아래로가 아니라 "끝에서 밑동으로" 조립한다. 갈림마다 옆 가지를 붙인 뒤, 그 위쪽 전체를
+//    이어지는 방향으로 5px 씩 밀어 올려 옆 가지와 닿지 않는 가장 가까운 자리를 찾는다(선분 사이 거리 검사:
+//    자료 가지끼리 TWIG_GAP=18px, 자료 가지와 큰 가지는 굵기 반 + 9px, 큰 가지끼리는 굵기 반씩 + 4px).
+//  - 처짐 없음: 모든 방향은 위쪽에서 ±80° 안. 옆 가지 안의 모든 방향 범위는 "이어지는 가지의 방향"을 넘지 않게
+//    좁혀 주어(옆 가지가 이어지는 가지를 가로지르지 않는다), 자료 가지는 90px 마다 위쪽으로 조금씩 휜다.
+//  - 마디: 자료 가지 밑동에서 NODE_START + (seq-1)*NODE_STEP. 변경이 늘면 끝에 마디가 하나 더 붙는다.
+//    가지가 길어지면 그 위쪽이 조금 밀려 올라갈 수 있지만, 모든 가지의 방향·순서·좌우는 그대로다(각도는 자료 수로만 정한다).
+//  - 굵기: 그 너머에 달린 자료 수 n 에 따라 1.4 + 2*sqrt(n)(밑동이 굵고 끝이 가늘다).
 import type { Commit, YggTree, YggTreeDocument } from "../../shared/api/types";
 
 export interface Pt {
@@ -20,24 +24,32 @@ export interface Pt {
 
 export const NODE_START = 34;
 export const NODE_STEP = 15;
-export const TRUNK_HEIGHT = 170;
-/** 부채꼴 반폭(위에서 잰 각도, 라디안). 85°: 가장 바깥 자료 가지도 수평보다 위를 향한다 */
-export const FAN_HALF = (85 * Math.PI) / 180;
-/** 고리 반지름의 최솟값(자료가 적을 때의 나무 크기) */
-export const MIN_RING = 230;
-/** 이웃한 두 자료 칸의 가운데가 고리에서 떨어지는 최소 거리(px). 마디는 고리보다 바깥이라 이보다 더 떨어진다 */
-export const SLOT_GAP = 16;
-/** 큰 가지 구역 사이의 틈(칸 몇 개 폭) */
-const ZONE_GAP = 1.5;
-/** 큰 가지마다 받는 최소 몫(칸 수): max(2, 전체 자료의 4%) */
-const MIN_SHARE = 2;
-const MIN_SHARE_RATIO = 0.04;
-/** 큰 가지 길이 = ring 의 90% */
-const BOUGH_REACH = 0.9;
-/** 자료 가지가 큰 가지에 붙는 자리(큰 가지 길이의 비율) */
-const ATTACH_FROM = 0.3;
-const ATTACH_TO = 0.95;
+/** 어떤 가지도 위쪽에서 이 각(도)보다 눕지 않는다 */
+export const MAX_HEADING = 80;
 export const MAX_ROOTS = 24;
+
+const DEG = Math.PI / 180;
+const LIM_LAT = MAX_HEADING * DEG;
+/** 이어지는 가지는 이보다 눕지 않는다 */
+const LIM_LEAD = 64 * DEG;
+/** 자료 가지 밑동 줄기(첫 마디 앞) */
+const STEM = 26;
+/** 자료 가지끼리 떨어지는 최소 거리 */
+const TWIG_GAP = 18;
+/** 옆 가지가 꺾이는 각(도): 아래 카테고리 가지 / 자료 가지 */
+const LIMB_ANGLE = 52;
+const TWIG_ANGLE = 28;
+/** 자료 가지가 90px 마다 위쪽으로 휘는 정도(방향 * BEND) */
+const BEND = 0.95;
+const TWIG_STEP = 90;
+/** 원가지 밑동 길이, 화면 아래 밖으로 이어지는 길이 */
+const TRUNK_BASE = 170;
+const TRUNK_BELOW = 600;
+const PUSH_STEP = 5;
+const PUSH_MAX = 8000;
+/** 한 가지에 바로 달린 자료가 이보다 많으면 CHUNK_SIZE 개 안팎씩 이름 없는 잔가지 묶음으로 나눈다 */
+const CHUNK_OVER = 8;
+const CHUNK_SIZE = 5;
 
 export interface LaidNode {
   commit: Commit;
@@ -60,30 +72,43 @@ export interface LaidBranch {
   width: number;
 }
 
+/** 곁가지(서버의 branches 하나 = 고른 카테고리의 바로 아래 카테고리) */
 export interface LaidBough {
   categoryId: number;
   name: string;
   colorIndex: number;
+  /** 원가지에 붙는 자리부터 */
   path: Pt[];
+  /** path 의 꼭짓점마다 굵기(px) */
+  widths: number[];
+  /** 이름표 자리: 곁가지가 처음 갈라지는 곳 */
   tip: Pt;
-  /** 위쪽(0)에서 잰 각도(라디안). 오른쪽이 +. */
+  /** 붙는 자리에서의 방향: 위쪽(0)에서 잰 각도(라디안). 오른쪽이 +. */
   angle: number;
-  /** 가지가 휘는 정도. 지금 배치는 CROWN 에서 뻗는 곧은 가지라 0 이다 */
-  curvature: number;
-  /** 이 큰 가지 구역(자료 칸들이 놓이는 각도 범위). 앞뒤 구역과는 틈을 두고 떨어져 있다 */
-  sectorStart: number;
-  sectorEnd: number;
+  /** 그 아래 자료 수 */
+  documents: number;
+}
+
+/** 곁가지 아래의 가지(카테고리 단계) */
+export interface LaidLimb {
+  /** 속한 곁가지 */
+  categoryId: number;
+  name: string;
+  /** 곁가지가 1, 그 아래가 2, 3 ... */
+  depth: number;
+  path: Pt[];
+  widths: number[];
 }
 
 export interface TreeLayout {
+  /** 원가지: 화면 아래 밖(첫 점)에서 들어와 위로 */
   trunk: Pt[];
+  trunkWidths: number[];
   boughs: LaidBough[];
+  limbs: LaidLimb[];
   branches: LaidBranch[];
-  roots: Pt[][];
-  ringRadii: number[];
-  /** 마디가 놓이기 시작하는 고리의 반지름(CROWN 기준) */
-  ring: number;
   nodeCount: number;
+  /** 처음 보기 범위. 원가지의 화면 아래 밖 부분은 넣지 않는다(밑동 (0,0)이 아래 끝) */
   bounds: { minX: number; minY: number; maxX: number; maxY: number };
 }
 
@@ -105,149 +130,379 @@ export function arcPoint(origin: Pt, heading: number, curvature: number, s: numb
   return { x: origin.x + (Math.cos(heading) - Math.cos(th)) / curvature, y: origin.y - (Math.sin(th) - Math.sin(heading)) / curvature };
 }
 
-function sampleArc(origin: Pt, heading: number, curvature: number, length: number, step = 9): Pt[] {
-  const out: Pt[] = [];
-  const n = Math.max(2, Math.ceil(length / step));
-  for (let i = 0; i <= n; i++) out.push(arcPoint(origin, heading, curvature, (length * i) / n));
-  return out;
-}
-
-/** 줄기 윗끝(왕관) 자리 */
-export const CROWN: Pt = { x: 0, y: -TRUNK_HEIGHT };
-
-/** CROWN 에서 angle 방향으로 r 만큼 떨어진 점 */
-function polar(angle: number, r: number): Pt {
-  return { x: CROWN.x + Math.sin(angle) * r, y: CROWN.y - Math.cos(angle) * r };
-}
-
-/** 저장 객체 수에 따른 뿌리 가닥 수(최대 24) */
+/** 저장 객체 수에 따른 뿌리 가닥 수(최대 24). 첫 화면(큰 나무)이 쓴다 */
 export function rootCount(objects: number): number {
   return Math.min(MAX_ROOTS, 6 + Math.floor(Math.sqrt(Math.max(0, objects))));
 }
 
-function layoutRoots(count: number): Pt[][] {
-  const roots: Pt[][] = [];
-  for (let i = 0; i < count; i++) {
-    const u = count === 1 ? 0.5 : i / (count - 1);
-    // 바닥을 좌우로 펼친다: 왼쪽 -80° ~ 오른쪽 +80°(아래 방향 기준)
-    const spread = (u - 0.5) * 2 * 1.4;
-    const heading = Math.PI + spread * 0.9 + (hash01(i, 11) - 0.5) * 0.12;
-    const length = 150 + 230 * hash01(i, 12) + 60 * (1 - Math.abs(u - 0.5) * 2);
-    const curve = (hash01(i, 13) - 0.5) * 0.006 + spread * 0.002;
-    // 바닥에 눌린 모습: 세로 방향을 줄인다
-    const pts = sampleArc({ x: 0, y: 0 }, heading, curve, length).map((p) => ({ x: p.x, y: p.y * 0.42 }));
-    roots.push(pts);
-  }
-  return roots;
+/** 그 너머에 자료 n 개가 달린 가지의 굵기 */
+export function limbWidth(docs: number): number {
+  return 1.4 + 2 * Math.sqrt(docs);
 }
 
-/** 한 자료 가지: 큰 가지 위 along 거리의 P 에서 고리 위 slot 각도의 S 까지 곡선, 그 뒤로 곧은 방사선. */
-function docBranch(doc: YggTreeDocument, categoryId: number, bough: LaidBough, slot: number, along: number, ring: number): LaidBranch {
-  const id = doc.document.id;
-  // (가) 곡선: 반지름은 고르게, 각도는 smoothstep 으로 큰 가지 각도 -> 칸 각도. 양 끝에서 방사 방향으로 닿는다.
-  const turn = slot - bough.angle;
-  const steps = Math.max(8, Math.ceil((ring - along + ring * Math.abs(turn)) / 10));
-  const path: Pt[] = [];
-  for (let i = 0; i <= steps; i++) {
-    const u = i / steps;
-    path.push(polar(bough.angle + turn * u * u * (3 - 2 * u), along + (ring - along) * u));
-  }
-  let curveLength = 0;
-  for (let i = 1; i < path.length; i++) curveLength += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
-  // (나) 방사선: 마디는 여기에만 놓인다
-  const maxSeq = doc.commits.reduce((m, c) => Math.max(m, c.seq), doc.total_commits);
-  const rayLength = NODE_START + Math.max(1, maxSeq) * NODE_STEP + 10;
-  const raySteps = Math.max(2, Math.ceil(rayLength / NODE_STEP));
-  for (let i = 1; i <= raySteps; i++) path.push(polar(slot, ring + (rayLength * i) / raySteps));
-  const nodes: LaidNode[] = doc.commits.map((commit) => {
-    const d = NODE_START + (commit.seq - 1) * NODE_STEP;
-    const p = polar(slot, ring + d);
-    return { commit, x: p.x, y: p.y, s: curveLength + d };
-  });
-  // 장식 곁가지는 두지 않는다: 전에는 자료마다 1~3개가 옆으로 뻗어 이웃 가지와 마디를 덮었다.
-  return { documentId: id, title: doc.document.title, categoryId, path, length: curveLength + rayLength, nodes, twigs: [], phase: hash01(id, 5), width: 1.2 };
+// ---- 가지 구조 ----
+
+interface LeafSpec {
+  kind: "leaf";
+  doc: YggTreeDocument;
+  categoryId: number;
+  /** 마디 자리 수(가장 큰 seq) */
+  n: number;
+  uid: number;
+  docs: 1;
 }
 
-/**
- * 한 구역의 칸들(왼쪽부터)이 큰 가지에 붙는 자리(큰 가지 길이의 비율). 깃털 순서: 가운데 기준 같은 쪽에서
- * 가운데에서 먼 칸일수록 줄기에 가깝게 붙는다. 그래야 같은 쪽 곡선끼리 엇갈리지 않는다.
- */
-function featherAttach(count: number): number[] {
-  const out = new Array<number>(count);
-  const mid = (count - 1) / 2;
-  const left: number[] = [];
-  const right: number[] = [];
-  for (let j = 0; j < count; j++) (j < mid ? left : right).push(j);
-  right.reverse(); // 둘 다 "가운데에서 먼 칸" 부터
-  for (const side of [left, right]) {
-    side.forEach((j, rank) => {
-      out[j] = side.length === 1 ? ATTACH_TO : ATTACH_FROM + ((ATTACH_TO - ATTACH_FROM) * rank) / (side.length - 1);
-    });
+interface LimbSpec {
+  kind: "limb";
+  name: string;
+  categoryId: number;
+  /** 0 원가지, 1 곁가지, 2.. 그 아래 */
+  depth: number;
+  colorIndex: number;
+  kids: Spec[];
+  uid: number;
+  docs: number;
+}
+
+type Spec = LeafSpec | LimbSpec;
+
+function nameKey(s: string): number {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0;
+  return h;
+}
+
+/** 자료들을 path 의 다음 단계(at 번째)로 묶어 가지를 만든다 */
+function limbSpec(name: string, categoryId: number, depth: number, colorIndex: number, items: Array<{ doc: YggTreeDocument; rest: string[] }>): LimbSpec {
+  const groups = new Map<string, Array<{ doc: YggTreeDocument; rest: string[] }>>();
+  const leaves: LeafSpec[] = [];
+  for (const it of items) {
+    if (it.rest.length === 0) {
+      const n = it.doc.commits.reduce((m, c) => Math.max(m, c.seq), Math.max(1, it.doc.total_commits));
+      leaves.push({ kind: "leaf", doc: it.doc, categoryId, n, uid: it.doc.document.id * 31 + 7, docs: 1 });
+    } else {
+      const g = groups.get(it.rest[0]) ?? [];
+      g.push({ doc: it.doc, rest: it.rest.slice(1) });
+      groups.set(it.rest[0], g);
+    }
   }
+  const limbs = [...groups].map(([sub, g]) => limbSpec(sub, categoryId, depth + 1, colorIndex, g));
+  // 아래 카테고리 가지(자료 많은 순)가 밑동 쪽, 자료 가지(자료 번호 순)가 끝 쪽
+  limbs.sort((a, b) => b.docs - a.docs || a.uid - b.uid);
+  leaves.sort((a, b) => a.doc.document.id - b.doc.document.id);
+  let kids: Spec[] = [...limbs, ...leaves];
+  // 바로 달린 자료가 많으면 한 줄기에 빗살처럼 늘어서므로, 자료 번호 순으로 몇 개씩 이름 없는 잔가지 묶음으로 한 번 더 갈라 준다
+  if (leaves.length > CHUNK_OVER) {
+    const parts = Math.ceil(leaves.length / CHUNK_SIZE);
+    const chunks: LimbSpec[] = [];
+    for (let p = 0; p < parts; p++) {
+      const part = leaves.slice(Math.floor((p * leaves.length) / parts), Math.floor(((p + 1) * leaves.length) / parts));
+      chunks.push({ kind: "limb", name: "", categoryId, depth: depth + 1, colorIndex, kids: part, uid: (part[0].uid * 7 + depth) >>> 0, docs: part.length });
+    }
+    kids = [...limbs, ...chunks];
+  }
+  const docs = kids.reduce((s, k) => s + k.docs, 0);
+  return { kind: "limb", name, categoryId, depth, colorIndex, kids, uid: (Math.imul(categoryId, 977) ^ Math.imul(nameKey(name), 131) ^ depth) >>> 0, docs };
+}
+
+/** 고른 카테고리 아래의 단계: path 에서 곁가지 이름 다음부터 */
+function restOf(doc: YggTreeDocument, boughName: string): string[] {
+  const path = doc.document.category_path;
+  const at = path.indexOf(boughName);
+  return at < 0 ? [] : path.slice(at + 1);
+}
+
+// ---- 모양(조립 중인 조각) ----
+
+interface ShapeTwig {
+  leaf: LeafSpec;
+  pts: number[][];
+}
+interface ShapeLim {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  w: number;
+  owner: LimbSpec;
+  /** 가지 안의 순서: -1 밑동, 0.. 갈림마다 */
+  k: number;
+}
+interface Shape {
+  tw: ShapeTwig[];
+  lim: ShapeLim[];
+}
+
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+const ux = (h: number) => Math.sin(h);
+const uy = (h: number) => -Math.cos(h);
+
+function buildTwig(leaf: LeafSpec, h: number, lo: number, hi: number): Shape {
+  const total = NODE_START + (leaf.n - 1) * NODE_STEP + 6;
+  const pts: number[][] = [[0, 0]];
+  let x = ux(h) * STEM;
+  let y = uy(h) * STEM;
+  let s = STEM;
+  let hh = h;
+  pts.push([x, y]);
+  while (s < total - 0.01) {
+    const step = Math.min(TWIG_STEP, total - s);
+    hh = clamp(clamp(hh * BEND, Math.min(lo, hh), Math.max(hi, hh)), lo, hi);
+    x += ux(hh) * step;
+    y += uy(hh) * step;
+    s += step;
+    pts.push([x, y]);
+  }
+  return { tw: [{ leaf, pts }], lim: [] };
+}
+
+function translate(sh: Shape, dx: number, dy: number) {
+  for (const t of sh.tw)
+    for (const p of t.pts) {
+      p[0] += dx;
+      p[1] += dy;
+    }
+  for (const l of sh.lim) {
+    l.x1 += dx;
+    l.y1 += dy;
+    l.x2 += dx;
+    l.y2 += dy;
+  }
+}
+
+/** 자료 가지 선분(밑동 줄기는 붙는 축에 닿아 있으므로 뺀다): [x1,y1,x2,y2]... */
+function flatT(sh: Shape): number[] {
+  const out: number[] = [];
+  for (const t of sh.tw) for (let i = 1; i < t.pts.length - 1; i++) out.push(t.pts[i][0], t.pts[i][1], t.pts[i + 1][0], t.pts[i + 1][1]);
   return out;
+}
+function flatL(sh: Shape): number[] {
+  const out: number[] = [];
+  for (const l of sh.lim) out.push(l.x1, l.y1, l.x2, l.y2, l.w);
+  return out;
+}
+
+function pd2(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const vx = bx - ax;
+  const vy = by - ay;
+  const l = vx * vx + vy * vy;
+  const t = clamp(l ? ((px - ax) * vx + (py - ay) * vy) / l : 0, 0, 1);
+  const qx = ax + t * vx - px;
+  const qy = ay + t * vy - py;
+  return qx * qx + qy * qy;
+}
+
+/** 두 선분 사이 거리가 thr 보다 가까운가(엇갈리면 0) */
+function near(ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number, thr: number): boolean {
+  if (Math.min(ax, bx) - thr > Math.max(cx, dx) || Math.max(ax, bx) + thr < Math.min(cx, dx)) return false;
+  if (Math.min(ay, by) - thr > Math.max(cy, dy) || Math.max(ay, by) + thr < Math.min(cy, dy)) return false;
+  const o1 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+  const o2 = (bx - ax) * (dy - ay) - (by - ay) * (dx - ax);
+  const o3 = (dx - cx) * (ay - cy) - (dy - cy) * (ax - cx);
+  const o4 = (dx - cx) * (by - cy) - (dy - cy) * (bx - cx);
+  if (((o1 > 0 && o2 < 0) || (o1 < 0 && o2 > 0)) && ((o3 > 0 && o4 < 0) || (o3 < 0 && o4 > 0))) return true;
+  const t2 = thr * thr;
+  return pd2(ax, ay, cx, cy, dx, dy) < t2 || pd2(bx, by, cx, cy, dx, dy) < t2 || pd2(cx, cy, ax, ay, bx, by) < t2 || pd2(dx, dy, ax, ay, bx, by) < t2;
+}
+
+/** 옆 가지(c)와, (dx,dy) 만큼 밀어 올린 위쪽(r)이 닿는가. leadW > 0 이면 옆 가지가 이어지는 줄기(0,0)-(lx,ly)와도 떨어져야 한다 */
+function collide(cT: number[], cL: number[], rT: number[], rL: number[], dx: number, dy: number, leadW: number, lx: number, ly: number): boolean {
+  for (let i = 0; i < cT.length; i += 4) {
+    const a = cT[i];
+    const b = cT[i + 1];
+    const c = cT[i + 2];
+    const d = cT[i + 3];
+    for (let j = 0; j < rT.length; j += 4) if (near(a, b, c, d, rT[j] + dx, rT[j + 1] + dy, rT[j + 2] + dx, rT[j + 3] + dy, TWIG_GAP)) return true;
+    for (let j = 0; j < rL.length; j += 5) if (near(a, b, c, d, rL[j] + dx, rL[j + 1] + dy, rL[j + 2] + dx, rL[j + 3] + dy, 9 + rL[j + 4] / 2)) return true;
+    if (leadW > 0 && near(a, b, c, d, 0, 0, lx, ly, 5 + leadW / 2)) return true;
+  }
+  for (let i = 0; i < cL.length; i += 5) {
+    const a = cL[i];
+    const b = cL[i + 1];
+    const c = cL[i + 2];
+    const d = cL[i + 3];
+    const w = cL[i + 4];
+    for (let j = 0; j < rT.length; j += 4) if (near(a, b, c, d, rT[j] + dx, rT[j + 1] + dy, rT[j + 2] + dx, rT[j + 3] + dy, 9 + w / 2)) return true;
+    for (let j = 0; j < rL.length; j += 5) if (near(a, b, c, d, rL[j] + dx, rL[j + 1] + dy, rL[j + 2] + dx, rL[j + 3] + dy, (w + rL[j + 4]) / 2 + 4)) return true;
+  }
+  return false;
+}
+
+interface Plan {
+  c: Spec;
+  /** 옆 가지 방향 */
+  ch: number;
+  /** 이 갈림 뒤로 이어지는 방향 */
+  hn: number;
+  docsAfter: number;
+  lo: number;
+  hi: number;
+}
+
+function buildLimb(node: LimbSpec, h0: number, lo: number, hi: number): Shape {
+  const kids = node.kids;
+  const n = kids.length;
+  const plan: Plan[] = [];
+  let h = h0;
+  let remDocs = node.docs;
+  const side0 = Math.abs(h0) < 1e-6 ? (hash01(node.uid, 1) < 0.5 ? -1 : 1) : Math.sign(h0);
+  for (let k = 0; k < n; k++) {
+    const c = kids[k];
+    if (k === n - 1) {
+      plan.push({ c, ch: h, hn: h, docsAfter: 0, lo, hi });
+      break;
+    }
+    remDocs -= c.docs;
+    const isLimb = c.kind === "limb";
+    // 무게(자료 수)가 큰 쪽이 덜 꺾인다
+    const TH = (isLimb ? LIMB_ANGLE : TWIG_ANGLE) * DEG * (0.85 + 0.3 * hash01(c.uid * 7 + 1, 2));
+    const f = clamp(remDocs / (c.docs + remDocs), 0.45, 0.92);
+    const aLat = TH * f;
+    const aLead = (TH - aLat) * 0.9;
+    const margin = (isLimb ? 12 : 8) * DEG;
+    const minFork = margin + 2 * DEG;
+    const room = (s: number) => (s < 0 ? h - lo : hi - h);
+    let side = k % 2 === 0 ? side0 : -side0;
+    if (room(side) < aLat * 0.6 && room(-side) > room(side)) side = -side;
+    let ch = h + side * Math.min(aLat, Math.max(0, room(side)));
+    let hn = clamp(clamp(h - side * aLead, -LIM_LEAD, LIM_LEAD) * 0.985, lo, hi);
+    if ((ch - hn) * side < minFork) hn = clamp(ch - side * minFork, lo, hi);
+    if ((ch - hn) * side < minFork) ch = clamp(hn + side * minFork, lo, hi);
+    // 옆 가지 안의 방향은 이어지는 방향을 넘지 않는다(가로지름 없음)
+    const clo = side < 0 ? lo : Math.min(hi, hn + margin);
+    const chi = side < 0 ? Math.max(lo, hn - margin) : hi;
+    plan.push({ c, ch: clamp(ch, clo, chi), hn, docsAfter: remDocs, lo: clo, hi: chi });
+    h = hn;
+  }
+  let rest: Shape | null = null;
+  for (let k = n - 1; k >= 0; k--) {
+    const p = plan[k];
+    const child = p.c.kind === "limb" ? buildLimb(p.c, p.ch, p.lo, p.hi) : buildTwig(p.c, p.ch, p.lo, p.hi);
+    if (rest === null) {
+      rest = child;
+      continue;
+    }
+    const vx = ux(p.hn);
+    const vy = uy(p.hn);
+    const w = limbWidth(p.docsAfter);
+    const cT = flatT(child);
+    const cL = flatL(child);
+    const rT = flatT(rest);
+    const rL = flatL(rest);
+    let ell = node.depth === 0 ? 50 : p.c.kind === "limb" ? 26 : 15;
+    // 위쪽 전체를 이어지는 방향으로 밀어 올려 옆 가지와 닿지 않는 가장 가까운 자리
+    for (; ell < PUSH_MAX; ell += PUSH_STEP) if (!collide(cT, cL, rT, rL, ell * vx, ell * vy, p.c.kind === "limb" ? w : -1, ell * vx, ell * vy)) break;
+    translate(rest, ell * vx, ell * vy);
+    rest.lim.push({ x1: 0, y1: 0, x2: ell * vx, y2: ell * vy, w, owner: node, k });
+    rest.tw.push(...child.tw);
+    rest.lim.push(...child.lim);
+  }
+  const shape: Shape = rest ?? { tw: [], lim: [] };
+  const base = node.depth === 0 ? TRUNK_BASE : 22 + 5 * Math.sqrt(node.docs);
+  const bx = ux(h0) * base;
+  const by = uy(h0) * base;
+  translate(shape, bx, by);
+  shape.lim.push({ x1: 0, y1: 0, x2: bx, y2: by, w: limbWidth(node.docs), owner: node, k: -1 });
+  return shape;
+}
+
+/** 한 가지(owner)의 선분들을 밑동부터 이어 꺾은선으로 */
+function chainOf(segs: ShapeLim[]): { path: Pt[]; widths: number[] } {
+  const s = [...segs].sort((a, b) => a.k - b.k);
+  const path: Pt[] = [{ x: s[0].x1, y: s[0].y1 }];
+  const widths: number[] = [s[0].w];
+  for (const g of s) {
+    path.push({ x: g.x2, y: g.y2 });
+    widths.push(g.w);
+  }
+  return { path, widths };
+}
+
+/** 자료 가지 꺾은선 위 거리 s 의 점 */
+function along(pts: Pt[], s: number): Pt {
+  let acc = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const len = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    if (s <= acc + len + 1e-9 || i === pts.length - 1) {
+      const f = len > 0 ? (s - acc) / len : 0;
+      return { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * f, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * f };
+    }
+    acc += len;
+  }
+  return pts[pts.length - 1];
 }
 
 export function layoutTree(tree: YggTree): TreeLayout {
   const branches = [...tree.branches].sort((a, b) => a.category.id - b.category.id);
-  const n = branches.length;
-  const counts = branches.map((b) => b.documents.length);
-  const total = counts.reduce((s, c) => s + c, 0);
-  // 구역 폭은 자료 수에 비례(최소 몫 보장), 구역 사이에는 칸 ZONE_GAP 개 폭의 틈
-  const minShare = Math.max(MIN_SHARE, Math.ceil(total * MIN_SHARE_RATIO));
-  const weights = counts.map((c) => Math.max(c, minShare));
-  const units = weights.reduce((s, w) => s + w, 0) + ZONE_GAP * Math.max(0, n - 1);
-  const unit = units > 0 ? (FAN_HALF * 2) / units : 0;
-  // 가장 좁은 자료 칸이 고리에서 SLOT_GAP 이상 되도록 고리 반지름을 정한다
-  let narrowest = Infinity;
-  weights.forEach((w, i) => {
-    if (counts[i] > 0) narrowest = Math.min(narrowest, (w * unit) / counts[i]);
-  });
-  const ring = Number.isFinite(narrowest) ? Math.max(MIN_RING, SLOT_GAP / narrowest) : MIN_RING;
-  const boughLength = ring * BOUGH_REACH;
+  const boughSpecs = branches
+    .filter((b) => b.documents.length > 0)
+    .map((b) => limbSpec(b.category.name, b.category.id, 1, b.category.color_index, b.documents.map((doc) => ({ doc, rest: restOf(doc, b.category.name) }))));
+  const meta = new Map(branches.map((b) => [b.category.id, b.category]));
+  // 곁가지 순서: 자료 많은 것이 아래(같으면 번호 순)
+  const rootKids = [...boughSpecs].sort((a, b) => b.docs - a.docs || a.categoryId - b.categoryId);
+  const root: LimbSpec = { kind: "limb", name: "", categoryId: 0, depth: 0, colorIndex: 0, kids: rootKids, uid: 0x5eed, docs: rootKids.reduce((s, k) => s + k.docs, 0) };
+  const shape = rootKids.length ? buildLimb(root, 0, -LIM_LAT, LIM_LAT) : { tw: [], lim: [{ x1: 0, y1: 0, x2: 0, y2: -TRUNK_BASE, w: limbWidth(0), owner: root, k: -1 }] };
+
+  // 가지별로 선분을 모은다
+  const byOwner = new Map<LimbSpec, ShapeLim[]>();
+  for (const l of shape.lim) {
+    const list = byOwner.get(l.owner) ?? [];
+    list.push(l);
+    byOwner.set(l.owner, list);
+  }
+  const trunkChain = chainOf(byOwner.get(root)!);
+  const trunk = [{ x: 0, y: TRUNK_BELOW }, ...trunkChain.path];
+  const trunkWidths = [trunkChain.widths[0], ...trunkChain.widths];
 
   const boughs: LaidBough[] = [];
-  const laid: LaidBranch[] = [];
-  let cursor = -FAN_HALF;
-  branches.forEach((b, i) => {
-    const start = cursor;
-    const end = start + weights[i] * unit;
-    cursor = end + ZONE_GAP * unit;
-    const angle = (start + end) / 2;
-    const path = sampleArc(CROWN, angle, 0, boughLength);
-    const bough: LaidBough = {
-      categoryId: b.category.id,
-      name: b.category.name,
-      colorIndex: b.category.color_index,
-      path,
-      tip: path[path.length - 1],
-      angle,
-      curvature: 0,
-      sectorStart: start,
-      sectorEnd: end,
-    };
-    boughs.push(bough);
-    const docs = [...b.documents].sort((x, y) => x.document.id - y.document.id);
-    const width = (end - start) / Math.max(1, docs.length);
-    const attach = featherAttach(docs.length);
-    docs.forEach((doc, j) => laid.push(docBranch(doc, b.category.id, bough, start + width * (j + 0.5), boughLength * attach[j], ring)));
+  const limbs: LaidLimb[] = [];
+  for (const [owner, segs] of byOwner) {
+    if (owner === root) continue;
+    const { path, widths } = chainOf(segs);
+    if (owner.depth === 1) {
+      const cat = meta.get(owner.categoryId)!;
+      boughs.push({
+        categoryId: owner.categoryId,
+        name: cat.name,
+        colorIndex: cat.color_index,
+        path,
+        widths,
+        tip: path[1],
+        angle: Math.atan2(path[1].x - path[0].x, path[0].y - path[1].y),
+        documents: owner.docs,
+      });
+    } else limbs.push({ categoryId: owner.categoryId, name: owner.name, depth: owner.depth, path, widths });
+  }
+  boughs.sort((a, b) => a.categoryId - b.categoryId);
+  limbs.sort((a, b) => a.categoryId - b.categoryId || a.depth - b.depth || a.name.localeCompare(b.name));
+
+  const laid: LaidBranch[] = shape.tw.map(({ leaf, pts }) => {
+    const path = pts.map(([x, y]) => ({ x, y }));
+    let length = 0;
+    for (let i = 1; i < path.length; i++) length += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
+    const nodes: LaidNode[] = leaf.doc.commits.map((commit) => {
+      const s = NODE_START + (commit.seq - 1) * NODE_STEP;
+      const p = along(path, s);
+      return { commit, x: p.x, y: p.y, s };
+    });
+    const id = leaf.doc.document.id;
+    return { documentId: id, title: leaf.doc.document.title, categoryId: leaf.categoryId, path, length, nodes, twigs: [], phase: hash01(id, 5), width: 1.2 };
   });
+  laid.sort((a, b) => a.documentId - b.documentId);
 
-  const trunk = sampleArc({ x: 0, y: 0 }, 0, 0, TRUNK_HEIGHT, 12);
-  const roots = layoutRoots(rootCount(tree.storage.objects));
-  const ringRadii = [60, 120, 190, 270, 360, 460, 570, 690];
-
-  let minX = -120;
-  let maxX = 120;
-  let minY = -TRUNK_HEIGHT;
-  let maxY = 60;
+  let minX = -60;
+  let maxX = 60;
+  let minY = -TRUNK_BASE;
+  let maxY = 0;
   const grow = (p: Pt) => {
     if (p.x < minX) minX = p.x;
     if (p.x > maxX) maxX = p.x;
     if (p.y < minY) minY = p.y;
     if (p.y > maxY) maxY = p.y;
   };
+  trunkChain.path.forEach(grow);
   boughs.forEach((b) => b.path.forEach(grow));
+  limbs.forEach((b) => b.path.forEach(grow));
   laid.forEach((b) => b.path.forEach(grow));
-  roots.forEach((r) => r.forEach((p) => grow({ x: p.x * 0.5, y: p.y })));
-  return { trunk, boughs, branches: laid, roots, ringRadii, ring, nodeCount: laid.reduce((m, b) => m + b.nodes.length, 0), bounds: { minX, minY, maxX, maxY } };
+  return { trunk, trunkWidths, boughs, limbs, branches: laid, nodeCount: laid.reduce((m, b) => m + b.nodes.length, 0), bounds: { minX, minY, maxX, maxY } };
 }
