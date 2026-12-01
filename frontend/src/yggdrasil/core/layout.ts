@@ -554,7 +554,7 @@ function buildOrb(o: OrbSpec, h: number, lo: number, hi: number, cx: Ctx, baseW:
   let x = 0;
   let y = 0;
   let hh = h;
-  const N = 3;
+  const N = 6; // 굵기가 한 구간에서 반 이하로 떨어지지 않게 잘게
   for (let i = 0; i < N; i++) {
     const nx = x + ux(hh) * (L / N);
     const ny = y + uy(hh) * (L / N);
@@ -562,7 +562,7 @@ function buildOrb(o: OrbSpec, h: number, lo: number, hi: number, cx: Ctx, baseW:
     sh.lim.push({ x1: x, y1: y, x2: nx, y2: ny, w, cw: w, owner: o, k: i });
     x = nx;
     y = ny;
-    hh = clamp(hh * 0.93, lo, hi);
+    hh = clamp(hh * 0.965, lo, hi);
   }
   // 곁가지가 적으면(4개 이하, 이름 붙은 작은 가지) 구슬·작은 가지를 더 크게: 성긴 화면이 허전하지 않게
   const r = clamp(3.2 + 2.4 * Math.log10(1 + o.commits), 5, 12) * (o.showNames ? 1.5 : 1);
@@ -657,7 +657,8 @@ function buildLimb(node: LimbSpec, h0: number, lo: number, hi: number, cx: Ctx, 
   for (let k = kids.length - 1; k >= 0; k--) {
     const p = plan[k];
     const c = kids[k];
-    const child = build(c, p.ch, p.lo, p.hi, cx, KID_GIRTH * widthAt(p.wtAfter + c.wt));
+    // 마지막 자식은 가지 끝을 잇는다(원가지의 연장): 그 자리의 굵기 그대로 시작한다. 옆으로 갈라지는 자식만 KID_GIRTH
+    const child = build(c, p.ch, p.lo, p.hi, cx, k === kids.length - 1 ? widthAt(c.wt) : KID_GIRTH * widthAt(p.wtAfter + c.wt));
     if (rest === null) {
       rest = child;
       continue;
@@ -744,6 +745,38 @@ function bowed(c: { path: Pt[]; widths: number[] }, seed: number, from = 0): { p
   return { path, widths };
 }
 
+/** 가지 끝을 잇는 자료 잔가지의 굵기에 맞춘 가는 끝 */
+const TWIG_TIP_W = 1.5;
+
+/**
+ * 꺾은선의 굵기를 밑동 w0 에서 끝 tip 까지 길이를 따라 끊김 없이(곧게) 줄인다. 긴 구간은 잘게 나눠
+ * 이어지는 구간 사이 굵기가 반 이하로 떨어지지 않게 한다. 겹침 검사에 쓴 굵기보다 굵어지지 않는다.
+ */
+function tapered(c: { path: Pt[]; widths: number[] }, w0: number, tip: number): { path: Pt[]; widths: number[] } {
+  let L = 0;
+  for (let i = 1; i < c.path.length; i++) L += Math.hypot(c.path[i].x - c.path[i - 1].x, c.path[i].y - c.path[i - 1].y);
+  if (L <= 0) return c;
+  const step = L / 24;
+  const path: Pt[] = [c.path[0]];
+  const old: number[] = [c.widths[0]];
+  const at: number[] = [0];
+  let s = 0;
+  for (let i = 1; i < c.path.length; i++) {
+    const a = c.path[i - 1];
+    const b = c.path[i];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const m = Math.max(1, Math.ceil(len / step - 1e-9));
+    for (let j = 1; j <= m; j++) {
+      const t = j / m;
+      path.push(j === m ? b : { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+      old.push(c.widths[i - 1] + (c.widths[i] - c.widths[i - 1]) * t);
+      at.push(s + len * t);
+    }
+    s += len;
+  }
+  return { path, widths: at.map((x, i) => Math.min(old[i], tip + (w0 - tip) * (1 - x / L))) };
+}
+
 function along(pts: Pt[], s: number): Pt {
   let acc = 0;
   for (let i = 1; i < pts.length; i++) {
@@ -821,6 +854,29 @@ export function layoutBranch(scene: SceneInput, tree: YggTree | null, opts: Layo
     byOwner.set(l.owner, list);
   }
   const trunkChain = bowed(chainOf(byOwner.get(root)!), scene.id);
+
+  const headings = boughHeadings(scene);
+  const boughs: LaidBough[] = [];
+  const limbs: LaidLimb[] = [];
+  for (const [owner, segs] of byOwner) {
+    if (owner === root) continue;
+    const chain = owner.kind === "limb" && owner.role === "bough" ? bowed(chainOf(segs), owner.categoryId, 1) : chainOf(segs);
+    // 곁가지(끝 이름표 줄기까지)와 잔가지 묶음(끝을 잇는 잔가지까지)도 끝으로 가며 끊김 없이 가늘게
+    const { path, widths } = owner.kind === "orb" ? chain : tapered(chain, chain.widths[0], owner.role === "bough" ? 0.9 : TWIG_TIP_W);
+    if (owner.kind === "orb") {
+      const o = shape.orbs.find((x) => x.spec === owner)!;
+      boughs.push({ categoryId: owner.categoryId, name: owner.name, commits: owner.commits, kind: "orb", path, widths, heading: headings.get(owner.categoryId) ?? 0, orb: { x: o.x, y: o.y, r: o.r }, focus: { x: o.x, y: o.y } });
+    } else if (owner.role === "bough") {
+      const mid = path[Math.floor(path.length / 2)];
+      boughs.push({ categoryId: owner.categoryId, name: owner.name, commits: owner.commits, kind: "leaf", path, widths, heading: headings.get(owner.categoryId) ?? 0, orb: null, focus: mid });
+    } else limbs.push({ categoryId: owner.categoryId, path, widths });
+  }
+  // 원가지: 밑동 girth 에서 끝까지 끊김 없이 가늘어진다. 끝은 그 끝을 잇는 가지(곁가지·묶음)의 시작 굵기, 잔가지면 가는 끝
+  const end = trunkChain.path[trunkChain.path.length - 1];
+  const next = [...boughs, ...limbs].find((b) => Math.hypot(b.path[0].x - end.x, b.path[0].y - end.y) < 1e-6);
+  const trunkTaper = tapered(trunkChain, trunkChain.widths[0], Math.min(trunkChain.widths[0], next ? next.widths[0] : TWIG_TIP_W));
+  trunkChain.path = trunkTaper.path;
+  trunkChain.widths = trunkTaper.widths;
   // 화면 아래 구석 밖에서 들어오는 부분: 들어오는 방향의 반대쪽으로 길게, 아래로 갈수록 넓게(맨 아래 1.9배)
   const back = [TRUNK_BELOW, 360, 170, 70];
   const flare = back.map((d) => ({ x: -ux(scene.heading) * d, y: -uy(scene.heading) * d }));
@@ -828,20 +884,6 @@ export function layoutBranch(scene: SceneInput, tree: YggTree | null, opts: Layo
   const trunk = [...flare, ...trunkChain.path];
   const trunkWidths = [flareW[0], ...flareW.slice(1), trunkChain.widths[0], ...trunkChain.widths.slice(1)];
 
-  const headings = boughHeadings(scene);
-  const boughs: LaidBough[] = [];
-  const limbs: LaidLimb[] = [];
-  for (const [owner, segs] of byOwner) {
-    if (owner === root) continue;
-    const { path, widths } = owner.kind === "limb" && owner.role === "bough" ? bowed(chainOf(segs), owner.categoryId, 1) : chainOf(segs);
-    if (owner.kind === "orb") {
-      const o = shape.orbs.find((x) => x.spec === owner)!;
-      boughs.push({ categoryId: owner.categoryId, name: owner.name, commits: owner.commits, kind: "orb", path, widths, heading: headings.get(owner.categoryId) ?? 0, orb: { x: o.x, y: o.y, r: o.r }, focus: { x: o.x, y: o.y } });
-    } else if (owner.role === "bough") {
-      const mid = path[Math.floor(path.length / 2)];
-      boughs.push({ categoryId: owner.categoryId, name: owner.name, commits: owner.commits, kind: "leaf", path, widths: [...widths.slice(0, -1), 0.9], heading: headings.get(owner.categoryId) ?? 0, orb: null, focus: mid });
-    } else limbs.push({ categoryId: owner.categoryId, path, widths });
-  }
   boughs.sort((a, b) => a.categoryId - b.categoryId);
   limbs.sort((a, b) => a.categoryId - b.categoryId || a.path[0].x - b.path[0].x || a.path[0].y - b.path[0].y);
 

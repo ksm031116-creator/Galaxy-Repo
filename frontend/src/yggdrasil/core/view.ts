@@ -10,12 +10,17 @@ export interface View {
 export const MIN_ZOOM = 0.15;
 export const MAX_ZOOM = 8;
 
-/** 가지 전체가 한눈에 들어오는 처음 위치. maxK 보다 크게 키우지 않는다(작은 가지가 터무니없이 커지지 않게) */
-export function fitView(bounds: BranchLayout["bounds"], width: number, height: number, margin = 48, maxK = MAX_ZOOM): View {
+/** 칸 안의 여백(px): 위쪽은 길 표시·확대 버튼 줄 아래, 좌우·아래는 16px */
+export const FIT_PAD = { top: 48, right: 16, bottom: 16, left: 16 };
+
+/** 가지 화면의 처음 보기: 내용이 여백(FIT_PAD) 안에 다 들어오게, maxK 보다 크게 키우지 않고 가운데에 */
+export function fitBox(bounds: BranchLayout["bounds"], width: number, height: number, maxK = MAX_ZOOM, pad = FIT_PAD): View {
   const w = Math.max(1, bounds.maxX - bounds.minX);
   const h = Math.max(1, bounds.maxY - bounds.minY);
-  const k = Math.min(maxK, Math.max(MIN_ZOOM, Math.min((width - margin * 2) / w, (height - margin * 2) / h)));
-  return { k, tx: width / 2 - ((bounds.minX + bounds.maxX) / 2) * k, ty: height / 2 - ((bounds.minY + bounds.maxY) / 2) * k };
+  const aw = Math.max(1, width - pad.left - pad.right);
+  const ah = Math.max(1, height - pad.top - pad.bottom);
+  const k = Math.min(maxK, Math.max(MIN_ZOOM, Math.min(aw / w, ah / h)));
+  return { k, tx: pad.left + aw / 2 - ((bounds.minX + bounds.maxX) / 2) * k, ty: pad.top + ah / 2 - ((bounds.minY + bounds.maxY) / 2) * k };
 }
 
 export function toScreen(v: View, p: Pt): Pt {

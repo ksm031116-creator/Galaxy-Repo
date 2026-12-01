@@ -10,7 +10,7 @@ import type { BranchScene } from "../core/branchScene";
 import { commitSentence } from "../core/commitText";
 import { layoutBranch, type BranchLabel, type BranchLayout, type LaidBranch, type Pt } from "../core/layout";
 import type { MeasureText, RGB } from "../core/overviewTree";
-import { distToSegment, fitView, toScreen, toWorld, zoomAt, type View } from "../core/view";
+import { distToSegment, fitBox, toScreen, toWorld, zoomAt, type View } from "../core/view";
 import { drawFlow, drawHover, drawStatic, nodeWorldSize, screenLabels } from "./drawTree";
 
 /** 들어온 화면의 움직임: in = 더 안쪽으로 들어옴, out = 위 단계로 나옴(from = 방금 있던 가지) */
@@ -81,7 +81,7 @@ export function findHit(layout: BranchLayout, view: View, screen: Pt): Hover {
 }
 
 /** 처음 보기(가지 전체가 보이게, FIT_MAX 배보다 키우지 않는다) */
-export const initialView = (l: BranchLayout, w: number, h: number) => fitView(l.bounds, w, h, 48, sparse(l) ? FIT_MAX_SPARSE : FIT_MAX);
+export const initialView = (l: BranchLayout, w: number, h: number) => fitBox(l.bounds, w, h, sparse(l) ? FIT_MAX_SPARSE : FIT_MAX);
 
 /**
  * 칸 크기에 맞춘 배치: 한 번 놓아 보고, 처음 보기에서 많이 줄어들면 이름표·작은 마디를 그만큼 키워(최대 3배) 다시 놓는다.

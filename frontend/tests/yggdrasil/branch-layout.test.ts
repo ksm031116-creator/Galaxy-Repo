@@ -5,7 +5,7 @@ import { branchScene, sceneQuery, type BranchScene } from "../../src/yggdrasil/c
 import { hash01, layoutBranch, SMALL_STEP, type BranchLayout, type Pt } from "../../src/yggdrasil/core/layout";
 import { createDemoMethods } from "../../src/yggdrasil/core/demo";
 import { topAngles } from "../../src/yggdrasil/core/overviewTree";
-import { fitView, toScreen, toWorld, zoomAt } from "../../src/yggdrasil/core/view";
+import { fitBox, toScreen, toWorld, zoomAt } from "../../src/yggdrasil/core/view";
 import { LABEL_MIN_PX, screenLabels } from "../../src/yggdrasil/ui/drawTree";
 import { doc } from "./helpers";
 
@@ -272,7 +272,7 @@ describe("view math", () => {
   it("fits the branch into the canvas and round-trips points", () => {
     const { scene, tree } = world([{ docs: 3 }]);
     const l = layoutBranch(scene, tree);
-    const v = fitView(l.bounds, 800, 600);
+    const v = fitBox(l.bounds, 800, 600);
     const p = { x: 12, y: -40 };
     const back = toWorld(v, toScreen(v, p));
     expect(back.x).toBeCloseTo(p.x);
@@ -287,6 +287,50 @@ describe("view math", () => {
     expect(toWorld(z, { x: 100, y: 50 })).toEqual({ x: 100, y: 50 });
     expect(zoomAt(v, 1000, 0, 0).k).toBeLessThanOrEqual(8);
     expect(zoomAt(v, 0.0001, 0, 0).k).toBeGreaterThanOrEqual(0.15);
+  });
+});
+
+describe("가지 끝으로 갈수록 가늘게(뭉툭한 끝 없음)", () => {
+  /** 이어지는 구간 사이 굵기가 반 이하로 떨어지지 않는다 */
+  const smooth = (w: number[]) => w.slice(1).every((x, i) => x >= 0.5 * w[i] - 1e-9);
+  it.each([
+    ["맨 위·구슬 2개", world([{ docs: 3, sub: 4 }, { docs: 3, sub: 2 }])],
+    ["구슬+마디 곁가지", world([{ docs: 3, sub: 4 }, { docs: 6 }, { docs: 2 }], 3)],
+    ["마지막 단계·자료 5개", world([], 5, [1, 40])],
+    ["마지막 단계·자료 80개", world([], 80, [1, 40])],
+  ])("%s", (_n, { scene, tree }) => {
+    for (const opts of [{}, { girth: 40, unit: 2 }]) {
+      const l = layoutBranch(scene, tree, opts);
+      const visible = l.trunkWidths.slice(4); // 화면 밖에서 들어오는 넓은 부분 다음부터
+      expect(smooth(visible), JSON.stringify(visible.map((x) => +x.toFixed(2)))).toBe(true);
+      for (const b of [...l.boughs, ...l.limbs]) expect(smooth(b.widths), JSON.stringify(b.widths.map((x) => +x.toFixed(2)))).toBe(true);
+      const tip = visible[visible.length - 1];
+      const end = l.trunk[l.trunk.length - 1];
+      const next = [...l.boughs, ...l.limbs].find((b) => Math.hypot(b.path[0].x - end.x, b.path[0].y - end.y) < 1e-6);
+      // 원가지 끝은 그 끝을 잇는 가지의 시작 굵기(그보다 굵지 않게), 잔가지가 이으면 가는 끝(2 이하)
+      if (next) {
+        expect(tip).toBeLessThanOrEqual(next.widths[0] + 1e-9);
+        if (!("orb" in next && next.orb)) expect(next.widths[next.widths.length - 1]).toBeLessThanOrEqual(2); // 그 가지도 가는 끝으로
+      } else {
+        expect(tip).toBeLessThanOrEqual(2);
+        expect(tip).toBeLessThan(visible[0] * 0.5);
+      }
+      for (const b of l.boughs.filter((x) => x.kind === "leaf")) expect(b.widths[b.widths.length - 1]).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
+describe("처음 보기의 여백", () => {
+  it("내용이 위쪽 48px(길 표시·버튼 줄) 아래, 좌우·아래 16px 안에 들어온다", () => {
+    const { scene, tree } = world([], 5, [1, 40]);
+    const l = layoutBranch(scene, tree);
+    const v = fitBox(l.bounds, 1122, 560, 1.6);
+    const tl = toScreen(v, { x: l.bounds.minX, y: l.bounds.minY });
+    const br = toScreen(v, { x: l.bounds.maxX, y: l.bounds.maxY });
+    expect(tl.y).toBeGreaterThanOrEqual(48 - 1e-6);
+    expect(tl.x).toBeGreaterThanOrEqual(16 - 1e-6);
+    expect(br.x).toBeLessThanOrEqual(1122 - 16 + 1e-6);
+    expect(br.y).toBeLessThanOrEqual(560 - 16 + 1e-6);
   });
 });
 
