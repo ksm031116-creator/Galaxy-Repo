@@ -43,7 +43,7 @@ def test_detect_format(name, head, expected):
         ("a.pdf", b"not a pdf"),  # 이름만 바꾼 파일
         ("a.docx", b"%PDF-1.4"),
         ("a.hwp", b"PK\x03\x04"),
-        ("a.html", b"<html>"),
+        ("a.svg2", b"<svg>"),
         ("a.svg", b"<svg>"),
         ("noext", b"zzz"),
         ("a.exe", b"MZ"),

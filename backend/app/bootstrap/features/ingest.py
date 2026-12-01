@@ -18,6 +18,7 @@ from app.adapters.outbound.web_fetch.extractor import TrafilaturaExtractor
 from app.adapters.outbound.web_fetch.fetcher import SafeWebFetcher
 from app.application.categories.read import CategoryQueries
 from app.application.documents.purge import PurgeService
+from app.application.objects.guarded_blobs import ReferenceGuardedBlobs
 from app.application.documents.service import DocumentService
 from app.application.documents.status import StatusQueries
 from app.application.galaxy.read import GalaxyQueries
@@ -29,7 +30,7 @@ from app.application.ingest.pipeline import IngestPipeline
 def wire(container) -> None:
     s = container.settings
     embedder = FakeEmbedder() if os.environ.get("GA_EMBEDDER") == "fake" else FastEmbedEmbedder(s.models_dir)
-    blobs = FileBlobStore(s.originals_dir)
+    blobs = ReferenceGuardedBlobs(FileBlobStore(s.originals_dir), container.uow)
     converter = SubprocessConverter(SubprocessRunner())
     fetcher = SafeWebFetcher()
     extractor = TrafilaturaExtractor()

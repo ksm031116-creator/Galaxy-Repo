@@ -8,6 +8,7 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from app.adapters.outbound.postgres.search_index import UNCATEGORIZED_ID_SQL
+from app.adapters.outbound.postgres.snapshot_bodies import SnapshotBodies
 from app.application.ports.analysis_store import AnalysisDocument, AuditEntry, CategoryInfo
 
 CATEGORY_LOCK_KEY = 7_342_001  # 카테고리 자리 번호를 나눠 줄 때 쓰는 잠금 번호
@@ -73,7 +74,7 @@ class PgAnalysisStore:
             "INSERT INTO document_versions (document_id, version_no, snapshot, changed_by_kind, changed_by,"
             " change_set_id)"
             " SELECT %s, coalesce(max(version_no), 0) + 1, %s, %s, %s, %s FROM document_versions WHERE document_id = %s",
-            (document_id, Jsonb(dict(snapshot)), changed_by_kind, changed_by, change_set_id, document_id),
+            (document_id, SnapshotBodies(self._conn).encode(document_id, dict(snapshot)), changed_by_kind, changed_by, change_set_id, document_id),
         )
 
     # --- 카테고리 ---

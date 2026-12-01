@@ -10,6 +10,7 @@ def main(argv: list[str]) -> int:
     real_out = sys.stdout
     sys.stdout = sys.stderr
     fmt, path = argv[1], argv[2]
+    name = argv[3] if len(argv) > 3 else path
     from app.adapters.outbound.converters import readers
     from app.application.ports.ingest import ConversionError
 
@@ -23,6 +24,8 @@ def main(argv: list[str]) -> int:
         elif fmt == "hwpx":
             md, note = readers.read_hwpx(path)
             conv = "hwpx-reader"
+        elif fmt == "code":
+            md, note, conv = readers.read_code(path, name), None, "code"
         elif fmt in ("md", "txt"):
             md, note, conv = readers.read_text(path), None, "text"
         else:

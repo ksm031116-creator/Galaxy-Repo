@@ -2,6 +2,29 @@
 
 단계가 끝날 때마다 한 것, 확인한 것, 남은 것을 적는다. 새 기록은 위에 쌓는다.
 
+## Yggdrasil Diff 서버 (feature/yggdrasil-backend)
+
+### 한 것
+
+- **Git 방식 저장(FR105)**: `domain/line_delta.py`(줄 단위 복사/새 줄 차이, zlib, 지문), `application/objects/store.py`(같은 내용은 한 번만, 앞 버전과의 차이만, 차이 사슬 10 초과면 전체본), 포트 `ports/objects.py`, PostgreSQL `objects`·`object_stats`(마이그레이션 0013). 버전 스냅샷의 본문은 `body_hash`만 남기고 객체로 옮겼다. 쓰는 곳(고치기, AI 정리)과 읽는 곳(버전 목록·보기·되돌리기)은 `SnapshotBodies`(`adapters/outbound/postgres/snapshot_bodies.py`) 하나를 거치므로 API 응답은 같다. 0013 은 기존 인라인 본문을 객체로 옮기고(여러 번 돌려도 같다), 내리기(downgrade)는 본문을 스냅샷에 다시 넣는다.
+- **커밋·차이**: `domain/commits.py`(스냅샷+지금 상태+변경 로그 → 커밋 목록, 번호는 sha256(앞 번호+상태) 앞 7글자, 겹치면 그 자료의 모든 번호를 더 길게), `domain/text_diff.py`(difflib, 앞뒤 3줄, 5000줄 초과 잘림).
+- **새 버전 올리기(FR103)**: `POST /api/documents/{id}/revisions`, `GET /api/documents/{id}/revisions/{commit_id}/original`. 이전 상태를 스냅샷에 남기고(그 스냅샷에 `original` = 그때의 원본 지문·이름·크기) 새 원본으로 바꾼 뒤 기존 변환→색인→AI 정리 길로 보낸다(잠금은 AI 정리가 이미 지킨다).
+- **코드 파일(FR104)**: 설계의 확장자를 `domain/code_files.py`가 언어 이름이 붙은 코드 울타리로 바꾼다(.ipynb는 Markdown·코드 칸만). UTF-8/CP949, 기존 크기·시간 제한 그대로.
+- **API(FR100~FR106)**: `GET /api/yggdrasil/tree|log|diff|storage`.
+- **정리(FR108)**: 작업 `gc_objects`(변환 줄)가 참조 수를 실제 스냅샷에서 다시 센 뒤 참조 0이고 다른 객체의 기준이 아닌 객체를 지우고, 어떤 자료·변경도 가리키지 않는 원본 파일(1시간보다 오래된 것)을 지운다. 완전 삭제 뒤와 하루 한 번 들어간다. 원본 파일 삭제는 `ReferenceGuardedBlobs`가 다른 변경이 아직 가리키면 건너뛴다.
+
+### 결정
+
+- 차이 기준 객체는 지우지 않고 **남긴다**(위에 얹힌 차이를 다시 쓰지 않는다). 참조 0인 기준 객체는 그 위의 객체가 사라지면 다음 정리에서 함께 사라진다.
+- 원본 파일 정보는 `objects`가 아니라 자료·스냅샷의 `original`로 센다(저장소 카드의 `originals`). 표의 `kind='file'`은 쓰지 않는다.
+- 새 버전을 올려도 되돌리기(FR71)는 원본 파일을 되돌리지 않는다(본문·제목 등만). 그래서 되돌리기 커밋의 원본은 그 시점의 현재 원본이다.
+- 되돌리기 커밋의 `fields`가 `body_markdown`을 담는 것은 되돌린 버전의 스냅샷에 본문이 있을 때만이다(AI 정리 직전의 스냅샷에는 본문이 없다).
+- 커밋 종류는 같은 트랜잭션의 변경 로그(같은 시각)로 알아내고, 없으면 AI·변경 묶음이면 analyzed, 아니면 edited.
+
+### 알아 둘 것
+
+- 작은 코드 파일(200자 미만)은 기존 규칙대로 `convert.short` 품질 메모가 붙는다.
+
 ## 두 서버 작업 줄 합치기와 처음부터 끝까지 확인 (2026-11-30, 브랜치 `feature/search-ai`)
 
 ### 한 것

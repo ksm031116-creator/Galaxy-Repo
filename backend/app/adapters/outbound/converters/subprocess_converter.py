@@ -41,12 +41,12 @@ class SubprocessConverter:
                     raise
                 result = self._child(fmt, path)  # 직접 만든 작은 리더로 다시 시도
                 return ConversionResult(result.markdown, result.converter, "hwpx.kordoc_failed_fallback")
-        return self._child(fmt, path)
+        return self._child(fmt, path, file_name)
 
-    def _child(self, fmt: str, path: str) -> ConversionResult:
+    def _child(self, fmt: str, path: str, file_name: str = "") -> ConversionResult:
         env = {"PATH": os.environ.get("PATH", ""), "PYTHONPATH": _BACKEND_ROOT, "HOME": tempfile.gettempdir()}
         res = self._runner.run(
-            [self._python, "-m", "app.adapters.outbound.converters.child", fmt, path],
+            [self._python, "-m", "app.adapters.outbound.converters.child", fmt, path, file_name],
             timeout=self._timeout, memory_limit_bytes=MEMORY_LIMIT_BYTES, env=env, cwd=tempfile.gettempdir())
         if res.timed_out:
             raise ConversionError("convert.timeout")

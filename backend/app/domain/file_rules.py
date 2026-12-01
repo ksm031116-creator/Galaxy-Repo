@@ -9,6 +9,8 @@ import re
 from dataclasses import dataclass
 from collections.abc import Iterable
 
+from app.domain.code_files import is_code_file
+
 MAX_UPLOAD_BYTES = 100 * 1024 * 1024
 MAX_NAME_LENGTH = 200
 ZIP_MAX_TOTAL_BYTES = 200 * 1024 * 1024
@@ -53,6 +55,8 @@ def detect_format(file_name: str, head: bytes) -> str | None:
         return "hwp" if head.startswith(_OLE) else None
     if ext in _TEXT_EXT:
         return _TEXT_EXT[ext]
+    if is_code_file(file_name):
+        return "code"
     return None
 
 

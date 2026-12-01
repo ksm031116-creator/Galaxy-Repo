@@ -78,7 +78,7 @@ def test_conversion_failure_with_ai_goes_through_analyzing():
 def test_unsupported_type_never_calls_converter():
     conv = FakeConverter()
     store, intake, pipe = build(converter=conv, ai=False)
-    doc_id = upload(intake, "page.html", b"<html></html>")
+    doc_id = upload(intake, "page.svg", b"<svg></svg>")
     pipe.handle_convert(job_of(store, "convert"))
     assert not conv.calls
     assert store.docs[doc_id]["status_detail"] == "convert.unsupported" and store.docs[doc_id]["status"] == "convert_failed"

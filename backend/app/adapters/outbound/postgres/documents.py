@@ -6,6 +6,7 @@ import json
 from psycopg.rows import dict_row
 
 from app.adapters.outbound.postgres.papers import PgPaperRepository
+from app.adapters.outbound.postgres.snapshot_bodies import SnapshotBodies
 
 _COLS = (
     "id, kind, original_name, source_url, content_hash, mime, size_bytes, title, summary, keywords, category_id, "
@@ -165,5 +166,6 @@ class PgDocumentVersionRepository:
             "INSERT INTO document_versions (document_id, version_no, snapshot, changed_by_kind, changed_by) "
             "SELECT %s, COALESCE(MAX(version_no), 0) + 1, %s::jsonb, %s, %s FROM document_versions "
             "WHERE document_id = %s RETURNING version_no",
-            (doc_id, json.dumps(snapshot, ensure_ascii=False), changed_by_kind, changed_by, doc_id)).fetchone()
+            (doc_id, json.dumps(SnapshotBodies(self._c).externalize(doc_id, snapshot), ensure_ascii=False), changed_by_kind,
+             changed_by, doc_id)).fetchone()
         return row[0]

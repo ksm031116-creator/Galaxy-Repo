@@ -18,6 +18,17 @@ def read_text(path: str) -> str:
     raise ConversionError("convert.encoding")
 
 
+def read_code(path: str, file_name: str) -> str:
+    from app.domain.code_files import code_to_markdown, decode_text
+
+    with open(path, "rb") as f:
+        raw = f.read()
+    try:
+        return code_to_markdown(file_name, decode_text(raw))
+    except ValueError as exc:
+        raise ConversionError("convert.encoding" if "encoding" in str(exc) else "convert.corrupt", str(exc)) from exc
+
+
 def read_pdf(path: str) -> tuple[str, str | None]:
     import pymupdf
     import pymupdf4llm

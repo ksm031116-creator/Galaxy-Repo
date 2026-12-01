@@ -432,13 +432,18 @@
   "fields": ["title", "body_markdown"],
   "added_lines": 2,
   "removed_lines": 1,
-  "has_original": true
+  "has_original": true,
+  "restore_version_no": 3,
+  "document_language": "python"
 }
 ```
 
-- `seq`는 그 자료 안에서의 순서(1부터, 오래된 것이 1). `version_no`는 그 변경 직전 모습을 담은 버전 번호이고 처음 넣은 변경(`created`)은 `null`이다. 되돌리기에는 `version_no`를 쓴다(`POST /api/documents/{id}/versions/{version_no}/restore`).
+- `seq`는 그 자료 안에서의 순서(1부터, 오래된 것이 1). `version_no`는 그 변경 직전 모습을 담은 버전 번호이고 처음 넣은 변경(`created`)은 `null`이다. `version_no`는 "이 변경 직전"의 버전이라 이 변경의 상태로 되돌리는 데는 쓸 수 없다.
+- `restore_version_no`: **이 변경 직후의 모습**을 담은 버전 번호(같은 자료의 다음 변경의 `version_no`). 가장 최근 변경(HEAD)은 `null`(지금 모습 그대로라 되돌릴 것이 없다). 화면은 `POST /api/documents/{id}/versions/{restore_version_no}/restore`를 부른다.
+- `document_language`: 코드·설정 파일에서 변환된 자료(그 변경 시점의 원본 파일 확장자 기준)의 언어 이름(예: `"python"`), 아니면 `null`.
 - `action`: `created` | `edited` | `analyzed` | `revision_uploaded` | `restored` | `reverted`
 - `fields`: `title` | `summary` | `keywords` | `category` | `body_markdown` | `original`
+- `GET /api/yggdrasil/log?category_id=`는 그 카테고리 아래 카테고리의 자료도 포함한다.
 - `added_lines`, `removed_lines`는 본문 기준이다. 본문이 안 바뀌었으면 둘 다 0이다.
 
 **Tree**
@@ -452,7 +457,7 @@
     {
       "category": { "id": 3, "name": "마케팅", "color_index": 2 },
       "documents": [
-        { "document": { "id": 12, "title": "브랜드 리뉴얼 사례 모음", "kind": "file", "category_path": ["마케팅", "브랜딩 사례"] }, "total_commits": 5, "commits": [ ] }
+        { "document": { "id": 12, "title": "브랜드 리뉴얼 사례 모음", "kind": "file", "language": null, "category_path": ["마케팅", "브랜딩 사례"] }, "total_commits": 5, "commits": [ ] }
       ]
     }
   ],
@@ -460,6 +465,7 @@
 }
 ```
 
+- 트리의 자료 `document`에는 `kind` 옆에 `language`(코드·설정 파일 자료의 언어 이름, 아니면 null)가 있다.
 - `branches`는 맨 위 카테고리별이다(아래 카테고리의 자료도 그 가지에 든다). "미분류"도 가지 하나다.
 - 자료 안의 `commits`는 오래된 것부터다. `limit_per_document`를 넘으면 최근 것만 주고 `total_commits`로 전체 수를 알린다.
 - `storage`는 아래 Storage와 같다.
@@ -476,7 +482,7 @@
     "comparable": true,
     "added": 2,
     "removed": 1,
-    "truncated": false,
+    "truncated": false, "old_total_lines": 20, "new_total_lines": 21,
     "hunks": [
       { "old_start": 10, "old_lines": 7, "new_start": 10, "new_lines": 8,
         "lines": [ { "op": " ", "old_no": 10, "new_no": 10, "text": "그대로인 줄" }, { "op": "-", "old_no": 11, "new_no": null, "text": "지워진 줄" }, { "op": "+", "old_no": null, "new_no": 11, "text": "더해진 줄" } ] }
@@ -486,6 +492,8 @@
 ```
 
 - `from`과 `to`는 Commit이다. 처음 넣은 변경의 차이는 `from`이 `null`이고 본문 전체가 더해진 줄로 온다.
+- `fields[]`의 값 모양: `title`·`summary`는 문자열 또는 null, `keywords`는 문자열 배열, `category`는 맨 위부터의 이름 배열(`["마케팅", "브랜딩 사례"]`, 미분류는 빈 배열), `original`은 `{ "name": "a.pdf", "size_bytes": 1234, "hash": "앞 12글자" }` 또는 null. `body_markdown`은 `fields`에 나오지 않는다(`body`가 그 변경이다).
+- `body.old_total_lines`, `body.new_total_lines`: 비교한 두 본문의 전체 줄 수(마지막 묶음 뒤에 접힌 줄 수를 알리는 데 쓴다). 글이 없으면 0.
 - `op`: `" "`(그대로) | `"-"`(지워짐) | `"+"`(더해짐). 그대로인 줄은 바뀐 곳 앞뒤 3줄만 온다.
 - 비교할 글이 없으면 `comparable`이 `false`이고 `hunks`는 빈 목록이다. 5,000줄을 넘으면 잘라서 주고 `truncated`가 `true`다.
 
