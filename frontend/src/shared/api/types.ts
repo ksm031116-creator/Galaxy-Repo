@@ -400,6 +400,10 @@ export interface YggTreeQuery {
   max_documents?: number;
   /** 그 카테고리와 아래의 자료만. 큰 가지는 그 카테고리의 바로 아래 카테고리들 */
   category_id?: number;
+  /** 이 카테고리들에 바로 든 자료만(아래 카테고리의 자료는 빼고, 최대 50개). 있으면 category_id 는 쓰지 않는다. branches 는 카테고리마다 하나(자기 자신) */
+  direct_category_ids?: number[];
+  /** direct_category_ids 와 함께: 카테고리마다 변경이 많은 순으로 이만큼(1~80, 기본 12) */
+  max_per_category?: number;
 }
 
 export interface YggLogQuery {

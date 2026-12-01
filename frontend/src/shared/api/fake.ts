@@ -1078,6 +1078,7 @@ export class FakeApi implements Api {
     this.record("getYggTree", query);
     const perDoc = Math.min(query.limit_per_document ?? 30, 100);
     const max = query.max_documents ?? 200;
+    if (query.direct_category_ids) return this.directTree(query.direct_category_ids, query.max_per_category ?? 12, perDoc);
     const anchor = query.category_id;
     if (anchor !== undefined && !this.categories.some((c) => c.id === anchor)) throw new ApiError(404, "category.not_found");
     const inside = anchor !== undefined ? this.descendantIds(anchor) : null;
@@ -1113,6 +1114,37 @@ export class FakeApi implements Api {
       branches: [...byTop.entries()].sort((a, b) => a[0] - b[0]).map(([, b]) => b),
       storage: this.storageNow(),
     };
+  }
+
+  /** 가지 화면: 그 카테고리들에 바로 든 자료만, 카테고리마다 변경이 많은 순으로 max 개(서버 약속과 같은 규칙) */
+  private directTree(ids: number[], maxPer: number, perDoc: number): YggTree {
+    const per = Math.max(1, Math.min(80, maxPer));
+    const want = [...new Set(ids.slice(0, 50))].sort((a, b) => a - b);
+    const count = (d: DocumentDetail) => this.commitLog.get(d.id)?.length ?? 0;
+    const lastOrder = (d: DocumentDetail) => this.commitLog.get(d.id)?.at(-1)?.order ?? 0;
+    let total = 0;
+    const branches: YggTreeBranch[] = [];
+    for (const id of want) {
+      const cat = this.categories.find((c) => c.id === id);
+      if (!cat) continue;
+      const inside = this.documents.filter((d) => !d.deleted_at && (d.category ?? this.refOf(1)).id === id);
+      total += inside.length;
+      if (!inside.length) continue;
+      const shown = [...inside].sort((a, b) => count(b) - count(a) || lastOrder(b) - lastOrder(a) || a.id - b.id).slice(0, per);
+      branches.push({
+        category: { id, name: cat.name, color_index: cat.color_index },
+        documents: shown.map((d) => {
+          const commits = this.commitLog.get(d.id) ?? [];
+          const ref = d.category ?? this.refOf(1);
+          return {
+            document: { id: d.id, title: d.title, kind: d.kind, language: languageOfName(this.originalAt(commits, commits.length - 1)?.name), category_path: ref.path.map((p) => p.name) },
+            total_commits: commits.length,
+            commits: commits.slice(-perDoc).map((c) => this.commitView(d, c)),
+          };
+        }),
+      });
+    }
+    return { generated_at: new Date().toISOString(), total_documents: total, shown_documents: branches.reduce((n, b) => n + b.documents.length, 0), branches, storage: this.storageNow() };
   }
 
   async getYggLog(query: YggLogQuery = {}): Promise<YggLog> {

@@ -115,7 +115,22 @@ function build(documents: number, shape: DemoShape) {
     const branches = [...byCat.values()].sort((a, b) => a.category.id - b.category.id);
     return { generated_at: new Date(Date.UTC(2026, 10, 30)).toISOString(), total_documents: inside.length, shown_documents: inside.length, branches, storage };
   };
-  return { cats, docs, treeFor, storage };
+  /** 가지 화면: 그 카테고리들에 바로 든 자료만, 카테고리마다 변경이 많은 순으로 per 개 */
+  const directFor = (ids: number[], per: number): YggTree => {
+    const want = [...new Set(ids.slice(0, 50))].sort((a, b) => a - b);
+    let total = 0;
+    const branches: YggTree["branches"] = [];
+    for (const id of want) {
+      const cat = cats.find((c) => c.id === id);
+      const inside = docs.filter((d) => d.chain[d.chain.length - 1].id === id);
+      total += inside.length;
+      if (!cat || !inside.length) continue;
+      const shown = [...inside].sort((a, b) => b.doc.total_commits - a.doc.total_commits || a.doc.document.id - b.doc.document.id).slice(0, Math.max(1, Math.min(80, per)));
+      branches.push({ category: { id, name: cat.name, color_index: cat.color_index }, documents: shown.map((d) => d.doc) });
+    }
+    return { generated_at: new Date(Date.UTC(2026, 10, 30)).toISOString(), total_documents: total, shown_documents: branches.reduce((n, b) => n + b.documents.length, 0), branches, storage };
+  };
+  return { cats, docs, treeFor, directFor, storage };
 }
 
 export function createDemoTree(documents: number, shape: DemoShape = {}): YggTree {
@@ -127,7 +142,7 @@ export function createDemoMethods(
   documents: number,
   shape: DemoShape = typeof window === "undefined" ? {} : parseDemoShape(window.location.search),
 ): Pick<Api, "getYggOverview" | "getYggTree" | "getYggLog" | "getYggDiff" | "getYggStorage" | "restoreVersion" | "revisionOriginalUrl" | "listCategories"> {
-  const { cats, docs, treeFor, storage } = build(documents, shape);
+  const { cats, docs, treeFor, directFor, storage } = build(documents, shape);
   const all = docs.flatMap((d) => d.doc.commits).sort((a, b) => b.at.localeCompare(a.at) || b.seq - a.seq);
   const known = (categoryId: number) => {
     if (!cats.some((c) => c.id === categoryId)) throw new ApiError(404, "category.not_found");
@@ -142,6 +157,7 @@ export function createDemoMethods(
       }),
     }),
     getYggTree: async (q = {}) => {
+      if (q.direct_category_ids) return directFor(q.direct_category_ids, q.max_per_category ?? 12);
       if (q.category_id !== undefined) known(q.category_id);
       return treeFor(q.category_id);
     },
