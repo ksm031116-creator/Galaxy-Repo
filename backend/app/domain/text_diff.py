@@ -41,8 +41,10 @@ def count_changes(old: str, new: str) -> tuple[int, int]:
 def body_diff(old: str | None, new: str | None, *, first: bool = False) -> dict:
     """old/new 가 None 이면 비교할 글이 없는 것이다. 처음 넣은 변경(first)은 old 가 없어도 전체가 더해진 줄로 온다."""
     if new is None or (old is None and not first):
-        return {"comparable": False, "added": 0, "removed": 0, "truncated": False, "hunks": []}
+        return {"comparable": False, "added": 0, "removed": 0, "truncated": False, "old_total_lines": 0,
+                "new_total_lines": 0, "hunks": []}
     a, b, truncated = _prepare(old or "", new)
+    old_total, new_total = len(split_lines(old or "")), len(split_lines(new))
     matcher = SequenceMatcher(None, a, b, autojunk=False)
     added = removed = 0
     for tag, i1, i2, j1, j2 in matcher.get_opcodes():
@@ -65,4 +67,5 @@ def body_diff(old: str | None, new: str | None, *, first: bool = False) -> dict:
         new_start = group[0][3] + (1 if new_lines else 0)
         hunks.append({"old_start": old_start, "old_lines": old_lines, "new_start": new_start,
                       "new_lines": new_lines, "lines": lines})
-    return {"comparable": True, "added": added, "removed": removed, "truncated": truncated, "hunks": hunks}
+    return {"comparable": True, "added": added, "removed": removed, "truncated": truncated,
+            "old_total_lines": old_total, "new_total_lines": new_total, "hunks": hunks}

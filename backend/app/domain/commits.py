@@ -15,6 +15,7 @@ import hashlib
 import json
 from datetime import datetime, timezone
 
+from app.domain.code_files import language_for
 from app.domain.text_diff import count_changes, split_lines
 
 ID_LENGTH = 7
@@ -148,6 +149,8 @@ def build_commits(doc: dict, versions: list[dict], audit: list[dict]) -> list[di
         commits.append({
             "id": full_ids[k][:length], "document_id": doc["id"], "document_title": doc.get("title"), "seq": k + 1,
             "is_head": k == len(states) - 1, **view,
+            "restore_version_no": versions[k]["version_no"] if k < len(versions) else None,
+            "document_language": language_for((original or {}).get("original_name")) if doc.get("kind") in ("file", "paper") else None,
             "has_original": doc.get("kind") in ("file", "paper") and original is not None,
             "state": state,
         })

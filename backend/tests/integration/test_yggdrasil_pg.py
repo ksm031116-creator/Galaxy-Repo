@@ -267,6 +267,15 @@ def test_end_to_end_code_file_history(ygg):
     # 첫 버전은 AI 정리 직전 모습이라 본문이 없다: 되돌려도 제목·요약·핵심 단어·카테고리만 돌아온다
     assert items[-1]["fields"] == ["title", "summary", "keywords", "category"] and items[-1]["added_lines"] == 0
 
+    # 되돌릴 버전 번호와 언어 (계약 보충)
+    assert [x["restore_version_no"] for x in items] == [1, 2, 3, 4, 5, None]
+    assert all(x["document_language"] == "python" for x in items)
+    for x in items[:-1]:  # 각 변경의 restore_version_no 는 실제로 있는 버전이다
+        assert c.get(f"/api/documents/{doc}/versions/{x['restore_version_no']}", headers=GET).status_code == 200
+    tree_doc = [d for b in c.get("/api/yggdrasil/tree", headers=GET).json()["branches"] for d in b["documents"]
+                if d["document"]["id"] == doc][0]
+    assert tree_doc["document"]["language"] == "python"
+
     # 차이
     d_first = c.get("/api/yggdrasil/diff", params={"document_id": doc, "to": items[0]["id"]}, headers=GET).json()
     assert d_first["from"] is None and d_first["body"]["removed"] == 0 and d_first["body"]["added"] >= 4

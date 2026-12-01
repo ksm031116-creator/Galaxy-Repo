@@ -68,7 +68,8 @@ def test_first_commit_diffs_against_nothing():
 def test_no_text_is_not_comparable():
     for old, new in ((None, "x"), ("x", None), (None, None)):
         d = body_diff(old, new)
-        assert d == {"comparable": False, "added": 0, "removed": 0, "truncated": False, "hunks": []}
+        assert d == {"comparable": False, "added": 0, "removed": 0, "truncated": False, "old_total_lines": 0,
+                     "new_total_lines": 0, "hunks": []}
     assert body_diff(None, None, first=True)["comparable"] is False
 
 
@@ -100,3 +101,11 @@ def test_count_changes_matches_diff():
     new = DOC.replace("10번째", "열").replace("11번째", "열하나") + "추가\n"
     d = body_diff(DOC, new)
     assert count_changes(DOC, new) == (d["added"], d["removed"]) == (3, 2)
+
+
+def test_total_line_counts_allow_folding_the_rest():
+    new = DOC.replace("10번째", "열")
+    d = body_diff(DOC, new)
+    assert d["old_total_lines"] == d["new_total_lines"] == 20
+    assert body_diff(None, "가\n나\n", first=True)["old_total_lines"] == 0
+    assert body_diff(None, "가\n나\n", first=True)["new_total_lines"] == 2

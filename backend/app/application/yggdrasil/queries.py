@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from app.application.documents.views import iso
 from app.application.errors import AppError
 from app.application.objects.store import ObjectStoreService
+from app.domain.code_files import language_for
 from app.domain.commits import build_commits
 from app.domain.text_diff import body_diff
 
@@ -77,7 +78,9 @@ class YggdrasilQueries:
             commits = histories[doc["id"]]
             branch["documents"].append({
                 "document": {"id": doc["id"], "title": doc.get("title") or doc.get("original_name"),
-                             "kind": doc["kind"], "category_path": path},
+                             "kind": doc["kind"],
+                             "language": language_for(doc.get("original_name")) if doc["kind"] in ("file", "paper") else None,
+                             "category_path": path},
                 "total_commits": len(commits), "commits": [public(c) for c in commits[-per_doc:]]})
         ordered = sorted(branches.values(), key=lambda b: (b["category"]["id"] is None, b["category"]["id"] or 0))
         return {"generated_at": iso(self._clock()), "total_documents": total, "shown_documents": len(docs),
@@ -107,11 +110,12 @@ class YggdrasilQueries:
             target = find_commit(commits, to)
             before = find_commit(commits, from_) if from_ else (commits[target["seq"] - 2] if target["seq"] > 1 else None)
             names = {}
+            uncategorized = uow.versions_read.uncategorized_id()
             for c in (before, target):
                 cid = c["state"]["category_id"] if c else None
                 if cid is not None and cid not in names:
                     info = uow.versions_read.category_info(cid)
-                    names[cid] = " > ".join(p["name"] for p in info["path"]) if info else None
+                    names[cid] = [] if (info is None or cid == uncategorized) else [p["name"] for p in info["path"]]
         old, new = (before["state"] if before else None), target["state"]
         fields = []
         for name, key in (("title", "title"), ("summary", "summary"), ("keywords", "keywords"),
@@ -119,7 +123,7 @@ class YggdrasilQueries:
             b, a = (old[key] if old else None), new[key]
             if old is not None and b != a:
                 if name == "category":
-                    b, a = names.get(b), names.get(a)
+                    b, a = names.get(b, []), names.get(a, [])
                 fields.append({"field": name, "before": b, "after": a})
         if old is not None and (old["original"] or {}).get("content_hash") != (new["original"] or {}).get("content_hash"):
             fields.append({"field": "original", "before": _brief(old["original"]), "after": _brief(new["original"])})
@@ -140,4 +144,5 @@ class YggdrasilQueries:
 def _brief(original: dict | None) -> dict | None:
     if original is None:
         return None
-    return {"name": original.get("original_name"), "size_bytes": original.get("size_bytes")}
+    return {"name": original.get("original_name"), "size_bytes": original.get("size_bytes"),
+            "hash": (original.get("content_hash") or "")[:12]}

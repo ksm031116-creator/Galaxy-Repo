@@ -132,3 +132,19 @@ def test_commit_without_marker_timestamps_is_stable_for_naive_datetimes():
     versions = [dict(ver(1, snap(), 5), created_at=naive)]
     commits = build_commits(doc(created_at=datetime(2026, 12, 1, 1, 0, 0)), versions, [CREATED])
     assert commits[1]["at"] == "2026-12-01T01:05:00Z" and commits[0]["at"] == "2026-12-01T01:00:00Z"
+
+
+def test_restore_version_no_is_the_next_commits_version_no_and_null_for_head():
+    versions = [ver(1, snap(), 1), ver(2, snap(title="x"), 2)]
+    commits = build_commits(doc(), versions, [CREATED])
+    assert [c["restore_version_no"] for c in commits] == [1, 2, None]
+    assert [c["restore_version_no"] for c in build_commits(doc(), [], [CREATED])] == [None]
+
+
+def test_document_language_from_the_original_name_at_that_commit():
+    old_original = {"content_hash": "h0", "original_name": "old.js", "mime": None, "size_bytes": 3}
+    versions = [ver(1, snap(original=old_original), 5)]
+    commits = build_commits(doc(), versions, [CREATED, entry("document.revision_uploaded", 5)])
+    assert [c["document_language"] for c in commits] == ["javascript", "python"]
+    assert build_commits(doc(kind="memo", content_hash=None), [], [CREATED])[0]["document_language"] is None
+    assert build_commits(doc(original_name="a.pdf"), [], [CREATED])[0]["document_language"] is None

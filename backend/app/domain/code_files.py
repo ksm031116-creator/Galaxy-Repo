@@ -20,6 +20,10 @@ def extension(file_name: str) -> str:
     return file_name.rpartition(".")[2].lower() if "." in file_name else ""
 
 
+def language_for(file_name: str | None) -> str | None:
+    return LANGUAGES.get(extension(file_name or ""))
+
+
 def is_code_file(file_name: str) -> bool:
     return extension(file_name) in LANGUAGES
 

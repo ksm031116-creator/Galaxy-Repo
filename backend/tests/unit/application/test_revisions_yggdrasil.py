@@ -61,6 +61,9 @@ class _Tree:
 
 
 class _VersionsRead:
+    def uncategorized_id(self):
+        return 1
+
     def category_info(self, cid):
         return {"id": cid, "name": "브랜드", "path": [{"id": cid, "name": "브랜드"}]}
 
@@ -83,6 +86,11 @@ class _StampedAudit:
 
     def append(self, **kw):
         self.s.audit.append({**kw, "at": self.s.clock})
+
+
+class _DescTree:
+    def descendants(self, cid):
+        return {7: [7, 2]}.get(cid, [cid])
 
 
 class Uow(FakeUow):
@@ -250,6 +258,47 @@ def test_diff_of_an_edit_shows_field_and_line_changes(env):
     assert ("-", "print(1)") in ops and ("+", "print(2)") in ops and d["body"]["added"] == 1
 
 
+def test_diff_field_value_types_and_total_lines(env):
+    store, blobs, docs, revisions, versions, q, i, advance = env
+    advance()
+    cur = docs.get(i)
+    docs.patch(ACTOR, i, {"row_version": cur["row_version"], "summary": "새 요약", "keywords": ["a", "b"],
+                          "category_id": 1, "body_markdown": "```python\nprint(1)\n```\nmore\n"})
+    advance()
+    revise(env, b"print(9)\n", "z.py")
+    log = q.log(document_id=i)["items"]
+    d = q.diff(i, log[1]["id"])  # 고치기
+    by = {f["field"]: f for f in d["fields"]}
+    assert by["summary"] == {"field": "summary", "before": "요약", "after": "새 요약"}
+    assert by["keywords"]["before"] == ["x"] and by["keywords"]["after"] == ["a", "b"]
+    assert by["category"]["before"] == ["브랜드"] and by["category"]["after"] == []  # 미분류는 빈 배열
+    assert "body_markdown" not in by and d["body"]["old_total_lines"] == 3 and d["body"]["new_total_lines"] == 4
+    r = q.diff(i, log[0]["id"])  # 새 버전 올리기
+    o = {f["field"]: f for f in r["fields"]}["original"]
+    assert o["before"]["name"] == "a.py" and o["after"]["name"] == "z.py"
+    assert len(o["after"]["hash"]) == 12 and set(o["after"]) == {"name", "size_bytes", "hash"}
+
+
+def test_restore_version_no_and_language_in_log_and_tree(env):
+    store, blobs, docs, revisions, versions, q, i, advance = env
+    advance()
+    cur = docs.get(i)
+    docs.patch(ACTOR, i, {"row_version": cur["row_version"], "title": "새"})
+    items = list(reversed(q.log(document_id=i)["items"]))
+    assert [c["restore_version_no"] for c in items] == [1, None]
+    assert all(c["document_language"] == "python" for c in items)
+    t = q.tree()
+    assert t["branches"][0]["documents"][0]["document"]["language"] == "python"
+    assert t["branches"][0]["documents"][0]["commits"][0]["restore_version_no"] == 1
+
+
+def test_log_category_filter_includes_descendants(env):
+    store, blobs, docs, revisions, versions, q, i, advance = env
+    q._uow = lambda: _DescUow(store)
+    assert len(q.log(category_id=7)["items"]) == 1  # 7 의 아래 카테고리 2 에 든 자료
+    assert q.log(category_id=8)["items"] == []
+
+
 def test_diff_of_first_commit_is_all_added_and_unknown_commit_is_404(env):
     store, blobs, docs, revisions, versions, q, i, advance = env
     first = q.log(document_id=i)["items"][0]
@@ -295,7 +344,7 @@ def test_tree_groups_by_top_category_and_limits_commits(env):
     doc = branch["documents"][0]
     assert doc["total_commits"] == 6 and [c["seq"] for c in doc["commits"]] == [4, 5, 6]
     assert doc["commits"][-1]["is_head"] and "state" not in doc["commits"][0]
-    assert doc["document"] == {"id": i, "title": "제목4", "kind": "file", "category_path": ["브랜드"]}
+    assert doc["document"] == {"id": i, "title": "제목4", "kind": "file", "language": "python", "category_path": ["브랜드"]}
     assert t["storage"]["originals"]["files"] == 1
 
 
@@ -323,3 +372,9 @@ def test_ids_match_the_pure_rule(env):
     doc = uow.documents.get(i)
     expected = [c["id"] for c in build_commits(doc, uow.yggdrasil.versions_for([i])[i], uow.yggdrasil.audit_for([i]))]
     assert [c["id"] for c in reversed(q.log(document_id=i)["items"])] == expected
+
+
+class _DescUow(Uow):
+    def __init__(self, store):
+        super().__init__(store)
+        self.category_tree = _DescTree()
