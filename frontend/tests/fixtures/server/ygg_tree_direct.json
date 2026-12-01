@@ -1,0 +1,522 @@
+{
+  "generated_at": "2026-12-01T09:00:00Z",
+  "total_documents": 6,
+  "shown_documents": 4,
+  "branches": [
+    {
+      "category": {
+        "id": 1,
+        "name": "미분류",
+        "color_index": 0
+      },
+      "documents": [
+        {
+          "document": {
+            "id": 1,
+            "title": "내가 고친 제목",
+            "kind": "file",
+            "language": null,
+            "category_path": [
+              "미분류"
+            ]
+          },
+          "total_commits": 6,
+          "commits": [
+            {
+              "id": "46ae737",
+              "document_id": 1,
+              "document_title": "내가 고친 제목",
+              "seq": 1,
+              "is_head": false,
+              "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
+              "actor": {
+                "kind": "user",
+                "login_id": "owner"
+              },
+              "action": "created",
+              "fields": [],
+              "version_no": null,
+              "added_lines": 7,
+              "removed_lines": 0,
+              "restore_version_no": 1,
+              "document_language": null,
+              "has_original": true
+            },
+            {
+              "id": "0af741b",
+              "document_id": 1,
+              "document_title": "내가 고친 제목",
+              "seq": 2,
+              "is_head": false,
+              "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
+              "actor": {
+                "kind": "ai",
+                "login_id": "owner"
+              },
+              "action": "analyzed",
+              "fields": [
+                "title",
+                "summary",
+                "keywords",
+                "category"
+              ],
+              "version_no": 1,
+              "added_lines": 0,
+              "removed_lines": 0,
+              "restore_version_no": 2,
+              "document_language": null,
+              "has_original": true
+            },
+            {
+              "id": "448e475",
+              "document_id": 1,
+              "document_title": "내가 고친 제목",
+              "seq": 3,
+              "is_head": false,
+              "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
+              "actor": {
+                "kind": "user",
+                "login_id": "owner"
+              },
+              "action": "edited",
+              "fields": [
+                "title",
+                "body_markdown"
+              ],
+              "version_no": 2,
+              "added_lines": 4,
+              "removed_lines": 4,
+              "restore_version_no": 3,
+              "document_language": null,
+              "has_original": true
+            },
+            {
+              "id": "4536d08",
+              "document_id": 1,
+              "document_title": "내가 고친 제목",
+              "seq": 4,
+              "is_head": false,
+              "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
+              "actor": {
+                "kind": "user",
+                "login_id": "owner"
+              },
+              "action": "restored",
+              "fields": [
+                "title",
+                "summary",
+                "keywords",
+                "category",
+                "body_markdown"
+              ],
+              "version_no": 3,
+              "added_lines": 4,
+              "removed_lines": 4,
+              "restore_version_no": 4,
+              "document_language": null,
+              "has_original": true
+            },
+            {
+              "id": "0c5819b",
+              "document_id": 1,
+              "document_title": "내가 고친 제목",
+              "seq": 5,
+              "is_head": false,
+              "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
+              "actor": {
+                "kind": "user",
+                "login_id": "owner"
+              },
+              "action": "restored",
+              "fields": [
+                "title",
+                "summary",
+                "keywords",
+                "body_markdown"
+              ],
+              "version_no": 4,
+              "added_lines": 4,
+              "removed_lines": 4,
+              "restore_version_no": 5,
+              "document_language": null,
+              "has_original": true
+            },
+            {
+              "id": "f2dc543",
+              "document_id": 1,
+              "document_title": "내가 고친 제목",
+              "seq": 6,
+              "is_head": true,
+              "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
+              "actor": {
+                "kind": "user",
+                "login_id": "owner"
+              },
+              "action": "reverted",
+              "fields": [
+                "summary",
+                "keywords"
+              ],
+              "version_no": 5,
+              "added_lines": 0,
+              "removed_lines": 0,
+              "restore_version_no": null,
+              "document_language": null,
+              "has_original": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": {
+        "id": 3,
+        "name": "요리",
+        "color_index": 1
+      },
+      "documents": [
+        {
+          "document": {
+            "id": 2,
+            "title": "통밀빵 굽는 법",
+            "kind": "file",
+            "language": null,
+            "category_path": [
+              "요리"
+            ]
+          },
+          "total_commits": 2,
+          "commits": [
+            {
+              "id": "27bcee7",
+              "document_id": 2,
+              "document_title": "통밀빵 굽는 법",
+              "seq": 1,
+              "is_head": false,
+              "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
+              "actor": {
+                "kind": "user",
+                "login_id": "owner"
+              },
+              "action": "created",
+              "fields": [],
+              "version_no": null,
+              "added_lines": 3,
+              "removed_lines": 0,
+              "restore_version_no": 1,
+              "document_language": null,
+              "has_original": true
+            },
+            {
+              "id": "1463e41",
+              "document_id": 2,
+              "document_title": "통밀빵 굽는 법",
+              "seq": 2,
+              "is_head": true,
+              "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
+              "actor": {
+                "kind": "ai",
+                "login_id": "owner"
+              },
+              "action": "analyzed",
+              "fields": [
+                "title",
+                "summary",
+                "keywords",
+                "category"
+              ],
+              "version_no": 1,
+              "added_lines": 0,
+              "removed_lines": 0,
+              "restore_version_no": null,
+              "document_language": null,
+              "has_original": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": {
+        "id": 6,
+        "name": "운영체제",
+        "color_index": 3
+      },
+      "documents": [
+        {
+          "document": {
+            "id": 3,
+            "title": "교착 상태와 해결",
+            "kind": "file",
+            "language": null,
+            "category_path": [
+              "컴퓨터",
+              "운영체제"
+            ]
+          },
+          "total_commits": 4,
+          "commits": [
+            {
+              "id": "fef252f",
+              "document_id": 3,
+              "document_title": "교착 상태와 해결",
+              "seq": 1,
+              "is_head": false,
+              "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
+              "actor": {
+                "kind": "user",
+                "login_id": "owner"
+              },
+              "action": "created",
+              "fields": [],
+              "version_no": null,
+              "added_lines": 3,
+              "removed_lines": 0,
+              "restore_version_no": 1,
+              "document_language": null,
+              "has_original": true
+            },
+            {
+              "id": "4bd1265",
+              "document_id": 3,
+              "document_title": "교착 상태와 해결",
+              "seq": 2,
+              "is_head": false,
+              "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
+              "actor": {
+                "kind": "ai",
+                "login_id": "owner"
+              },
+              "action": "analyzed",
+              "fields": [
+                "title",
+                "summary",
+                "keywords",
+                "category"
+              ],
+              "version_no": 1,
+              "added_lines": 0,
+              "removed_lines": 0,
+              "restore_version_no": 2,
+              "document_language": null,
+              "has_original": true
+            },
+            {
+              "id": "4443d1c",
+              "document_id": 3,
+              "document_title": "교착 상태와 해결",
+              "seq": 3,
+              "is_head": false,
+              "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
+              "actor": {
+                "kind": "ai",
+                "login_id": "owner"
+              },
+              "action": "analyzed",
+              "fields": [],
+              "version_no": 2,
+              "added_lines": 0,
+              "removed_lines": 0,
+              "restore_version_no": 3,
+              "document_language": null,
+              "has_original": true
+            },
+            {
+              "id": "b0a04a1",
+              "document_id": 3,
+              "document_title": "교착 상태와 해결",
+              "seq": 4,
+              "is_head": true,
+              "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
+              "actor": {
+                "kind": "ai",
+                "login_id": "owner"
+              },
+              "action": "analyzed",
+              "fields": [],
+              "version_no": 3,
+              "added_lines": 0,
+              "removed_lines": 0,
+              "restore_version_no": null,
+              "document_language": null,
+              "has_original": true
+            }
+          ]
+        },
+        {
+          "document": {
+            "id": 7,
+            "title": "인사 함수",
+            "kind": "file",
+            "language": "python",
+            "category_path": [
+              "컴퓨터",
+              "운영체제"
+            ]
+          },
+          "total_commits": 5,
+          "commits": [
+            {
+              "id": "55a3ec6",
+              "document_id": 7,
+              "document_title": "인사 함수",
+              "seq": 1,
+              "is_head": false,
+              "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
+              "actor": {
+                "kind": "user",
+                "login_id": "owner"
+              },
+              "action": "created",
+              "fields": [],
+              "version_no": null,
+              "added_lines": 5,
+              "removed_lines": 0,
+              "restore_version_no": 1,
+              "document_language": "python",
+              "has_original": true
+            },
+            {
+              "id": "41a1600",
+              "document_id": 7,
+              "document_title": "인사 함수",
+              "seq": 2,
+              "is_head": false,
+              "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
+              "actor": {
+                "kind": "ai",
+                "login_id": "owner"
+              },
+              "action": "analyzed",
+              "fields": [
+                "title",
+                "summary",
+                "keywords",
+                "category"
+              ],
+              "version_no": 1,
+              "added_lines": 0,
+              "removed_lines": 0,
+              "restore_version_no": 2,
+              "document_language": "python",
+              "has_original": true
+            },
+            {
+              "id": "67a51c8",
+              "document_id": 7,
+              "document_title": "인사 함수",
+              "seq": 3,
+              "is_head": false,
+              "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
+              "actor": {
+                "kind": "user",
+                "login_id": "owner"
+              },
+              "action": "edited",
+              "fields": [
+                "title",
+                "body_markdown"
+              ],
+              "version_no": 2,
+              "added_lines": 1,
+              "removed_lines": 1,
+              "restore_version_no": 3,
+              "document_language": "python",
+              "has_original": true
+            },
+            {
+              "id": "e88d406",
+              "document_id": 7,
+              "document_title": "인사 함수",
+              "seq": 4,
+              "is_head": false,
+              "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
+              "actor": {
+                "kind": "user",
+                "login_id": "owner"
+              },
+              "action": "revision_uploaded",
+              "fields": [
+                "body_markdown",
+                "original"
+              ],
+              "version_no": 3,
+              "added_lines": 3,
+              "removed_lines": 2,
+              "restore_version_no": 4,
+              "document_language": "python",
+              "has_original": true
+            },
+            {
+              "id": "a4e57d6",
+              "document_id": 7,
+              "document_title": "인사 함수",
+              "seq": 5,
+              "is_head": true,
+              "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
+              "actor": {
+                "kind": "ai",
+                "login_id": "owner"
+              },
+              "action": "analyzed",
+              "fields": [],
+              "version_no": 4,
+              "added_lines": 0,
+              "removed_lines": 0,
+              "restore_version_no": null,
+              "document_language": "python",
+              "has_original": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "storage": {
+    "objects": 4,
+    "full_objects": 3,
+    "delta_objects": 1,
+    "raw_bytes": 1003,
+    "stored_bytes": 406,
+    "deduplicated": 2,
+    "saved_ratio": 0.595,
+    "originals": {
+      "files": 6,
+      "bytes": 1675
+    }
+  }
+}
