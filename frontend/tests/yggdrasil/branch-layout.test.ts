@@ -177,6 +177,35 @@ describe("layoutBranch: 마지막 단계(곁가지 없이 큰 마디)", () => {
       expectClean(l);
     }
   });
+
+  it("잔가지 길이·마디 자리는 가장 큰 seq 가 아니라 보여 주는 변경 수로: seq 가 1~200 으로 흩어져도 크기가 같다", () => {
+    const { scene, tree } = world([], 80, [1, 30]);
+    // 서버는 자료마다 최근 것만 준다: 같은 개수를 seq 만 뒤로 밀어(자료마다 0~170) 앞에 변경이 더 있는 것처럼.
+    // 무게(전체 변경 수)는 두 경우 같게 두고 seq 만 다르게 한다
+    const shift = (move: boolean): YggTree => ({
+      ...tree,
+      branches: tree.branches.map((b) => ({
+        ...b,
+        documents: b.documents.map((d) => {
+          const off = Math.floor(hash01(d.document.id, 3) * 171);
+          return { ...d, total_commits: d.total_commits + off, commits: d.commits.map((c) => ({ ...c, seq: c.seq + (move ? off : 0) })) };
+        }),
+      })),
+    });
+    const shifted = shift(true);
+    const base = layoutBranch(scene, shift(false));
+    const t0 = performance.now();
+    const far = layoutBranch(scene, shifted);
+    const ms = performance.now() - t0;
+    expect(far.bounds).toEqual(base.bounds);
+    for (const b of far.branches) {
+      // 보이는 첫 변경이 잔가지의 첫 자리, 앞에 더 있으면 흐리게
+      const ref = base.branches.find((x) => x.documentId === b.documentId)!;
+      expect(b.nodes.map((n) => [n.x, n.y])).toEqual(ref.nodes.map((n) => [n.x, n.y]));
+      expect(b.faded).toBe(b.nodes[0].commit.seq > 1);
+    }
+    expect(ms).toBeLessThan(2000);
+  });
 });
 
 describe("방향: 앞 화면에서 이어진다", () => {
