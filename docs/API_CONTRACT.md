@@ -73,7 +73,7 @@
 
 | 요청 | 설명 | 응답 |
 |---|---|---|
-| `POST /api/documents/files` | 파일 여러 개 올리기. 폼 필드 이름은 `files` | 200 `{ "items": [UploadResult] }` (파일마다 결과가 따로 온다) |
+| `POST /api/documents/files` | 파일 여러 개 올리기. 폼 필드 이름은 `files`. 선택 폼 항목 `authored_at`, `note`, `analyze`(아래 "가져온 이력", 소유자만) | 200 `{ "items": [UploadResult] }` (파일마다 결과가 따로 온다) / 400 `request.invalid` / 403 `auth.forbidden` |
 | `POST /api/documents/url` | 기사 주소 넣기. `{ "url": "https://..." }` | 201 `{ "document": DocumentSummary }` / 400 `url.invalid`, `url.blocked` |
 | `POST /api/documents/memo` | 메모 넣기. `{ "title": "선택", "text": "내용" }` | 201 `{ "document": DocumentSummary }` / 400 `memo.empty` |
 | `GET /api/documents` | 목록(최근 것부터). 쿼리 `category_id`, `status`, `kind`, `limit`(기본 50, 최대 200), `cursor` | 200 `{ "items": [DocumentSummary], "next_cursor": "..." 또는 null, "total": 132 }` |
@@ -417,8 +417,20 @@
 | `GET /api/yggdrasil/log` | 변경 목록(최근 것부터). 쿼리 `document_id`, `category_id`, `actor`(`user`·`ai`·`system`), `limit`(기본 50), `cursor` | 200 `{ "items": [Commit], "next_cursor": null }` |
 | `GET /api/yggdrasil/diff` | 두 변경 사이의 차이. 쿼리 `document_id`, `to`(커밋 번호), `from`(생략하면 `to`의 바로 앞) | 200 Diff / 404 `commit.not_found` |
 | `GET /api/yggdrasil/storage` | 저장 공간 | 200 Storage |
-| `POST /api/documents/{id}/revisions` | 고친 파일을 새 버전으로 올리기. 폼 필드 `file` | 200 DocumentDetail / 409 `revision.unchanged` / 409 `document.duplicate`(다른 자료와 내용이 같음) / 413 `upload.too_large` |
+| `POST /api/documents/{id}/revisions` | 고친 파일을 새 버전으로 올리기. 폼 필드 `file`. 선택 폼 항목 `authored_at`, `note`, `analyze`(아래 "가져온 이력", 소유자만) | 200 DocumentDetail / 400 `request.invalid` / 403 `auth.forbidden` / 409 `revision.unchanged` / 409 `document.duplicate`(다른 자료와 내용이 같음) / 413 `upload.too_large` |
 | `GET /api/documents/{id}/revisions/{commit_id}/original` | 그 변경 시점의 원본 파일 | 파일 / 404 `commit.not_found`, `revision.no_original` |
+
+**가져온 이력 (FR114)**: 위 두 올리기 요청에 더하는 선택 폼 항목. **셋 중 하나라도 주면 소유자만** 쓸 수 있다(팀원은 403 `auth.forbidden`). 빈 값은 주지 않은 것으로 본다.
+
+| 항목 | 뜻 |
+|---|---|
+| `authored_at` | 그 변경이 원래 일어난 때. ISO 8601이고 시간대가 있어야 한다(예 `2026-08-15T19:10:00+09:00`, `...Z`). 형식 오류이거나 지금 + 5분보다 뒤면 400 `request.invalid` |
+| `note` | 그 변경의 메모. 제어 문자를 빼고 앞뒤 공백을 자른 뒤 200자까지. 넘으면 400 `request.invalid` |
+| `analyze` | `"false"`면 변환·색인까지만 하고 AI 정리를 넣지 않는다(상태 `done`, 요약·분류는 그대로). 생략하거나 `"true"`면 지금처럼. 다른 값은 400 `request.invalid` |
+
+- `files` 요청에 주면 함께 올린 모든 파일에 똑같이 적용한다. 이미 있는 자료(`duplicate`·`in_trash`)에는 표시를 만들지 않는다.
+- 변경 로그(감사 기록)의 시각은 항상 실제 시각이다. `document.created`·`document.revision_uploaded`의 `detail`에 `authored_at`·`note`가 함께 남는다.
+- `analyze=false`로 끝난 자료는 `POST /api/documents/{id}/reanalyze`로 나중에 정리할 수 있다.
 
 **Commit**
 
@@ -431,6 +443,8 @@
   "version_no": 2,
   "is_head": false,
   "at": "2026-12-01T01:23:45Z",
+  "recorded_at": null,
+  "note": null,
   "actor": { "kind": "user", "login_id": "owner" },
   "action": "edited",
   "fields": ["title", "body_markdown"],
@@ -447,6 +461,8 @@
 - `document_language`: 코드·설정 파일에서 변환된 자료(그 변경 시점의 원본 파일 확장자 기준)의 언어 이름(예: `"python"`), 아니면 `null`.
 - `action`: `created` | `edited` | `analyzed` | `revision_uploaded` | `restored` | `reverted`
 - `fields`: `title` | `summary` | `keywords` | `category` | `body_markdown` | `original`
+- `note`: 가져온 이력에서 붙인 메모(없으면 `null`). `recorded_at`: `at`을 원래 시각(`authored_at`)으로 바꿔 보여 준 변경에만 **실제로 넣은 시각**이고, 아니면 `null`. 표시에 `authored_at`이 있으면 `at`은 그 시각이다(UTC로 바꿔 초까지). 변경 번호(`id`)에는 시각과 메모가 들어가지 않는다.
+- 한 자료 안의 순서(`seq`)는 넣은 순서 그대로다. 변경 목록은 `at` 기준 최근 것부터이고, 같은 `at`이면 자료 번호·`seq`가 큰 것부터다. `cursor`는 마지막 줄의 (`at`, 자료 번호, `seq`)를 가리키므로 원래 시각으로 끼어드는 변경이 있어도 페이지 사이에 빠지거나 겹치는 줄이 없다.
 - `GET /api/yggdrasil/log?category_id=`는 그 카테고리 아래 카테고리의 자료도 포함한다.
 - `added_lines`, `removed_lines`는 본문 기준이다. 본문이 안 바뀌었으면 둘 다 0이다.
 
