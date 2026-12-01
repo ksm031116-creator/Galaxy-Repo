@@ -507,8 +507,12 @@ export function layoutTree(tree: YggTree): TreeLayout {
     byOwner.set(l.owner, list);
   }
   const trunkChain = chainOf(byOwner.get(root)!);
-  const trunk = [{ x: 0, y: TRUNK_BELOW }, ...trunkChain.path];
-  const trunkWidths = [trunkChain.widths[0], ...trunkChain.widths];
+  // 화면 아래 밖에서 들어오는 부분은 아래로 갈수록 넓어진다(밑동 플레어, 맨 아래 1.9배): 막대가 아니라 줄기처럼 보이게
+  const flare = [TRUNK_BELOW, 320, 160, 70].map((y) => ({ x: 0, y }));
+  const flareW = flare.map((p) => trunkChain.widths[0] * (1 + 0.9 * Math.pow(p.y / TRUNK_BELOW, 0.8)));
+  const trunk = [...flare, ...trunkChain.path];
+  // 구간 i 는 끝 꼭짓점 i 의 굵기로 그린다. 원가지 밑동(0,0)까지의 구간은 그 바로 아래 굵기를 이어 받는다
+  const trunkWidths = [flareW[0], ...flareW.slice(1), trunkChain.widths[0], ...trunkChain.widths.slice(1)];
 
   const boughs: LaidBough[] = [];
   const limbs: LaidLimb[] = [];

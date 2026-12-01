@@ -9,9 +9,10 @@ import { codeOf, errorKey } from "../shared/api/errors";
 import { httpApi } from "../shared/api/http";
 import { useLoad } from "../shared/hooks";
 import type { Api, Commit } from "../shared/api/types";
-import { categoryOptions } from "./core/categoryOptions";
+import { categoryOptions, topColorIndex } from "./core/categoryOptions";
 import { createDemoMethods } from "./core/demo";
 import { layoutTree } from "./core/layout";
+import { ICE_COLORS } from "./core/overviewTree";
 import { treeQuery } from "./core/treeQuery";
 import { DiffPanel } from "./ui/DiffPanel";
 import { Legend } from "./ui/Legend";
@@ -77,6 +78,11 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
     setParams(p, { replace: true });
   };
   const layout = useMemo(() => (tree.data ? layoutTree(tree.data) : null), [tree.data]);
+  // 확대 화면의 가지 색: 첫 화면에서 그 가지(고른 카테고리의 맨 위 조상)가 받은 얼음빛 색
+  const tint = useMemo(() => {
+    const idx = topColorIndex(categoryList.data?.items ?? [], categoryId);
+    return idx === null ? undefined : ICE_COLORS[((idx % ICE_COLORS.length) + ICE_COLORS.length) % ICE_COLORS.length];
+  }, [categoryList.data, categoryId]);
 
   // ---- 목록(페이지 단위) ----
   const [items, setItems] = useState<Commit[]>([]);
@@ -236,6 +242,7 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
                 reducedMotion={reduced}
                 onFps={demo ? setFps : undefined}
                 onEnterCategory={(id) => enter(id)}
+                tint={tint}
               />
             )}
             <Legend />

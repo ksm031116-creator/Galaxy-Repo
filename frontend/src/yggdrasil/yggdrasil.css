@@ -16,6 +16,9 @@
 .ygg-canvas:active { cursor: grabbing; }
 .ygg-label { position: absolute; transform: translate(-50%, -100%); padding: 1px 6px; font-size: 12px; font-weight: 600; color: #e9fbff; text-shadow: 0 0 8px #3aa0d8, 0 1px 2px #000; background: rgb(3 6 10 / 0.55); border-radius: 4px; pointer-events: none; white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
 /* 누를 수 있는 이름표(FR118): 그 카테고리로 들어간다 */
+/* 가지에서 떨어진 곁가지 이름표를 가지에 잇는 가는 선 */
+.ygg-label-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.ygg-label-lines line { stroke: rgb(190 240 255 / 0.55); stroke-width: 1; }
 .ygg-label.is-link { pointer-events: auto; cursor: zoom-in; border: 1px solid transparent; }
 .ygg-label.is-link:hover { border-color: rgb(160 220 255 / 0.45); background: rgb(3 6 10 / 0.8); }
 .ygg-label.is-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }

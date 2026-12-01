@@ -5,7 +5,7 @@ import { Button } from "../../components/ui/button";
 import type { Commit } from "../../shared/api/types";
 import { commitSentence } from "../core/commitText";
 import type { LaidBranch, Pt, TreeLayout } from "../core/layout";
-import { distToSegment, fitView, placeLabels, toWorld, zoomAt, type View } from "../core/view";
+import { distToSegment, fitView, placeBoughLabels, toWorld, zoomAt, type LabelSpot, type View } from "../core/view";
 import { drawFlow, drawHover, drawStatic, nodeWorldSize } from "./drawTree";
 
 export interface TreeCanvasProps {
@@ -21,14 +21,13 @@ export interface TreeCanvasProps {
   onFps?: (fps: number) => void;
   /** 큰 가지 이름표(카테고리)를 누르면 그 카테고리 안으로 들어간다(FR118) */
   onEnterCategory?: (categoryId: number) => void;
+  /** 가지 색(첫 화면에서 이 가지가 받은 얼음빛 색). 없으면 흰 얼음빛 */
+  tint?: [number, number, number];
 }
 
 type Hover = { kind: "node"; commit: Commit; x: number; y: number; at: Pt } | { kind: "branch"; branch: LaidBranch; x: number; y: number } | null;
 
 const DRAG_PX = 4;
-/** 이름표 한 칸의 크기(화면 px). 너비는 .ygg-label 의 최대 너비(넘으면 말줄임), 이 칸끼리 겹치지 않게 비켜 세운다 */
-const LABEL_W = 140;
-const LABEL_H = 22;
 
 export function findHit(layout: TreeLayout, view: View, screen: Pt): Hover {
   const w = toWorld(view, screen);
@@ -53,7 +52,7 @@ export function findHit(layout: TreeLayout, view: View, screen: Pt): Hover {
 }
 
 /** 나무 그림(2D 캔버스). 확대·이동은 이 안에서만 다뤄 화면 전체가 다시 그려지지 않게 한다. */
-export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit, onSelectDocument, reducedMotion, onFps, onEnterCategory }: TreeCanvasProps) {
+export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit, onSelectDocument, reducedMotion, onFps, onEnterCategory, tint }: TreeCanvasProps) {
   const { t } = useTranslation();
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -68,7 +67,7 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
   const [hover, setHover] = useState<Hover>(null);
   const [, setTick] = useState(0);
 
-  const state = useMemo(() => ({ selectedDoc, selectedCommit }), [selectedDoc, selectedCommit]);
+  const state = useMemo(() => ({ selectedDoc, selectedCommit, tint }), [selectedDoc, selectedCommit, tint]);
   const stateRef = useRef(state);
   stateRef.current = state;
   const layoutRef = useRef(layout);
@@ -244,6 +243,17 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
     else if (e.key === "0") reset();
   };
 
+  /** 나무 칸 위에 떠 있는 카드(범례·저장 공간)의 네모(캔버스 기준 화면 px). 이름표가 그 밑에 숨지 않게 한다 */
+  const cardRects = () => {
+    const host = wrap.current?.parentElement;
+    const c = canvas.current?.getBoundingClientRect();
+    if (!host || !c) return [];
+    return [...host.querySelectorAll<HTMLElement>(".ygg-legend, .ygg-storage")].map((el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left - c.left + r.width / 2, y: r.top - c.top + r.height / 2, w: r.width, h: r.height };
+    });
+  };
+
   const tip =
     hover?.kind === "node"
       ? `${hover.commit.document_title}: ${commitSentence(t, hover.commit)}${hover.commit.note ? ` · ${hover.commit.note}` : ""}`
@@ -276,14 +286,20 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
         onKeyDown={onKeyDown}
       />
       {(() => {
-        // 곁가지 이름표: 곁가지가 처음 갈라지는 곳. 화면에서 서로 겹치면 위로 비켜 선다
-        const v = view.current;
-        const at = placeLabels(
-          layout.boughs.map((b) => ({ x: b.tip.x * v.k + v.tx, y: b.tip.y * v.k + v.ty })),
-          LABEL_W,
-          LABEL_H,
+        // 곁가지 이름표: 자기 곁가지 옆(바깥쪽), 다른 이름표·마디·갈림을 피한 자리. 가지에서 멀면 가는 선으로 잇는다
+        const spots = placeBoughLabels(layout, view.current, cardRects());
+        return (
+          <>
+            <svg className="ygg-label-lines" aria-hidden>
+              {spots.map((s, i) =>
+                s.line ? <line key={layout.boughs[i].categoryId} x1={s.ax} y1={s.ay} x2={Math.max(s.x - s.w / 2, Math.min(s.ax, s.x + s.w / 2))} y2={Math.max(s.y - s.h / 2, Math.min(s.ay, s.y + s.h / 2))} /> : null,
+              )}
+            </svg>
+            {layout.boughs.map((b, i) => (
+              <BoughLabel key={b.categoryId} bough={b} at={spots[i]} onEnter={onEnterCategory} />
+            ))}
+          </>
         );
-        return layout.boughs.map((b, i) => <BoughLabel key={b.categoryId} bough={b} at={at[i]} onEnter={onEnterCategory} />);
       })()}
       {tip && hover && (
         <div role="tooltip" data-testid="ygg-tooltip" className="ygg-tip" style={{ left: hover.x + 14, top: hover.y + 14 }}>
@@ -307,13 +323,13 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
 }
 
 /** 곁가지의 카테고리 이름표(HTML 이라 글자가 또렷하다). 위치(화면 px)는 확대·이동에 따라 바뀐다. 누르면 그 카테고리로 들어간다. */
-function BoughLabel({ bough, at, onEnter }: { bough: TreeLayout["boughs"][number]; at: Pt; onEnter?: (categoryId: number) => void }) {
+function BoughLabel({ bough, at, onEnter }: { bough: TreeLayout["boughs"][number]; at: LabelSpot; onEnter?: (categoryId: number) => void }) {
   const { t } = useTranslation();
-  const x = at.x;
-  const y = at.y;
+  // .ygg-label 은 (left, top) 을 아래 가운데로 놓는다(translate -50%, -100%)
+  const style = { left: at.x, top: at.y + at.h / 2, maxWidth: at.w };
   if (!onEnter) {
     return (
-      <span className="ygg-label" data-testid="ygg-bough-label" title={bough.name} style={{ left: x, top: y - 10 }}>
+      <span className="ygg-label" data-testid="ygg-bough-label" title={bough.name} style={style}>
         {bough.name}
       </span>
     );
@@ -323,7 +339,7 @@ function BoughLabel({ bough, at, onEnter }: { bough: TreeLayout["boughs"][number
       type="button"
       className="ygg-label is-link"
       data-testid="ygg-bough-label"
-      style={{ left: x, top: y - 10 }}
+      style={style}
       aria-label={t("yggdrasil.tree.enterCategory", { name: bough.name })}
       title={t("yggdrasil.tree.enterCategory", { name: bough.name })}
       onClick={() => onEnter(bough.categoryId)}

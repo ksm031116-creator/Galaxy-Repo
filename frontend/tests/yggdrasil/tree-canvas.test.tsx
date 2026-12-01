@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ko from "../../src/locales/ko/common.json";
 import { layoutTree } from "../../src/yggdrasil/core/layout";
-import { fitView, placeLabels, toScreen } from "../../src/yggdrasil/core/view";
+import { fitView, placeBoughLabels } from "../../src/yggdrasil/core/view";
 import { TreeCanvas } from "../../src/yggdrasil/ui/TreeCanvas";
 import { tree } from "./helpers";
 
@@ -29,7 +29,7 @@ describe("TreeCanvas: 가지 확대 화면", () => {
     await userEvent.click(screen.getByRole("button", { name: ko.yggdrasil.tree.zoomIn }));
     rerender(<TreeCanvas layout={b} {...props} />);
     const v = fitView(b.bounds, W, H);
-    const want = placeLabels(b.boughs.map((x) => toScreen(v, x.tip)), 140, 22).map((p) => p.x);
+    const want = placeBoughLabels(b, v).map((p) => p.x);
     expect(labelLeft()).toHaveLength(3);
     labelLeft().forEach((x, i) => expect(x).toBeCloseTo(want[i], 6));
   });
@@ -41,7 +41,7 @@ describe("TreeCanvas: 가지 확대 화면", () => {
     const zoomed = labelLeft();
     const a2 = layoutTree(tree([{ id: 1, docs: [1, 2, 3], commits: 4 }, { id: 2, docs: [4, 5] }]));
     rerender(<TreeCanvas layout={a2} {...props} />);
-    const fit = placeLabels(a2.boughs.map((x) => toScreen(fitView(a2.bounds, W, H), x.tip)), 140, 22).map((p) => p.x);
+    const fit = placeBoughLabels(a2, fitView(a2.bounds, W, H)).map((p) => p.x);
     expect(labelLeft().some((x, i) => Math.abs(x - fit[i]) > 1)).toBe(true);
     expect(zoomed).toHaveLength(2);
   });

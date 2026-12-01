@@ -7,6 +7,8 @@ export interface DrawState {
   /** 선택된 자료(없으면 null). 있으면 그 가지만 밝고 나머지는 40% */
   selectedDoc: number | null;
   selectedCommit: string | null;
+  /** 가지 색(첫 화면에서 이 가지가 받은 얼음빛 색). 있으면 첫 화면처럼 "몸통색 + 밝은 속심" 두 겹에 빛 번짐 세 겹으로 그린다 */
+  tint?: [number, number, number];
 }
 
 const BG_EDGE = "#03060a";
@@ -145,9 +147,32 @@ export function drawStatic(ctx: CanvasRenderingContext2D, layout: TreeLayout, vi
   };
 
   // 원가지(화면 아래 밖에서 들어온다) -> 곁가지 -> 그 아래 가지. 뿌리와 바닥은 이 화면(확대한 가지)에 그리지 않는다.
-  taper(layout.trunk, layout.trunkWidths, 1);
-  for (const b of layout.boughs) taper(b.path, b.widths, 0.95);
-  for (const b of layout.limbs) taper(b.path, b.widths, 0.9);
+  const big: Array<{ path: Pt[]; widths: number[] }> = [{ path: layout.trunk, widths: layout.trunkWidths }, ...layout.boughs, ...layout.limbs];
+  if (state.tint) {
+    // 첫 화면(drawOverview)과 같은 질감: 번짐 세 겹(굵기 +18/+8/+3, 옅게) -> 몸통색 -> 밝은 속심(굵기 0.42)
+    const [r, g, b] = state.tint;
+    const col = (a: number) => `rgba(${r},${g},${b},${a})`;
+    const pass = (style: string, scale: number, extra: number) => {
+      ctx.strokeStyle = style;
+      for (const l of big)
+        for (let i = 1; i < l.path.length; i++) {
+          ctx.lineWidth = Math.max(0.6, l.widths[i] * scale + extra) * px;
+          ctx.beginPath();
+          ctx.moveTo(l.path[i - 1].x, l.path[i - 1].y);
+          ctx.lineTo(l.path[i].x, l.path[i].y);
+          ctx.stroke();
+        }
+    };
+    pass(col(0.04), 1, 18);
+    pass(col(0.09), 1, 8);
+    pass(col(0.2), 1, 3);
+    pass(col(0.97), 1, 0);
+    pass("rgba(244,253,255,0.9)", 0.42, 0);
+  } else {
+    taper(layout.trunk, layout.trunkWidths, 1);
+    for (const b of layout.boughs) taper(b.path, b.widths, 0.95);
+    for (const b of layout.limbs) taper(b.path, b.widths, 0.9);
+  }
 
   // 자료 가지: 선택이 있으면 나머지는 40%. 같은 밝기끼리 한 번에 그어 비용을 줄인다.
   const dimmed = state.selectedDoc !== null;

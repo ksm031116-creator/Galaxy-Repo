@@ -38,3 +38,16 @@ export function categoryOptions(items: Category[]): CategoryOption[] {
   walk(null, [], new Set());
   return out;
 }
+
+/** 고른 카테고리의 맨 위 조상의 color_index(첫 화면에서 그 가지가 받은 색). 모르는 카테고리이거나 고르지 않았으면 null */
+export function topColorIndex(items: Category[], categoryId: number | null): number | null {
+  const byId = new Map(items.map((c) => [c.id, c]));
+  let c = categoryId === null ? undefined : byId.get(categoryId);
+  if (!c) return null;
+  const seen = new Set<number>();
+  while (c.parent_id !== null && byId.has(c.parent_id) && !seen.has(c.id)) {
+    seen.add(c.id);
+    c = byId.get(c.parent_id)!;
+  }
+  return c.color_index;
+}
