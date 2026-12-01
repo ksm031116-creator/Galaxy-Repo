@@ -85,6 +85,21 @@ describe("Yggdrasil Diff: 뒤로·앞으로 가기", () => {
   });
 });
 
+describe("Yggdrasil Diff: 키보드로 들어가기", () => {
+  it("가지 버튼에서 Enter 로 들어가면 포커스가 길 표시의 지금 위치로 옮겨 간다", async () => {
+    motion(false);
+    const { api } = await seed();
+    renderPage(api);
+    const btn = await screen.findByRole("button", { name: enterName("숲") });
+    btn.focus();
+    await userEvent.keyboard("{Enter}");
+    await screen.findByTestId("ygg-canvas");
+    const trail = screen.getByRole("navigation", { name: ko.categoryTrail.label });
+    await waitFor(() => expect(document.activeElement).toBe(trail.querySelector('[aria-current="page"]')));
+    expect(document.activeElement).toHaveTextContent("숲");
+  });
+});
+
 describe("Yggdrasil Diff 첫 화면: 쓰지 않는 배치를 계산하지 않는다", () => {
   it("첫 화면에서는 나무 자료가 와도 layoutTree 를 돌리지 않는다", async () => {
     const { api } = await seed();
