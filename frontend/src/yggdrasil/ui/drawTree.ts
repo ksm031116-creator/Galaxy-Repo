@@ -63,7 +63,7 @@ function sprite(kind: NodeKind): HTMLCanvasElement | null {
 /** 배율이 이보다 작으면(전체 보기 등) 빛 무늬 대신 또렷한 점으로 마디를 그린다. 빛 번짐끼리 붙어 마디가 뭉개 보이지 않게 한다. */
 export const CRISP_BELOW = 0.6;
 
-function drawCrispNodes(g: Ctx, branches: LaidBranch[], k: number, selectedDoc: number | null) {
+function drawCrispNodes(g: Ctx, branches: LaidBranch[], k: number, selectedDoc: number | null, minR: number) {
   const groups: Array<{ alpha: number; list: LaidBranch[] }> =
     selectedDoc === null
       ? [{ alpha: 1, list: branches }]
@@ -79,7 +79,7 @@ function drawCrispNodes(g: Ctx, branches: LaidBranch[], k: number, selectedDoc: 
         for (const n of b.nodes) {
           const st = nodeStyle(n.commit);
           if (st.kind !== kind) continue;
-          const r = nodeScreenPx(st.size * (b.small ? 0.8 : 1), k) / 2 / k;
+          const r = Math.max(minR, nodeScreenPx(st.size * (b.small ? 0.8 : 1), k) / 2) / k;
           if (kind === "ai") {
             g.moveTo(n.x, n.y - r * 1.2);
             g.lineTo(n.x + r * 1.2, n.y);
@@ -201,6 +201,46 @@ function drawPill(g: Ctx, a: BranchLabel, col: (a: number) => string, hot: boole
   }
 }
 
+/** 화면 글자가 이보다 작아지지 않는다(px) */
+export const LABEL_MIN_PX = 11;
+
+export interface LabelSpot {
+  label: BranchLabel;
+  /** 화면 px(왼쪽 위) */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** 화면 배율(계산 좌표의 이름표 크기 × k × 이 값) */
+  s: number;
+  /** 자리가 없어 숨김(마우스를 올리거나 버튼에 포커스가 가면 보인다) */
+  hidden: boolean;
+}
+
+/**
+ * 이름표의 화면 자리. 글자가 화면에서 LABEL_MIN_PX 보다 작아지면 그만큼 키우고(가운데 기준), 그래서 겹치면
+ * 변경이 많은 곁가지부터 놓고 못 놓은 것은 숨긴다(첫 화면과 같은 규칙). 작은 가지 이름은 곁가지 이름 다음에 놓는다.
+ */
+export function screenLabels(L: BranchLayout, view: View): LabelSpot[] {
+  const k = view.k;
+  const count = (a: BranchLabel) => Number(a.count.replace(/,/g, "")) || 0;
+  const order = [...L.labels].sort((a, b) => (a.kind === "mini" ? 1 : 0) - (b.kind === "mini" ? 1 : 0) || count(b) - count(a) || a.categoryId - b.categoryId || a.x - b.x);
+  const placed: LabelSpot[] = [];
+  const out: LabelSpot[] = [];
+  for (const a of order) {
+    const f = a.font * k; // 화면 글자 크기
+    const s = f < LABEL_MIN_PX ? LABEL_MIN_PX / f : 1;
+    const c = toScreen(view, { x: a.x + a.w / 2, y: a.y + a.h / 2 });
+    const w = a.w * k * s;
+    const h = a.h * k * s;
+    const spot: LabelSpot = { label: a, x: c.x - w / 2, y: c.y - h / 2, w, h, s, hidden: false };
+    spot.hidden = placed.some((b) => spot.x < b.x + b.w + 2 && b.x < spot.x + w + 2 && spot.y < b.y + b.h + 2 && b.y < spot.y + h + 2);
+    if (!spot.hidden) placed.push(spot);
+    out.push(spot);
+  }
+  return out;
+}
+
 /** 움직이지 않는 부분 전체. 확대·선택이 바뀔 때만 다시 그린다. */
 export function drawStatic(g: Ctx, L: BranchLayout, view: View, w: number, h: number, dpr: number, state: DrawState) {
   drawBackground(g, w, h, dpr);
@@ -302,8 +342,9 @@ export function drawStatic(g: Ctx, L: BranchLayout, view: View, w: number, h: nu
     g.fill();
   }
 
-  // 마디
-  if (k < CRISP_BELOW) drawCrispNodes(g, L.branches, k, state.selectedDoc);
+  // 마디. 마지막 단계에 자료가 적으면 화면에서 반지름 4px 이상(빛 무늬의 점은 무늬 지름의 9/64)
+  const minR = L.final && L.branches.length <= 12 ? 4 : 0;
+  if (k < CRISP_BELOW) drawCrispNodes(g, L.branches, k, state.selectedDoc, minR);
   else
     for (const br of L.branches) {
       g.globalAlpha = dimmed && br.documentId !== state.selectedDoc ? 0.4 : 1;
@@ -311,7 +352,7 @@ export function drawStatic(g: Ctx, L: BranchLayout, view: View, w: number, h: nu
         const st = nodeStyle(n.commit);
         const img = sprite(st.kind);
         if (!img) continue;
-        const size = nodeWorldSize(st.size * (br.small ? 2.6 : 3.2), k);
+        const size = Math.max(nodeWorldSize(st.size * (br.small ? 2.6 : 3.2), k), (minR * 64) / 9 / k);
         g.drawImage(img, n.x - size / 2, n.y - size / 2, size, size);
       }
     }
@@ -346,8 +387,6 @@ export function drawStatic(g: Ctx, L: BranchLayout, view: View, w: number, h: nu
     }
   }
 
-  for (const a of L.labels) drawPill(g, a, col, a.kind !== "mini" && state.hotCategory === a.categoryId, state.font);
-
   // 선택한 마디의 고리
   if (state.selectedCommit) {
     for (const br of L.branches) {
@@ -360,6 +399,15 @@ export function drawStatic(g: Ctx, L: BranchLayout, view: View, w: number, h: nu
       g.stroke();
       break;
     }
+  }
+
+  // 이름표: 화면 좌표로(글자 11px 아래로 줄이지 않는다). 숨긴 이름표는 그 곁가지에 마우스를 올리거나 포커스가 가면 보인다
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  for (const sp of screenLabels(L, view)) {
+    const hot = sp.label.kind !== "mini" && state.hotCategory === sp.label.categoryId;
+    if (sp.hidden && !hot) continue;
+    const m = view.k * sp.s;
+    drawPill(g, { ...sp.label, x: sp.x, y: sp.y, w: sp.w, h: sp.h, font: sp.label.font * m, nameW: sp.label.nameW * m }, col, hot, state.font);
   }
 
   // 마지막 단계: 자료 제목 이름표(화면 글자 크기). 서로·마디와 겹치지 않는 만큼만, 나머지는 마우스를 올리면

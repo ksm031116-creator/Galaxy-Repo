@@ -47,6 +47,12 @@ const TWIG_STEP = 90;
 const TRUNK_BASE = 150;
 const TRUNK_BELOW = 700;
 const PUSH_STEP = 4;
+/** 갈림 사이 구간을 그릴 때 주는 완만한 굽이: 구간 길이의 BOW 배, 최대 BOW_MAX(px) */
+const BOW = 0.045;
+const BOW_MAX = 16;
+export const bowOf = (len: number) => Math.min(BOW_MAX, BOW * len);
+/** 굽이를 줄 구간의 검사 굵기 */
+const segCw = (w: number, x1: number, y1: number, x2: number, y2: number) => w + 2 * bowOf(Math.hypot(x2 - x1, y2 - y1));
 const PUSH_MAX = 9000;
 /** 구슬 둘레·이름표를 이어지는 줄기에서도 떼어 놓으려고 밀어 보는 한도 */
 const PUSH_SOFT = 700;
@@ -203,6 +209,8 @@ export interface PlanItem {
   wt: number;
   /** 가지(곁가지·묶음)면 크게, 자료 잔가지면 작게 꺾인다 */
   limb: boolean;
+  /** 이름 없는 묶음: 각도에 번호에서 정해지는 흔들림을 더 크게 준다(빗살처럼 같은 각도로 서지 않게) */
+  wild?: boolean;
 }
 interface PlanStep {
   /** 옆 가지 방향 */
@@ -227,7 +235,7 @@ export function planKids(items: PlanItem[], h0: number, lo: number, hi: number, 
       break;
     }
     rem -= c.wt;
-    const TH = (c.limb ? LIMB_ANGLE : TWIG_ANGLE) * DEG * (0.85 + 0.3 * hash01(c.uid * 7 + 1, 2));
+    const TH = (c.limb ? LIMB_ANGLE : TWIG_ANGLE) * DEG * (c.wild ? 0.6 + 0.8 * hash01(c.uid * 7 + 1, 2) : 0.85 + 0.3 * hash01(c.uid * 7 + 1, 2));
     const f = clamp(rem / Math.max(1e-9, c.wt + rem), 0.45, 0.92);
     const aLat = TH * f;
     const aLead = (TH - aLat) * 0.7; // 이어지는 가지는 조금만 꺾여 원가지가 들어온 방향(가로로 넓게)을 오래 지킨다
@@ -309,6 +317,8 @@ interface ShapeLim {
   x2: number;
   y2: number;
   w: number;
+  /** 겹침 검사에 쓰는 굵기: 그릴 때 더하는 굽이(bowOf)만큼 넓힌다 */
+  cw: number;
   owner: LimbSpec | OrbSpec;
   /** 가지 안의 순서: -1 밑동, 0.. 갈림마다, 1e6 끝(구슬 줄기·이름표 줄기) */
   k: number;
@@ -393,7 +403,7 @@ function flatT(sh: Shape): number[] {
 /** 가지 선분과 자리 막대(굵기 포함) */
 function flatL(sh: Shape): number[] {
   const out: number[] = [];
-  for (const l of sh.lim) out.push(l.x1, l.y1, l.x2, l.y2, l.w);
+  for (const l of sh.lim) out.push(l.x1, l.y1, l.x2, l.y2, l.cw);
   for (const l of sh.pad) out.push(l.x1, l.y1, l.x2, l.y2, l.w);
   return out;
 }
@@ -459,9 +469,9 @@ function collider(cT: number[], cL: number[], cP: number[], rT: number[], rL: nu
   const pair = (k: number, i: number, j: number, dx: number, dy: number): boolean => {
     if (k === 0) return near(cT[i], cT[i + 1], cT[i + 2], cT[i + 3], rT[j] + dx, rT[j + 1] + dy, rT[j + 2] + dx, rT[j + 3] + dy, gap);
     if (k === 1) return near(cT[i], cT[i + 1], cT[i + 2], cT[i + 3], rL[j] + dx, rL[j + 1] + dy, rL[j + 2] + dx, rL[j + 3] + dy, 8 + rL[j + 4] / 2);
-    if (k === 2) return near(cT[i], cT[i + 1], cT[i + 2], cT[i + 3], 0, 0, dx, dy, 5 + leadW / 2);
+    if (k === 2) return near(cT[i], cT[i + 1], cT[i + 2], cT[i + 3], 0, 0, dx, dy, 5 + leadW / 2 + bowOf(Math.hypot(dx, dy)));
     if (k === 3) return near(cL[i], cL[i + 1], cL[i + 2], cL[i + 3], rT[j] + dx, rT[j + 1] + dy, rT[j + 2] + dx, rT[j + 3] + dy, 8 + cL[i + 4] / 2);
-    if (k === 5) return near(cP[i], cP[i + 1], cP[i + 2], cP[i + 3], 0, 0, dx, dy, (cP[i + 4] + leadW) / 2 + 4);
+    if (k === 5) return near(cP[i], cP[i + 1], cP[i + 2], cP[i + 3], 0, 0, dx, dy, (cP[i + 4] + leadW) / 2 + 4 + bowOf(Math.hypot(dx, dy)));
     return near(cL[i], cL[i + 1], cL[i + 2], cL[i + 3], rL[j] + dx, rL[j + 1] + dy, rL[j + 2] + dx, rL[j + 3] + dy, (cL[i + 4] + rL[j + 4]) / 2 + 4);
   };
   const hit = (k: number, i: number, j: number) => {
@@ -531,14 +541,16 @@ function pill(cx: Ctx, categoryId: number, kind: BranchLabel["kind"], name: stri
   return { categoryId, kind, text, count, nameW, font: font * u, x: 0, y: 0, w: nameW + cw + 16 * u, h };
 }
 
-const padOf = (a: BranchLabel): Pad => ({ x1: a.x + a.h / 2, y1: a.y + a.h / 2, x2: a.x + a.w - a.h / 2, y2: a.y + a.h / 2, w: a.h + 2 });
+/** 이름표 네모를 덮는 자리 막대: 둥근 끝이 네모의 모서리까지 덮도록 굵기를 h·√2 로 */
+const padOf = (a: BranchLabel): Pad => ({ x1: a.x + a.h / 2, y1: a.y + a.h / 2, x2: a.x + a.w - a.h / 2, y2: a.y + a.h / 2, w: a.h * Math.SQRT2 + 2 });
 const boxHit = (a: BranchLabel, b: BranchLabel, m: number) => a.x < b.x + b.w + m && b.x < a.x + a.w + m && a.y < b.y + b.h + m && b.y < a.y + a.h + m;
 
 /** 아래가 더 있는 곁가지: 살짝 휘는 줄기 + 끝에 구슬, 구슬 둘레 작은 가지, 구슬 아래 바깥쪽에 이름표 */
-function buildOrb(o: OrbSpec, h: number, lo: number, hi: number, cx: Ctx): Shape {
+function buildOrb(o: OrbSpec, h: number, lo: number, hi: number, cx: Ctx, baseW: number): Shape {
   const sh = emptyShape();
-  const L = 70 + 34 * Math.log10(1 + o.commits);
-  const w0 = boughWidth(o.commits);
+  const L = (70 + 34 * Math.log10(1 + o.commits)) * (o.showNames ? 1.25 : 1);
+  const w0 = baseW;
+  const w1 = Math.max(1.6, 0.22 * w0);
   let x = 0;
   let y = 0;
   let hh = h;
@@ -546,17 +558,19 @@ function buildOrb(o: OrbSpec, h: number, lo: number, hi: number, cx: Ctx): Shape
   for (let i = 0; i < N; i++) {
     const nx = x + ux(hh) * (L / N);
     const ny = y + uy(hh) * (L / N);
-    sh.lim.push({ x1: x, y1: y, x2: nx, y2: ny, w: w0 + (1.6 - w0) * ((i + 1) / N), owner: o, k: i });
+    const w = w0 + (w1 - w0) * ((i + 1) / N);
+    sh.lim.push({ x1: x, y1: y, x2: nx, y2: ny, w, cw: w, owner: o, k: i });
     x = nx;
     y = ny;
     hh = clamp(hh * 0.93, lo, hi);
   }
-  const r = clamp(3.2 + 2.4 * Math.log10(1 + o.commits), 5, 12);
+  // 곁가지가 적으면(4개 이하, 이름 붙은 작은 가지) 구슬·작은 가지를 더 크게: 성긴 화면이 허전하지 않게
+  const r = clamp(3.2 + 2.4 * Math.log10(1 + o.commits), 5, 12) * (o.showNames ? 1.5 : 1);
   sh.orbs.push({ spec: o, x, y, r });
   const u = cx.unit;
   // 작은 가지: 구슬 위로 부채꼴(150°), 처지지 않게 ±MAX_HEADING 안
   const m = Math.min(9, o.grand.length);
-  const long = o.showNames ? 46 : 26;
+  const long = o.showNames ? 62 : 26;
   let reach = r * 2.6;
   const placed: BranchLabel[] = [];
   for (let i = 0; i < m; i++) {
@@ -570,6 +584,11 @@ function buildOrb(o: OrbSpec, h: number, lo: number, hi: number, cx: Ctx): Shape
       const s = ux(al);
       a.x = s < -0.3 ? e.x - 5 * u - a.w : s > 0.3 ? e.x + 5 * u : e.x - a.w / 2;
       a.y = s < -0.3 || s > 0.3 ? e.y - a.h / 2 - 3 * u : e.y - a.h - 5 * u;
+      // 자리가 없으면 작은 가지 끝 위쪽 가운데도 본다(작은 가지마다 이름을 다 붙이려고)
+      if (placed.some((b) => boxHit(a, b, 3))) {
+        a.x = e.x - a.w / 2;
+        a.y = e.y - a.h - 5 * u;
+      }
       if (!placed.some((b) => boxHit(a, b, 3))) placed.push(a);
     }
   }
@@ -585,12 +604,13 @@ function buildOrb(o: OrbSpec, h: number, lo: number, hi: number, cx: Ctx): Shape
 }
 
 /** 마지막 단계 곁가지의 끝: 짧은 끝줄기와 이름표 */
-function buildCap(c: CapSpec, h: number, cx: Ctx): Shape {
+function buildCap(c: CapSpec, h: number, cx: Ctx, baseW: number): Shape {
   const sh = emptyShape();
   const len = 22;
   const tx = ux(h) * len;
   const ty = uy(h) * len;
-  sh.lim.push({ x1: 0, y1: 0, x2: tx, y2: ty, w: 1.3, owner: c.owner, k: 1e6 });
+  const cw = Math.max(1, 0.5 * baseW);
+  sh.lim.push({ x1: 0, y1: 0, x2: tx, y2: ty, w: cw, cw, owner: c.owner, k: 1e6 });
   const a = pill(cx, c.owner.categoryId, "leaf", c.owner.name, fmt(c.owner.commits), 12);
   const u = cx.unit;
   const s = ux(h);
@@ -601,41 +621,53 @@ function buildCap(c: CapSpec, h: number, cx: Ctx): Shape {
   return sh;
 }
 
-function build(spec: Spec, h: number, lo: number, hi: number, cx: Ctx): Shape {
+/** baseW: 이 가지 밑동의 굵기(부모 가지가 정한다) */
+function build(spec: Spec, h: number, lo: number, hi: number, cx: Ctx, baseW: number): Shape {
   if (spec.kind === "leaf") return buildTwig(spec, h, lo, hi, cx);
-  if (spec.kind === "orb") return buildOrb(spec, h, lo, hi, cx);
-  if (spec.kind === "cap") return buildCap(spec, h, cx);
-  return buildLimb(spec, h, lo, hi, cx);
+  if (spec.kind === "orb") return buildOrb(spec, h, lo, hi, cx, baseW);
+  if (spec.kind === "cap") return buildCap(spec, h, cx, baseW);
+  return buildLimb(spec, h, lo, hi, cx, baseW);
 }
+
+/** 곁가지·묶음은 갈라지는 자리의 원가지 굵기의 이만큼에서 시작한다 */
+const KID_GIRTH = 0.47;
 
 function limbLineWidth(node: LimbSpec, wt: number): number {
   return node.role === "chunk" ? chunkWidth(wt) : boughWidth(wt);
 }
 
-function buildLimb(node: LimbSpec, h0: number, lo: number, hi: number, cx: Ctx): Shape {
+function buildLimb(node: LimbSpec, h0: number, lo: number, hi: number, cx: Ctx, baseW: number): Shape {
   const kids = node.kids;
+  // 굵기: 밑동 baseW 에서 남은 무게만큼 가늘어진다(꼴은 limbLineWidth, 크기는 baseW 에 맞춘다)
+  const sc = baseW / limbLineWidth(node, node.wt);
+  const widthAt = (wt: number) => limbLineWidth(node, wt) * sc;
   const plan = planKids(
-    kids.map((c) => ({ uid: c.uid, wt: c.wt, limb: c.kind !== "leaf" })),
+    kids.map((c) => ({ uid: c.uid, wt: c.wt, limb: c.kind !== "leaf", wild: c.kind === "limb" && c.role === "chunk" })),
     h0,
     lo,
     hi,
     node.uid,
   );
+  // 마지막 단계에 자료가 적으면(12개 이하) 잔가지를 원가지를 따라 고르게: 원가지 길이를 가장 긴 잔가지에 맞추고
+  // 밑동 30% 지점부터 끝까지 같은 간격으로 단다(긴 맨가지 끝에 잔가지가 몰려 빗자루가 되지 않게)
+  const twigLen = (c: Spec): number => (c.kind === "leaf" ? NODE_START + (c.n - 1) * NODE_STEP : c.kind === "limb" ? Math.max(0, ...c.kids.map(twigLen)) : 0);
+  const even = node.role === "root" && !cx.small && node.docs <= 12 && kids.length > 1 ? (0.7 * 0.9 * Math.max(...kids.map(twigLen))) / (kids.length - 1) : 0;
+  let forks = 0;
   let rest: Shape | null = null;
   for (let k = kids.length - 1; k >= 0; k--) {
     const p = plan[k];
     const c = kids[k];
-    const child = build(c, p.ch, p.lo, p.hi, cx);
+    const child = build(c, p.ch, p.lo, p.hi, cx, KID_GIRTH * widthAt(p.wtAfter + c.wt));
     if (rest === null) {
       rest = child;
       continue;
     }
     const vx = ux(p.hn);
     const vy = uy(p.hn);
-    const w = limbLineWidth(node, p.wtAfter);
+    const w = widthAt(p.wtAfter);
     // 원가지에 긴 자료 잔가지가 바로 달리면(마지막 단계) 갈림 사이를 잔가지 길이에 맞춰 벌린다: 한 곳에서 빗자루처럼 뻗지 않게
     const longTwig = node.role === "root" && c.kind === "leaf" && !cx.small ? Math.min(150, 0.2 * (NODE_START + (c.n - 1) * NODE_STEP)) : 0;
-    const start = Math.max(longTwig, node.role === "root" ? MIN_FORK_TRUNK : c.kind === "leaf" ? MIN_FORK_TWIG : MIN_FORK_LIMB);
+    const start = Math.max(longTwig, even, node.role === "root" ? MIN_FORK_TRUNK : c.kind === "leaf" ? MIN_FORK_TWIG : MIN_FORK_LIMB);
     const childT = flatT(child);
     const childL = flatL(child);
     const restT = flatT(rest);
@@ -654,16 +686,17 @@ function buildLimb(node: LimbSpec, h0: number, lo: number, hi: number, cx: Ctx):
       const rest0 = collider(childT, childL, [], restT, restL, w, false, cx.gap);
       for (ell = start; ell < PUSH_MAX; ell += PUSH_STEP) if (!rest0(ell * vx, ell * vy)) break;
     }
+    forks += ell;
     translate(rest, ell * vx, ell * vy);
-    rest.lim.push({ x1: 0, y1: 0, x2: ell * vx, y2: ell * vy, w, owner: node, k });
+    rest.lim.push({ x1: 0, y1: 0, x2: ell * vx, y2: ell * vy, w, cw: node.role === "chunk" ? w : segCw(w, 0, 0, ell * vx, ell * vy), owner: node, k });
     merge(rest, child);
   }
   const shape = rest ?? emptyShape();
-  const base = node.role === "root" ? TRUNK_BASE : node.role === "bough" ? 34 + 6 * Math.sqrt(node.docs) : 16 + 4 * Math.sqrt(node.docs);
+  const base = node.role === "root" ? (even > 0 ? Math.max(TRUNK_BASE, (0.3 / 0.7) * forks) : TRUNK_BASE) : node.role === "bough" ? 34 + 6 * Math.sqrt(node.docs) : (16 + 4 * Math.sqrt(node.docs)) * (0.6 + 0.9 * hash01(node.uid, 31));
   const bx = ux(h0) * base;
   const by = uy(h0) * base;
   translate(shape, bx, by);
-  shape.lim.push({ x1: 0, y1: 0, x2: bx, y2: by, w: limbLineWidth(node, node.wt), owner: node, k: -1 });
+  shape.lim.push({ x1: 0, y1: 0, x2: bx, y2: by, w: baseW, cw: node.role === "chunk" ? baseW : segCw(baseW, 0, 0, bx, by), owner: node, k: -1 });
   return shape;
 }
 
@@ -675,6 +708,38 @@ function chainOf(segs: ShapeLim[]): { path: Pt[]; widths: number[] } {
   for (const g of s) {
     path.push({ x: g.x2, y: g.y2 });
     widths.push(g.w);
+  }
+  return { path, widths };
+}
+
+/**
+ * 꺾은선에 완만한 굽이를 준다: 구간마다 가운데가 옆으로 bowOf(길이)만큼 불룩한 호(좌우 번갈아). 꼭짓점(갈림 자리)은 그대로다.
+ * from 앞의 구간은 곧게 둔다(곁가지가 갈라지는 방향 그대로 나가게). 겹침 검사는 이 굽이만큼 넓힌 굵기로 했다(segCw).
+ */
+function bowed(c: { path: Pt[]; widths: number[] }, seed: number, from = 0): { path: Pt[]; widths: number[] } {
+  const path: Pt[] = [c.path[0]];
+  const widths: number[] = [c.widths[0]];
+  const N = 8;
+  for (let i = 0; i + 1 < c.path.length; i++) {
+    const a = c.path[i];
+    const b = c.path[i + 1];
+    const w0 = c.widths[i];
+    const w1 = c.widths[i + 1];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (i < from || len < 1) {
+      path.push(b);
+      widths.push(w1);
+      continue;
+    }
+    const amp = bowOf(len) * ((i + seed) % 2 ? 1 : -1);
+    const nx = -(b.y - a.y) / len;
+    const ny = (b.x - a.x) / len;
+    for (let j = 1; j <= N; j++) {
+      const t = j / N;
+      const o = amp * Math.sin(Math.PI * t);
+      path.push({ x: a.x + (b.x - a.x) * t + nx * o, y: a.y + (b.y - a.y) * t + ny * o });
+      widths.push(w0 + (w1 - w0) * t);
+    }
   }
   return { path, widths };
 }
@@ -715,6 +780,8 @@ export interface LayoutOptions {
   measure?: MeasureText;
   /** 이름표 크기 배율(1 = 계산 좌표 12px) */
   unit?: number;
+  /** 원가지 밑동 굵기(계산 좌표). 없으면 변경 수로 정한 굵기(boughWidth) */
+  girth?: number;
 }
 
 /**
@@ -744,7 +811,8 @@ export function layoutBranch(scene: SceneInput, tree: YggTree | null, opts: Layo
   for (const l of direct) l.wt = scene.directCommits > 0 && shownWt > 0 ? (scene.directCommits * l.wt) / shownWt : l.wt;
   const rootKids = [...boughSpecs, ...chunked(direct, scene.id)];
   const root: LimbSpec = { kind: "limb", role: "root", categoryId: scene.id, name: "", commits: 0, kids: rootKids, uid: catUid(scene.id), wt: rootKids.reduce((s, k) => s + k.wt, 0), docs: direct.length };
-  const shape = rootKids.length ? buildLimb(root, scene.heading, -LIM_LAT, LIM_LAT, cx) : { ...emptyShape(), lim: [{ x1: 0, y1: 0, x2: ux(scene.heading) * TRUNK_BASE, y2: uy(scene.heading) * TRUNK_BASE, w: boughWidth(1), owner: root, k: -1 }] };
+  const girth = opts.girth ?? boughWidth(root.wt);
+  const shape = rootKids.length ? buildLimb(root, scene.heading, -LIM_LAT, LIM_LAT, cx, girth) : { ...emptyShape(), lim: [{ x1: 0, y1: 0, x2: ux(scene.heading) * TRUNK_BASE, y2: uy(scene.heading) * TRUNK_BASE, w: girth, cw: girth, owner: root, k: -1 }] };
 
   const byOwner = new Map<LimbSpec | OrbSpec, ShapeLim[]>();
   for (const l of shape.lim) {
@@ -752,7 +820,7 @@ export function layoutBranch(scene: SceneInput, tree: YggTree | null, opts: Layo
     list.push(l);
     byOwner.set(l.owner, list);
   }
-  const trunkChain = chainOf(byOwner.get(root)!);
+  const trunkChain = bowed(chainOf(byOwner.get(root)!), scene.id);
   // 화면 아래 구석 밖에서 들어오는 부분: 들어오는 방향의 반대쪽으로 길게, 아래로 갈수록 넓게(맨 아래 1.9배)
   const back = [TRUNK_BELOW, 360, 170, 70];
   const flare = back.map((d) => ({ x: -ux(scene.heading) * d, y: -uy(scene.heading) * d }));
@@ -765,7 +833,7 @@ export function layoutBranch(scene: SceneInput, tree: YggTree | null, opts: Layo
   const limbs: LaidLimb[] = [];
   for (const [owner, segs] of byOwner) {
     if (owner === root) continue;
-    const { path, widths } = chainOf(segs);
+    const { path, widths } = owner.kind === "limb" && owner.role === "bough" ? bowed(chainOf(segs), owner.categoryId, 1) : chainOf(segs);
     if (owner.kind === "orb") {
       const o = shape.orbs.find((x) => x.spec === owner)!;
       boughs.push({ categoryId: owner.categoryId, name: owner.name, commits: owner.commits, kind: "orb", path, widths, heading: headings.get(owner.categoryId) ?? 0, orb: { x: o.x, y: o.y, r: o.r }, focus: { x: o.x, y: o.y } });
@@ -802,6 +870,8 @@ export function layoutBranch(scene: SceneInput, tree: YggTree | null, opts: Layo
     for (let i = 0; i < pads.length; i += 5) if (near(a.x, a.y, b.x, b.y, pads[i], pads[i + 1], pads[i + 2], pads[i + 3], pads[i + 4] / 2 + 3)) return false;
     return true;
   };
+  // 첫 화면 수관만큼 풍성하게: 가지 굵기에 맞춘 크기로 촘촘히, 잔가지에서 한 번 더 갈라진 잔가지와 빛점
+  const ds = Math.max(1, girth / 12);
   const sprout = (path: Pt[], seed: number, every: number, size: number) => {
     let total = 0;
     for (let i = 1; i < path.length; i++) total += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
@@ -816,12 +886,27 @@ export function layoutBranch(scene: SceneInput, tree: YggTree | null, opts: Layo
       const e = { x: p.x + ux(al) * len, y: p.y + uy(al) * len - len * 0.12 };
       const start = { x: p.x + ux(al) * 4, y: p.y + uy(al) * 4 };
       if (!free(start, e)) continue;
-      deco.push({ p, c: { x: p.x + ux(al) * len * 0.5, y: p.y + uy(al) * len * 0.5 }, e, w: size > 20 ? 1.1 : 0.8, a: size > 20 ? 0.45 : 0.34 });
-      dots.push({ x: e.x, y: e.y, r: 0.7 + 0.8 * hash01(seed + i, 14), a: 0.45 + 0.5 * hash01(seed + i, 15) });
+      const big = size > 26 * ds;
+      deco.push({ p, c: { x: p.x + ux(al) * len * 0.5, y: p.y + uy(al) * len * 0.5 }, e, w: (big ? 1.1 : 0.8) * Math.sqrt(ds), a: big ? 0.45 : 0.36 });
+      dots.push({ x: e.x, y: e.y, r: (0.7 + 0.8 * hash01(seed + i, 14)) * Math.sqrt(ds), a: 0.45 + 0.5 * hash01(seed + i, 15) });
+      // 한 번 더 갈라진 잔가지(가운데쯤에서 바깥으로)
+      const m = { x: p.x + ux(al) * len * 0.55, y: p.y + uy(al) * len * 0.55 - len * 0.05 };
+      const al2 = clamp(al + (i % 2 ? 1 : -1) * (28 + 20 * hash01(seed + i, 20)) * DEG, -LIM_LAT, LIM_LAT);
+      const len2 = len * (0.45 + 0.2 * hash01(seed + i, 21));
+      const e2 = { x: m.x + ux(al2) * len2, y: m.y + uy(al2) * len2 - len2 * 0.1 };
+      if (free(m, e2)) {
+        deco.push({ p: m, c: { x: m.x + ux(al2) * len2 * 0.5, y: m.y + uy(al2) * len2 * 0.5 }, e: e2, w: 0.7 * Math.sqrt(ds), a: 0.32 });
+        dots.push({ x: e2.x, y: e2.y, r: (0.5 + 0.7 * hash01(seed + i, 22)) * Math.sqrt(ds), a: 0.35 + 0.5 * hash01(seed + i, 23) });
+      }
+      for (let j = 0; j < 2; j++) {
+        const t = hash01(seed + i * 7 + j, 24) * Math.PI * 2;
+        const rr = (6 + 14 * hash01(seed + i * 7 + j, 25)) * ds;
+        dots.push({ x: e.x + Math.cos(t) * rr, y: e.y + Math.sin(t) * rr * 0.8, r: (0.4 + 0.6 * hash01(seed + i * 7 + j, 26)) * Math.sqrt(ds), a: 0.25 + 0.4 * hash01(seed + i * 7 + j, 27) });
+      }
     }
   };
-  sprout(trunkChain.path, catUid(scene.id), final ? 70 : 46, 30);
-  for (const b of boughs) sprout(b.path, catUid(b.categoryId), 30, 20);
+  sprout(trunkChain.path, catUid(scene.id), (final ? 40 : 22) * ds, 38 * ds);
+  for (const b of boughs) sprout(b.path, catUid(b.categoryId), 16 * ds, 24 * ds);
   for (const o of shape.orbs)
     for (let i = 0; i < 12; i++) {
       const a = hash01(o.spec.uid + i, 16) * Math.PI * 2;

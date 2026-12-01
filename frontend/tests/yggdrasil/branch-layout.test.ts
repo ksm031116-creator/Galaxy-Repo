@@ -6,6 +6,7 @@ import { hash01, layoutBranch, SMALL_STEP, type BranchLayout, type Pt } from "..
 import { createDemoMethods } from "../../src/yggdrasil/core/demo";
 import { topAngles } from "../../src/yggdrasil/core/overviewTree";
 import { fitView, toScreen, toWorld, zoomAt } from "../../src/yggdrasil/core/view";
+import { LABEL_MIN_PX, screenLabels } from "../../src/yggdrasil/ui/drawTree";
 import { doc } from "./helpers";
 
 type KidSpec = { docs: number; commits?: [number, number]; sub?: number };
@@ -120,9 +121,12 @@ describe("layoutBranch: 곁가지 모양", () => {
     ["곁가지 13개", Array.from({ length: 13 }, (_, i) => (i % 3 === 0 ? { docs: 2, sub: 3 } : { docs: 1 + (i % 5) }))],
   ] as Array<[string, KidSpec[]]>)("%s: 겹침·처짐 없음", (_name, kids) => {
     const { scene, tree } = world(kids, 2);
-    const l = layoutBranch(scene, tree);
-    expectClean(l);
-    expect(l.boughs).toHaveLength(kids.length);
+    // 화면은 원가지를 굵게(girth), 이름표를 크게(unit) 다시 놓기도 한다: 그때도
+    for (const opts of [{}, { girth: 40, unit: 2 }, { girth: 70, unit: 3 }]) {
+      const l = layoutBranch(scene, tree, opts);
+      expectClean(l);
+      expect(l.boughs).toHaveLength(kids.length);
+    }
   });
 
   it("구슬은 더 들어갈 곳이 있는 곁가지에만, 마디는 마지막 단계 곁가지와 X 에 바로 든 자료에만", () => {
@@ -164,12 +168,14 @@ describe("layoutBranch: 마지막 단계(곁가지 없이 큰 마디)", () => {
     const { scene, tree } = world([], n, [1, 40]);
     expect(scene.final).toBe(true);
     expect(sceneQuery(scene)).toEqual({ direct_category_ids: [1], max_per_category: 80 });
-    const l = layoutBranch(scene, tree);
-    expect(l.final).toBe(true);
-    expect(l.boughs).toEqual([]);
-    expect(l.branches).toHaveLength(n);
-    expect(l.branches.every((b) => !b.small)).toBe(true);
-    expectClean(l);
+    for (const opts of [{}, { girth: 60, unit: 2.5 }]) {
+      const l = layoutBranch(scene, tree, opts);
+      expect(l.final).toBe(true);
+      expect(l.boughs).toEqual([]);
+      expect(l.branches).toHaveLength(n);
+      expect(l.branches.every((b) => !b.small)).toBe(true);
+      expectClean(l);
+    }
   });
 });
 
@@ -281,5 +287,28 @@ describe("view math", () => {
     expect(toWorld(z, { x: 100, y: 50 })).toEqual({ x: 100, y: 50 });
     expect(zoomAt(v, 1000, 0, 0).k).toBeLessThanOrEqual(8);
     expect(zoomAt(v, 0.0001, 0, 0).k).toBeGreaterThanOrEqual(0.15);
+  });
+});
+
+describe("이름표의 화면 자리", () => {
+  it("작게 볼 때도 글자는 화면에서 11px 아래로 줄지 않고, 자리가 모자라면 변경이 적은 것부터 숨긴다", () => {
+    const { scene, tree } = world(Array.from({ length: 13 }, (_, i) => (i % 3 === 0 ? { docs: 2, sub: 3 } : { docs: 1 + (i % 5) })), 2);
+    const l = layoutBranch(scene, tree);
+    for (const k of [0.15, 0.3, 1]) {
+      const spots = screenLabels(l, { k, tx: 0, ty: 0 });
+      expect(spots).toHaveLength(l.labels.length);
+      const shown = spots.filter((s) => !s.hidden);
+      expect(shown.length).toBeGreaterThan(0);
+      for (const s of shown) expect(s.label.font * k * s.s).toBeGreaterThanOrEqual(LABEL_MIN_PX - 1e-9);
+      for (let i = 0; i < shown.length; i++)
+        for (let j = i + 1; j < shown.length; j++) {
+          const a = shown[i];
+          const b = shown[j];
+          expect(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h).toBe(false);
+        }
+      // 가장 변경이 많은 곁가지의 이름표는 언제나 보인다
+      const top = [...l.labels].filter((a) => a.kind !== "mini").sort((a, b) => Number(b.count.replace(/,/g, "")) - Number(a.count.replace(/,/g, "")))[0];
+      expect(spots.find((s) => s.label === top)!.hidden).toBe(false);
+    }
   });
 });
