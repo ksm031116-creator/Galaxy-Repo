@@ -633,7 +633,9 @@ function buildLimb(node: LimbSpec, h0: number, lo: number, hi: number, cx: Ctx):
     const vx = ux(p.hn);
     const vy = uy(p.hn);
     const w = limbLineWidth(node, p.wtAfter);
-    const start = node.role === "root" ? MIN_FORK_TRUNK : c.kind === "leaf" ? MIN_FORK_TWIG : MIN_FORK_LIMB;
+    // 원가지에 긴 자료 잔가지가 바로 달리면(마지막 단계) 갈림 사이를 잔가지 길이에 맞춰 벌린다: 한 곳에서 빗자루처럼 뻗지 않게
+    const longTwig = node.role === "root" && c.kind === "leaf" && !cx.small ? Math.min(150, 0.2 * (NODE_START + (c.n - 1) * NODE_STEP)) : 0;
+    const start = Math.max(longTwig, node.role === "root" ? MIN_FORK_TRUNK : c.kind === "leaf" ? MIN_FORK_TWIG : MIN_FORK_LIMB);
     const childT = flatT(child);
     const childL = flatL(child);
     const restT = flatT(rest);
