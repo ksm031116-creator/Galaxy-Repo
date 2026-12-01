@@ -23,6 +23,7 @@ import type {
   YggDiffQuery,
   YggLog,
   YggLogQuery,
+  YggOverview,
   YggStorage,
   YggTree,
   YggTreeBranch,
@@ -1057,6 +1058,20 @@ export class FakeApi implements Api {
   private originalAt(list: FakeCommit[], i: number): FakeCommit["original"] {
     for (let k = i; k >= 0; k--) if (list[k].original) return list[k].original;
     return null;
+  }
+
+  /** 첫 화면(카테고리 나무): 카테고리마다 아래까지 합친 자료 수와 변경 수(휴지통 제외) */
+  async getYggOverview(): Promise<YggOverview> {
+    this.record("getYggOverview");
+    const live = this.documents.filter((d) => !d.deleted_at);
+    return {
+      generated_at: new Date().toISOString(),
+      categories: this.categories.map((c) => {
+        const inside = this.descendantIds(c.id);
+        const docs = live.filter((d) => inside.has((d.category ?? this.refOf(1)).id));
+        return { id: c.id, parent_id: c.parent_id, name: c.name, color_index: c.color_index, documents: docs.length, commits: docs.reduce((n, d) => n + (this.commitLog.get(d.id)?.length ?? 0), 0) };
+      }),
+    };
   }
 
   async getYggTree(query: YggTreeQuery = {}): Promise<YggTree> {
