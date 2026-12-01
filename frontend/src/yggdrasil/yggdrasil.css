@@ -25,6 +25,9 @@
 .ygg-tip { position: absolute; z-index: 5; max-width: 320px; padding: 4px 8px; font-size: 12px; color: var(--text-1); background: var(--bg-2); border: 1px solid var(--border); border-radius: var(--radius-sm); pointer-events: none; box-shadow: var(--shadow-md); }
 .ygg-zoom { position: absolute; right: 10px; top: 10px; display: flex; gap: 6px; z-index: 6; }
 .ygg-legend { position: absolute; left: 10px; bottom: 10px; z-index: 6; display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; font-size: 12px; color: var(--text-2); background: rgb(3 6 10 / 0.7); border: 1px solid rgb(160 220 255 / 0.14); border-radius: var(--radius-md); }
+.ygg-legend .collapse-toggle { color: #e9fbff; }
+/* 접힌 범례: 제목 한 줄의 작은 알약 */
+.ygg-legend.is-collapsed { padding: 3px 12px; border-radius: var(--radius-full); }
 .ygg-storage { position: absolute; right: 10px; bottom: 10px; z-index: 6; width: 232px; padding: 8px 10px; background: rgb(3 6 10 / 0.78); border: 1px solid rgb(160 220 255 / 0.14); border-radius: var(--radius-md); }
 /* 좁은 화면에서는 저장 공간 카드와 겹치지 않게 범례를 위로 올린다 */ @media (max-width: 640px) { .ygg-legend { bottom: auto; top: 10px; } }
 

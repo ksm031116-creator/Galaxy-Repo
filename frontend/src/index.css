@@ -122,3 +122,24 @@ body {
 .prose-doc table { border-collapse: collapse; margin: 0.8em 0; }
 .prose-doc th,
 .prose-doc td { border: 1px solid var(--border); padding: 4px 10px; }
+
+/* 접을 수 있는 상자(범례)의 머리 버튼: 제목 + 화살표. 접히면 상자가 작은 알약 모양이 된다(.is-collapsed) */
+.collapse-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  border-radius: var(--radius-xs);
+}
+.collapse-toggle-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.collapse-toggle:hover { color: var(--text-1); }
+.collapse-toggle:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
