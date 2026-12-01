@@ -118,34 +118,13 @@ export function drawBackground(ctx: CanvasRenderingContext2D, w: number, h: numb
   ctx.fillRect(0, 0, w, h);
 }
 
-/** 움직이지 않는 부분 전체(바탕, 바닥 고리, 뿌리, 줄기, 가지, 마디). 확대·선택이 바뀔 때만 다시 그린다. */
+/** 움직이지 않는 부분 전체(바탕, 원가지, 곁가지, 자료 가지, 마디). 확대·선택이 바뀔 때만 다시 그린다. */
 export function drawStatic(ctx: CanvasRenderingContext2D, layout: TreeLayout, view: View, w: number, h: number, dpr: number, state: DrawState) {
   drawBackground(ctx, w * dpr, h * dpr);
   ctx.setTransform(view.k * dpr, 0, 0, view.k * dpr, view.tx * dpr, view.ty * dpr);
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   const px = 1 / view.k;
-
-  // 바닥의 동심원(위에서 비스듬히 본 타원)
-  ctx.strokeStyle = "rgba(160,220,255,0.10)";
-  ctx.lineWidth = px;
-  for (const r of layout.ringRadii) {
-    ctx.beginPath();
-    ctx.ellipse(0, 0, r, r * 0.42, 0, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-
-  // 뿌리
-  layout.roots.forEach((root, i) => {
-    ctx.beginPath();
-    strokePath(ctx, root);
-    ctx.strokeStyle = "rgba(58,160,216,0.14)";
-    ctx.lineWidth = 7 * px;
-    ctx.stroke();
-    ctx.strokeStyle = `rgba(190,240,255,${0.5 - (i % 3) * 0.08})`;
-    ctx.lineWidth = 1.4 * px;
-    ctx.stroke();
-  });
 
   const glowLine = (pts: Pt[], width: number, alpha: number) => {
     ctx.beginPath();
@@ -160,20 +139,15 @@ export function drawStatic(ctx: CanvasRenderingContext2D, layout: TreeLayout, vi
     ctx.lineWidth = width * px;
     ctx.stroke();
   };
+  // 굵기가 꼭짓점마다 다른 가지: 구간마다 그 시작 굵기로 긋는다(밑동이 굵고 끝이 가늘다)
+  const taper = (pts: Pt[], widths: number[], alpha: number) => {
+    for (let i = 1; i < pts.length; i++) glowLine([pts[i - 1], pts[i]], widths[i], alpha);
+  };
 
-  // 줄기: 아래가 굵고 위가 가늘다
-  const trunk = layout.trunk;
-  for (let i = 1; i < trunk.length; i++) {
-    const u = i / (trunk.length - 1);
-    glowLine([trunk[i - 1], trunk[i]], 12 - 6 * u, 1);
-  }
-  // 큰 가지
-  for (const b of layout.boughs) {
-    for (let i = 1; i < b.path.length; i += 1) {
-      const u = i / (b.path.length - 1);
-      glowLine([b.path[i - 1], b.path[i]], 5 - 3 * u, 0.95);
-    }
-  }
+  // 원가지(화면 아래 밖에서 들어온다) -> 곁가지 -> 그 아래 가지. 뿌리와 바닥은 이 화면(확대한 가지)에 그리지 않는다.
+  taper(layout.trunk, layout.trunkWidths, 1);
+  for (const b of layout.boughs) taper(b.path, b.widths, 0.95);
+  for (const b of layout.limbs) taper(b.path, b.widths, 0.9);
 
   // 자료 가지: 선택이 있으면 나머지는 40%. 같은 밝기끼리 한 번에 그어 비용을 줄인다.
   const dimmed = state.selectedDoc !== null;
@@ -240,7 +214,7 @@ function pointAt(pts: Pt[], f: number): Pt {
   return { x: pts[a].x + (pts[b].x - pts[a].x) * u, y: pts[a].y + (pts[b].y - pts[a].y) * u };
 }
 
-/** 뿌리에서 가지 끝으로 흐르는 빛(6초 주기). 단계마다 시간 창을 나눠 뿌리 -> 줄기 -> 큰 가지 -> 가지 순으로 이어진다. */
+/** 원가지 밑동에서 가지 끝으로 흐르는 빛(6초 주기). 단계마다 시간 창을 나눠 원가지 -> 곁가지 -> 그 아래 가지 -> 자료 가지 순으로 이어진다. */
 export function drawFlow(ctx: CanvasRenderingContext2D, layout: TreeLayout, view: View, dpr: number, timeMs: number) {
   const p = (timeMs % 6000) / 6000;
   ctx.setTransform(view.k * dpr, 0, 0, view.k * dpr, view.tx * dpr, view.ty * dpr);
@@ -252,12 +226,12 @@ export function drawFlow(ctx: CanvasRenderingContext2D, layout: TreeLayout, view
   };
   const stage = (lo: number, hi: number) => (p >= lo && p <= hi ? (p - lo) / (hi - lo) : -1);
   const size = 16 / view.k;
-  const rootF = stage(0, 0.3);
-  if (rootF >= 0) for (const r of layout.roots) dot(pointAt([...r].reverse(), rootF), size, 0.7);
-  const trunkF = stage(0.25, 0.5);
+  const trunkF = stage(0, 0.3);
   if (trunkF >= 0) dot(pointAt(layout.trunk, trunkF), size * 1.3, 0.9);
-  const boughF = stage(0.45, 0.75);
+  const boughF = stage(0.25, 0.55);
   if (boughF >= 0) for (const b of layout.boughs) dot(pointAt(b.path, boughF), size * 1.1, 0.8);
+  const limbF = stage(0.45, 0.75);
+  if (limbF >= 0) for (const b of layout.limbs) dot(pointAt(b.path, limbF), size, 0.75);
   const branchF = stage(0.7, 1);
   if (branchF >= 0) for (const b of layout.branches) dot(pointAt(b.path, branchF), size * 0.9, 0.7);
   ctx.globalAlpha = 1;

@@ -47,6 +47,26 @@ export function labelLevels(xs: number[], minGap: number): number[] {
   });
 }
 
+/**
+ * 이름표 자리(화면 px, 가운데 아래 기준) 정하기: 앞서 놓인 이름표(w×h 칸)와 겹치면 겹치지 않을 때까지 한 칸씩 위로 올린다.
+ * 아래쪽 이름표부터 놓아 위로 비켜 서게 한다. 혼자 떨어진 이름표는 제자리.
+ */
+export function placeLabels(anchors: Pt[], w: number, h: number): Pt[] {
+  const out: Pt[] = anchors.map((p) => ({ ...p }));
+  const order = anchors.map((_, i) => i).sort((a, b) => anchors[b].y - anchors[a].y || anchors[a].x - anchors[b].x);
+  const placed: Pt[] = [];
+  for (const i of order) {
+    const p = out[i];
+    for (let tries = 0; tries < 40 && placed.some((q) => Math.abs(q.x - p.x) < w && Math.abs(q.y - p.y) < h); tries++) {
+      // 겹친 이름표 바로 위로
+      const top = Math.min(...placed.filter((q) => Math.abs(q.x - p.x) < w && Math.abs(q.y - p.y) < h).map((q) => q.y));
+      p.y = top - h;
+    }
+    placed.push(p);
+  }
+  return out;
+}
+
 export function distToSegment(p: Pt, a: Pt, b: Pt): number {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
