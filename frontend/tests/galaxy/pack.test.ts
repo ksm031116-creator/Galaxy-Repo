@@ -57,9 +57,9 @@ describe("enclosingCircle", () => {
 
 function cats() {
   return [
-    { id: 1, parent_id: null, name: "마케팅", color_index: 0, center: [0, 0, 0] as [number, number, number], document_count: 0 },
-    { id: 2, parent_id: 1, name: "브랜드", color_index: 1, center: [0, 0, 0] as [number, number, number], document_count: 0 },
-    { id: 3, parent_id: null, name: "과학", color_index: 2, center: [0, 0, 0] as [number, number, number], document_count: 0 },
+    { id: 1, parent_id: null, name: "마케팅", color_index: 0, center: [0, 0, 0] as [number, number, number], document_count: 0, radius: 1, total_document_count: 0 },
+    { id: 2, parent_id: 1, name: "브랜드", color_index: 1, center: [0, 0, 0] as [number, number, number], document_count: 0, radius: 1, total_document_count: 0 },
+    { id: 3, parent_id: null, name: "과학", color_index: 2, center: [0, 0, 0] as [number, number, number], document_count: 0, radius: 1, total_document_count: 0 },
   ];
 }
 const star = (id: number, category_id: number, created_at: string, extra: Partial<Galaxy["stars"][number]> = {}) => ({

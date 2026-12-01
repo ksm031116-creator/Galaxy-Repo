@@ -72,12 +72,12 @@ describe("drill legend and children", () => {
   });
 
   it("gives each child its own colour and groups more than ten into other", () => {
-    const cats = [{ id: 1, parent_id: null, name: "root", color_index: 4, center: [0, 0, 0], document_count: 0, radius: 1, total_document_count: 0 }];
+    const cats: Galaxy["categories"] = [{ id: 1, parent_id: null, name: "root", color_index: 4, center: [0, 0, 0], document_count: 0, radius: 1, total_document_count: 0 }];
     for (let i = 0; i < 12; i++) cats.push({ id: 10 + i, parent_id: 1, name: `c${i}`, color_index: 4, center: [0, 0, 0], document_count: 20 - i, radius: 1, total_document_count: 20 - i });
-    const l = drillLegend(cats as Galaxy["categories"], 1, "기타");
+    const l = drillLegend(cats, 1, "기타");
     expect(l.entries).toHaveLength(10);
     expect(new Set(l.entries.map((e) => e.colorIndex)).size).toBe(10);
-    expect(l.entries[9]).toMatchObject({ key: "other", categoryId: null, count: 9 + 8 + 7 });
+    expect(l.entries[9]).toMatchObject({ key: "other", categoryId: null, count: 11 + 10 + 9 });
   });
 });
 

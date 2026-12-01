@@ -1,7 +1,9 @@
 // 2차원 계층 보기(FR44). 카테고리는 중첩된 원, 자료는 그 안의 점이다. SVG 로 그리고 배치는 core/pack.ts 가 계산한다.
+// 원을 누르면 그 원이 화면에 꽉 차게 확대되고 바깥을 누르면 한 단계 위로 간다(D3 Zoomable Circle Packing, FR118).
+// 확대한 카테고리는 화면 전체가 함께 쓰는 초점(focusCategoryId, 주소 ?category=)이다. "처리 중" 묶음만 이 안에서 따로 기억한다.
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { DIM_OTHER_CATEGORY, DIM_SEARCH } from "../core/highlight";
+import { DIM_SEARCH } from "../core/highlight";
 import { allDots, commonAncestorKey, findNode, packGalaxy, pathTo, viewBoxFor, type PackNode, type ViewBox } from "../core/pack";
 import { colorForIndex, PENDING_COLOR } from "../core/palette";
 import type { Galaxy } from "../core/types";
@@ -13,8 +15,11 @@ interface Props {
   matchIds: ReadonlySet<number> | null;
   selectedId: number | null;
   onSelect: (documentId: number | null) => void;
-  /** 범례에서 강조한 카테고리 번호들(나머지는 어두워진다) */
-  focusCategoryIds?: ReadonlySet<number> | null;
+  /** 확대해 들어간 카테고리(null = 전체) */
+  focusCategoryId: number | null;
+  onFocusCategory: (id: number | null) => void;
+  /** 초점 안의 카테고리 번호 -> 색(단계마다 다시 나눈 색). 없는 것은 원래 색 */
+  colorOverride?: ReadonlyMap<number, string> | null;
   /** 범례에서 숨긴 카테고리 번호들 */
   hiddenCategoryIds?: ReadonlySet<number> | null;
   /** 값이 커지면 검색 결과가 모두 보이는 카테고리로 확대한다(Enter 를 눌렀을 때) */
@@ -60,7 +65,7 @@ interface DrawCtx {
   focusKey: string;
   matchIds: ReadonlySet<number> | null;
   selectedId: number | null;
-  focusIds: ReadonlySet<number> | null;
+  colors: ReadonlyMap<number, string> | null;
   hiddenIds: ReadonlySet<number> | null;
   onFocus: (key: string) => void;
   onSelect: (id: number | null) => void;
@@ -84,9 +89,8 @@ function Dot({ n, ctx }: { n: PackNode; ctx: DrawCtx }) {
   if (hidden) return null;
   const matched = ctx.matchIds ? ctx.matchIds.has(n.id) : false;
   const selected = ctx.selectedId === n.id;
-  // 밝기 규칙은 3차원과 같다: 검색 일치는 가장 밝게, 나머지는 어둡게, 범례 강조 밖은 어둡게
+  // 밝기 규칙은 3차원과 같다: 검색 일치는 가장 밝게, 나머지는 어둡게
   let opacity = s.brightness;
-  if (ctx.focusIds && !ctx.focusIds.has(s.categoryId)) opacity *= DIM_OTHER_CATEGORY;
   if (ctx.matchIds) opacity = matched ? 1 : DIM_SEARCH;
   const r = n.r * (matched ? 1.4 : 1);
   return (
@@ -102,7 +106,7 @@ function Dot({ n, ctx }: { n: PackNode; ctx: DrawCtx }) {
         cx={n.x}
         cy={n.y}
         r={r}
-        fill={s.pending ? "none" : s.color}
+        fill={s.pending ? "none" : (ctx.colors?.get(s.categoryId) ?? s.color)}
         stroke={s.pending ? PENDING_COLOR : matched || selected ? "#fff" : "none"}
         strokeWidth={s.pending ? n.r * 0.3 : n.r * 0.25}
         opacity={opacity}
@@ -122,16 +126,15 @@ function Dot({ n, ctx }: { n: PackNode; ctx: DrawCtx }) {
 const Category = memo(function Category({ n, ctx }: { n: PackNode; ctx: DrawCtx }) {
   if (!inView(n, ctx.vb)) return null;
   const px = n.r * ctx.scale;
-  const color = n.kind === "pending" || n.colorIndex === null ? PENDING_COLOR : colorForIndex(n.colorIndex);
+  const color = n.kind === "pending" || n.colorIndex === null ? PENDING_COLOR : (ctx.colors?.get(n.id) ?? colorForIndex(n.colorIndex));
   const focused = n.key === ctx.focusKey;
-  const dim = ctx.focusIds && n.kind === "category" && !ctx.focusIds.has(n.id) && !hasFocusedDescendant(n, ctx.focusIds);
   const name = n.kind === "pending" ? ctx.pendingText : n.name;
   const fontSize = Math.min(n.r * 0.16, 15 / ctx.scale);
   const showLabel = px >= LABEL_MIN_PX && !!name;
   const tooSmall = px < MIN_CIRCLE_PX;
   const count = countDots(n);
   return (
-    <g opacity={dim ? DIM_OTHER_CATEGORY : 1}>
+    <g>
       <circle
         data-testid="category"
         data-key={n.key}
@@ -187,14 +190,19 @@ const Category = memo(function Category({ n, ctx }: { n: PackNode; ctx: DrawCtx 
   );
 });
 
-function hasFocusedDescendant(n: PackNode, ids: ReadonlySet<number>): boolean {
-  return n.children.some((c) => (c.kind === "category" ? ids.has(c.id) || hasFocusedDescendant(c, ids) : false));
-}
-
-export function Galaxy2D({ galaxy, nowMs, matchIds, selectedId, onSelect, focusCategoryIds, hiddenCategoryIds, frameMatchesTick = 0, pendingTick = 0, reducedMotion, label }: Props) {
+export function Galaxy2D({ galaxy, nowMs, matchIds, selectedId, onSelect, focusCategoryId, onFocusCategory, colorOverride, hiddenCategoryIds, frameMatchesTick = 0, pendingTick = 0, reducedMotion, label }: Props) {
   const { t } = useTranslation();
   const root = useMemo(() => packGalaxy(galaxy, nowMs), [galaxy, nowMs]);
-  const [focusKey, setFocusKey] = useState("root");
+  const [pendingFocus, setPendingFocus] = useState(false);
+  const focusKey = pendingFocus ? "pending" : focusCategoryId !== null ? `c${focusCategoryId}` : "root";
+  const setFocusKey = (key: string) => {
+    if (key === "pending") {
+      setPendingFocus(true);
+      return;
+    }
+    setPendingFocus(false);
+    onFocusCategory(key === "root" ? null : Number(key.slice(1)));
+  };
   const host = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 500 });
 
@@ -211,11 +219,11 @@ export function Galaxy2D({ galaxy, nowMs, matchIds, selectedId, onSelect, focusC
     return () => ro.disconnect();
   }, []);
 
-  // 다시 받아 온 자료에 없는 카테고리를 보고 있었다면 처음으로
+  // 다시 받아 온 자료에 없는 묶음(처리 중이 다 끝났을 때)을 보고 있었다면 처음으로. 카테고리는 화면이 확인한다.
   const focusNode = findNode(root, focusKey) ?? root;
   useEffect(() => {
-    if (focusNode.key !== focusKey) setFocusKey("root");
-  }, [focusNode.key, focusKey]);
+    if (pendingFocus && focusNode.key !== "pending") setPendingFocus(false);
+  }, [pendingFocus, focusNode.key]);
 
   const matchDotKeys = useMemo(() => (matchIds ? allDots(root).filter((d) => matchIds.has(d.id)).map((d) => d.key) : []), [root, matchIds]);
   const lastFrame = useRef(frameMatchesTick);
@@ -223,12 +231,12 @@ export function Galaxy2D({ galaxy, nowMs, matchIds, selectedId, onSelect, focusC
     if (frameMatchesTick === lastFrame.current) return;
     lastFrame.current = frameMatchesTick;
     if (matchDotKeys.length > 0) setFocusKey(commonAncestorKey(root, matchDotKeys));
-  }, [frameMatchesTick, matchDotKeys, root]);
+  }, [frameMatchesTick, matchDotKeys, root]); // eslint-disable-line react-hooks/exhaustive-deps
   const lastPending = useRef(pendingTick);
   useEffect(() => {
     if (pendingTick === lastPending.current) return;
     lastPending.current = pendingTick;
-    if (findNode(root, "pending")) setFocusKey("pending");
+    if (findNode(root, "pending")) setPendingFocus(true);
   }, [pendingTick, root]);
 
   const target = useMemo(() => viewBoxFor(focusNode, size.w / size.h), [focusNode, size]);
@@ -242,15 +250,13 @@ export function Galaxy2D({ galaxy, nowMs, matchIds, selectedId, onSelect, focusC
     focusKey: focusNode.key,
     matchIds,
     selectedId,
-    focusIds: focusCategoryIds ?? null,
+    colors: colorOverride ?? null,
     hiddenIds: hiddenCategoryIds ?? null,
     onFocus: setFocusKey,
     onSelect,
     pendingText: t("galaxy.view2d.pending"),
     describe: (name, count) => t("galaxy.view2d.categoryLabel", { name, count }),
   };
-
-  const nameOf = (n: PackNode) => (n.kind === "root" ? t("galaxy.view2d.all") : n.kind === "pending" ? t("galaxy.view2d.pending") : n.name);
 
   return (
     <div className="galaxy-2d" ref={host} data-testid="galaxy-2d" data-focus={focusNode.key}>
@@ -267,25 +273,6 @@ export function Galaxy2D({ galaxy, nowMs, matchIds, selectedId, onSelect, focusC
       >
         {root.children.map((c) => (c.kind === "star" ? null : <Category key={c.key} n={c} ctx={ctx} />))}
       </svg>
-      <nav className="galaxy-2d-trail" aria-label={t("galaxy.view2d.trail")}>
-        {trail.map((n, i) => (
-          <span key={n.key}>
-            {i > 0 && <span aria-hidden="true"> › </span>}
-            {i < trail.length - 1 ? (
-              <button type="button" className="galaxy-btn" onClick={() => setFocusKey(n.key)}>
-                {nameOf(n)}
-              </button>
-            ) : (
-              <strong aria-current="location">{nameOf(n)}</strong>
-            )}
-          </span>
-        ))}
-        {parent && (
-          <button type="button" className="galaxy-btn" onClick={() => setFocusKey(parent.key)}>
-            {t("galaxy.view2d.up")}
-          </button>
-        )}
-      </nav>
       <p className="galaxy-2d-hint" aria-hidden="true">
         {t("galaxy.view2d.hint")}
       </p>

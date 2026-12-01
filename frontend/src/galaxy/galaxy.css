@@ -77,6 +77,19 @@
 .galaxy-label.depth-1 {
   font-weight: 500;
 }
+/* 카테고리 이름표는 눌러서 들어간다 */
+.galaxy-label.is-link {
+  pointer-events: auto;
+  cursor: zoom-in;
+  padding: 0 2px;
+  background: none;
+  border: 0;
+  font-family: inherit;
+}
+.galaxy-label.is-link:hover {
+  color: var(--g-text1);
+  text-decoration: underline;
+}
 .galaxy-label.is-selected {
   color: var(--g-text1);
   font-weight: 600;
@@ -451,7 +464,7 @@
 /* 성능 측정 */
 .galaxy-fps {
   position: absolute;
-  top: 12px;
+  top: 52px; /* 길 표시(.galaxy-trail) 아래 */
   left: 12px;
   padding: 8px 10px;
   background: color-mix(in srgb, var(--g-bg1) 85%, transparent);
@@ -558,24 +571,24 @@
 .galaxy-2d circle[role="button"]:focus-visible {
   outline: 2px solid var(--g-focus);
 }
-.galaxy-2d-trail {
+/* 카테고리 길 표시(FR118): 3D·2D·목록 모두 왼쪽 위 */
+.galaxy-trail {
   position: absolute;
   left: 16px;
   top: 12px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  max-width: calc(100% - 32px);
-  padding: 4px 8px;
+  z-index: 3;
+  max-width: min(46%, calc(100% - var(--g-panel-w) - 220px));
+  padding: 2px 6px;
   background: color-mix(in srgb, var(--g-bg1) 85%, transparent);
   border: 1px solid var(--g-border);
   border-radius: var(--g-radius-md);
+  color: var(--g-text1);
+}
+.galaxy-trail button {
   color: var(--g-text2);
 }
-.galaxy-2d-trail .galaxy-btn {
-  height: 26px;
-  padding: 0 8px;
+.galaxy-trail button:hover {
+  color: var(--g-text1);
 }
 .galaxy-2d-hint {
   position: absolute;

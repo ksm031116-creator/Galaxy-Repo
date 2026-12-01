@@ -1,20 +1,24 @@
 // 은하 화면(SC 은하). 데이터·상태·배치만 맡고, 그리기는 engine(three.js)이, 계산은 core/ 가 한다.
+// 초점 카테고리(FR118): 3D·2D·목록이 함께 쓰는 상태 하나. 주소 ?category= 에 남고(뒤로 가기 = 한 단계 전), Esc 는 한 단계 위.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { CategoryTrail, trailOf } from "../components/category-trail";
 import { createDemoApi, realApi, type DocumentInfo, type GalaxyApi } from "./api";
+import { DIRECT_COLOR, STAR_TITLE_LIMIT, drillLegend, focusSphere, outsideMask, parseCategoryParam, recolorForFocus, starsInside, withCategoryParam } from "./core/drill";
 import { FpsStats } from "./core/fps";
 import { maskForCategories, matchMaskFromIds, type HighlightState } from "./core/highlight";
-import { buildLegend } from "./core/labels";
+import type { LabelScope } from "./core/labels";
 import { buildStarModel } from "./core/model";
 import { parseGalaxyParams, withQueryParam } from "./core/params";
 import { readView, saveView, type GalaxyView } from "./core/viewPref";
-import { pathOf } from "./core/tree";
+import { CATEGORY_COLORS } from "./core/palette";
+import { descendantIdsOf, pathOf } from "./core/tree";
 import type { Galaxy, GalaxyLabel } from "./core/types";
 import type { EngineCallbacks, GalaxyEngine } from "./engine";
 import { isWebGLAvailable, prefersReducedMotion } from "./webgl";
 import { FpsMeter, type FpsReading } from "./ui/FpsMeter";
 import { Galaxy2D } from "./ui/Galaxy2D";
-import { GalaxyCanvas } from "./ui/GalaxyCanvas";
+import { GalaxyCanvas, type EngineFactory } from "./ui/GalaxyCanvas";
 import { Legend } from "./ui/Legend";
 import { ListView } from "./ui/ListView";
 import { Panel } from "./ui/Panel";
@@ -33,6 +37,8 @@ export interface GalaxyPageProps {
   api?: GalaxyApi;
   /** WebGL 이 있어도 목록 보기로 시작한다 */
   forceList?: boolean;
+  /** 3D 엔진을 바꿔 끼운다(시험용). 주면 WebGL 이 있는 것으로 본다. */
+  createEngine?: EngineFactory;
 }
 
 const FPS_WINDOW = 30;
@@ -49,14 +55,36 @@ function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
-export function GalaxyPage({ demo: demoProp, initialQuery, onOpenDocument, documentHref, api: apiProp, forceList }: GalaxyPageProps) {
+/** 초점 카테고리를 주소(?category=)와 맞춘다. 바꿀 때는 기록을 하나 쌓아 뒤로 가기가 한 단계 전으로 간다. */
+function useFocusCategory(): [number | null, (id: number | null, replace?: boolean) => void] {
+  const [focus, setFocus] = useState<number | null>(() => (typeof window === "undefined" ? null : parseCategoryParam(window.location.search)));
+  useEffect(() => {
+    const onPop = () => setFocus(parseCategoryParam(window.location.search));
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  const go = useCallback((id: number | null, replace = false) => {
+    setFocus(id);
+    if (typeof window === "undefined") return;
+    const next = withCategoryParam(window.location.search, id);
+    if (next === window.location.search) return;
+    const url = window.location.pathname + next + window.location.hash;
+    // 앱의 길 안내(react-router)가 쓰는 기록 번호(idx)를 이어 받아 뒤로 가기가 어긋나지 않게 한다
+    const state = window.history.state as { idx?: number } | null;
+    if (replace) window.history.replaceState(state, "", url);
+    else window.history.pushState(state && typeof state.idx === "number" ? { ...state, idx: state.idx + 1 } : state, "", url);
+  }, []);
+  return [focus, go];
+}
+
+export function GalaxyPage({ demo: demoProp, initialQuery, onOpenDocument, documentHref, api: apiProp, forceList, createEngine }: GalaxyPageProps) {
   const { t } = useTranslation();
   const params = useMemo(() => parseGalaxyParams(typeof window === "undefined" ? "" : window.location.search), []);
   const demo = demoProp === undefined ? params.demo : demoProp;
   const api = useMemo(() => apiProp ?? (demo ? createDemoApi(demo) : realApi), [apiProp, demo]);
   const reduced = usePrefersReducedMotion();
 
-  const webgl = useMemo(() => isWebGLAvailable(), []);
+  const webgl = useMemo(() => !!createEngine || isWebGLAvailable(), [createEngine]);
   const [listMode, setListMode] = useState(!!forceList || (!webgl && readView() !== "2d"));
   const [lostGraphics, setLostGraphics] = useState(false);
   // 3차원 은하 / 2차원 계층 보기. 마지막에 고른 것을 기억한다.
@@ -78,7 +106,7 @@ export function GalaxyPage({ demo: demoProp, initialQuery, onOpenDocument, docum
   const [matchIds, setMatchIds] = useState<Set<number> | null>(null);
   const [searchFailed, setSearchFailed] = useState(false);
   const [frameTick, setFrameTick] = useState(0);
-  const [focusKey, setFocusKey] = useState<string | null>(null);
+  const [focusId, setFocusId] = useFocusCategory();
   const [hiddenKeys, setHiddenKeys] = useState<ReadonlySet<string>>(new Set());
   const [bloom, setBloom] = useState(false);
   const [notice, setNotice] = useState("");
@@ -97,7 +125,17 @@ export function GalaxyPage({ demo: demoProp, initialQuery, onOpenDocument, docum
   const model = useMemo(() => (galaxy ? buildStarModel(galaxy, Date.now()) : null), [galaxy]);
   const modelRef = useRef(model);
   modelRef.current = model;
-  const legend = useMemo(() => (galaxy ? buildLegend(galaxy.categories, t("galaxy.legend.other")) : []), [galaxy, t]);
+  // 다시 받아 온 자료에 초점 카테고리가 없으면(지워졌거나 주소가 틀림) 전체로
+  const focus = galaxy && focusId !== null ? (galaxy.categories.find((c) => c.id === focusId) ?? null) : null;
+  useEffect(() => {
+    if (galaxy && focusId !== null && !focus) setFocusId(null, true);
+  }, [galaxy, focusId, focus, setFocusId]);
+  const focusIdOk = focus ? focus.id : null;
+  const drill = useMemo(() => (galaxy ? drillLegend(galaxy.categories, focusIdOk, t("galaxy.legend.other")) : { entries: [], direct: 0 }), [galaxy, focusIdOk, t]);
+  const legend = drill.entries;
+  const focusIds = useMemo(() => (galaxy && focusIdOk !== null ? descendantIdsOf(galaxy.categories, focusIdOk) : null), [galaxy, focusIdOk]);
+  // 들어갈 때마다 숨김 표시는 처음으로(범례 줄이 바뀐다)
+  useEffect(() => setHiddenKeys(new Set()), [focusIdOk]);
 
   const selectedIndex = model && selectedId !== null ? (model.idToIndex.get(selectedId) ?? -1) : -1;
   const selectedStar = galaxy && selectedIndex >= 0 ? galaxy.stars[selectedIndex] : null;
@@ -127,24 +165,73 @@ export function GalaxyPage({ demo: demoProp, initialQuery, onOpenDocument, docum
     setGpu(engine.rendererName());
   }, [engine, galaxy, model]);
 
+  const dimMask = useMemo(() => (model && focusIds ? outsideMask(model, focusIds) : null), [model, focusIds]);
   const highlight = useMemo<HighlightState>(() => {
-    const none = { hover: -1, selected: -1, matchMask: null, focusMask: null, hiddenMask: null };
+    const none = { hover: -1, selected: -1, matchMask: null, focusMask: null, hiddenMask: null, dimMask: null };
     if (!model) return none;
     const ids = (key: string | null) => legend.find((e) => e.key === key)?.categoryIds;
     const hiddenIds = new Set<number>();
     hiddenKeys.forEach((k) => ids(k)?.forEach((id) => hiddenIds.add(id)));
-    const f = ids(focusKey);
     return {
       hover: hover.i,
       selected: selectedIndex,
       matchMask: matchIds ? matchMaskFromIds(model, matchIds) : null,
-      focusMask: f ? maskForCategories(model, f) : null,
+      focusMask: null,
       hiddenMask: hiddenIds.size ? maskForCategories(model, hiddenIds) : null,
+      dimMask,
     };
-  }, [model, legend, hover.i, selectedIndex, matchIds, focusKey, hiddenKeys]);
+  }, [model, legend, hover.i, selectedIndex, matchIds, hiddenKeys, dimMask]);
   useEffect(() => {
     if (engine && model) engine.setHighlight(highlight);
   }, [engine, model, highlight]);
+
+  // 초점: 별 색(아래 카테고리마다 새 색, 바로 든 자료는 흰색)과 이름표 범위를 엔진에 한 번 넘긴다
+  useEffect(() => {
+    if (!engine || !model || !galaxy) return;
+    if (focusIdOk === null || !focusIds) {
+      engine.setFocus(null, null);
+      return;
+    }
+    const colors = new Float32Array(model.colors.length);
+    recolorForFocus(model, focusIdOk, legend, colors);
+    const inside = starsInside(model, focusIds);
+    const kids = new Set<number>();
+    legend.forEach((e) => e.categoryId !== null && kids.add(e.categoryId));
+    const scope: LabelScope = {
+      categoryIds: kids,
+      counts: new Map(galaxy.categories.map((c) => [c.id, c.total_document_count])),
+      starIndices: inside.length <= STAR_TITLE_LIMIT ? inside : null,
+    };
+    engine.setFocus(scope, colors);
+  }, [engine, model, galaxy, focusIdOk, focusIds, legend]);
+
+  // 초점이 바뀌면 카메라가 그 묶음이 꽉 차게 날아간다(전체로 돌아오면 처음 위치로)
+  const framedFocus = useRef<number | null>(null);
+  useEffect(() => {
+    if (!engine || !galaxy || !model) return;
+    if (focusIdOk === framedFocus.current) return;
+    framedFocus.current = focusIdOk;
+    const sphere = focusIdOk !== null ? focusSphere(galaxy, focusIdOk) : null;
+    if (sphere) engine.frameSphere(sphere.center, sphere.radius);
+    else engine.frameAll();
+  }, [engine, galaxy, model, focusIdOk]);
+
+  // Esc: 고른 별이 있으면 닫고, 없으면 한 단계 위로(입력 칸 안에서는 그대로 둔다)
+  const escRef = useRef<() => void>(() => {});
+  escRef.current = () => {
+    if (selectedId !== null) setSelectedId(null);
+    else if (focus) setFocusId(focus.parent_id);
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      escRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   useEffect(() => {
     void engine?.setBloom(bloom);
@@ -319,9 +406,6 @@ export function GalaxyPage({ demo: demoProp, initialQuery, onOpenDocument, docum
       case "F":
         if (selectedIndex >= 0) engine?.focusStar(selectedIndex);
         break;
-      case "Escape":
-        setSelectedId(null);
-        break;
       default:
         return;
     }
@@ -351,7 +435,14 @@ export function GalaxyPage({ demo: demoProp, initialQuery, onOpenDocument, docum
     keys.forEach((k) => legend.find((e) => e.key === k)?.categoryIds.forEach((id) => ids.add(id)));
     return ids;
   };
-  const focusIds2d = focusKey ? categoryIdsOf(new Set([focusKey])) : null;
+  // 2D 의 원과 점 색: 초점 안에서는 범례와 같은 색
+  const colors2d = useMemo(() => {
+    if (focusIdOk === null) return null;
+    const map = new Map<number, string>([[focusIdOk, DIRECT_COLOR]]);
+    legend.forEach((e) => e.categoryIds.forEach((id) => map.set(id, CATEGORY_COLORS[e.colorIndex % 10])));
+    return map;
+  }, [focusIdOk, legend]);
+  const trail = galaxy ? trailOf(galaxy.categories, focusIdOk, t("categoryTrail.all")) : [];
   const flyToPending = () => {
     if (show2d) setPendingTick((n) => n + 1);
     else engine?.framePending();
@@ -363,7 +454,7 @@ export function GalaxyPage({ demo: demoProp, initialQuery, onOpenDocument, docum
       <div className="galaxy-stage">
         {showList ? (
           galaxy && (
-            <ListView galaxy={galaxy} matchIds={matchIds} selectedId={selectedId} onSelect={(id) => setSelectedId(id)} />
+            <ListView galaxy={galaxy} matchIds={matchIds} selectedId={selectedId} onSelect={(id) => setSelectedId(id)} focusId={focusIdOk} />
           )
         ) : show2d ? (
           galaxy && (
@@ -373,7 +464,9 @@ export function GalaxyPage({ demo: demoProp, initialQuery, onOpenDocument, docum
               matchIds={matchIds}
               selectedId={selectedId}
               onSelect={setSelectedId}
-              focusCategoryIds={focusIds2d}
+              focusCategoryId={focusIdOk}
+              onFocusCategory={(id) => setFocusId(id)}
+              colorOverride={colors2d}
               hiddenCategoryIds={hiddenKeys.size ? categoryIdsOf(hiddenKeys) : null}
               frameMatchesTick={frameTick}
               pendingTick={pendingTick}
@@ -389,17 +482,24 @@ export function GalaxyPage({ demo: demoProp, initialQuery, onOpenDocument, docum
               callbacks={callbacks}
               label={t("galaxy.canvasLabel")}
               onEngine={setEngine}
+              createEngine={createEngine}
             />
-            <div className="galaxy-labels" aria-hidden="true">
-              {labels.map((l) => (
-                <span
-                  key={l.key}
-                  className={`galaxy-label galaxy-label-${l.kind} depth-${l.depth}${l.selected ? " is-selected" : ""}`}
-                  style={{ transform: `translate(${l.x}px, ${l.y}px) translate(-50%, -120%)` }}
-                >
-                  {l.text}
-                </span>
-              ))}
+            <div className="galaxy-labels">
+              {labels.map((l) => {
+                const className = `galaxy-label galaxy-label-${l.kind} depth-${l.depth}${l.selected ? " is-selected" : ""}`;
+                const style = { transform: `translate(${l.x}px, ${l.y}px) translate(-50%, -120%)` };
+                const cat = l.categoryId !== undefined && l.categoryId !== focusIdOk ? galaxy?.categories.find((c) => c.id === l.categoryId) : undefined;
+                // 카테고리 이름표는 눌러서 들어간다(키보드로는 범례 줄이 같은 일을 한다)
+                return cat ? (
+                  <button key={l.key} type="button" tabIndex={-1} className={`${className} is-link`} style={style} aria-label={t("galaxy.drill.enter", { name: cat.name })} onClick={() => setFocusId(cat.id)}>
+                    {l.text}
+                  </button>
+                ) : (
+                  <span key={l.key} className={className} style={style} aria-hidden="true">
+                    {l.text}
+                  </span>
+                );
+              })}
             </div>
             {hoveredStar && (
               <div className="galaxy-tooltip" style={{ transform: `translate(${hover.x + 14}px, ${hover.y + 14}px)` }} role="presentation">
@@ -436,6 +536,8 @@ export function GalaxyPage({ demo: demoProp, initialQuery, onOpenDocument, docum
         )}
       </div>
 
+      {galaxy && load === "ready" && <CategoryTrail items={trail} onSelect={(id) => setFocusId(id)} className="galaxy-trail" />}
+
       {listReason && (
         <p className="galaxy-banner" role="status">
           {listReason}
@@ -453,9 +555,9 @@ export function GalaxyPage({ demo: demoProp, initialQuery, onOpenDocument, docum
       {galaxy && load === "ready" && (
         <Legend
           entries={legend}
-          focusKey={focusKey}
+          direct={focusIdOk !== null ? drill.direct : null}
           hidden={hiddenKeys}
-          onFocus={setFocusKey}
+          onEnter={(id) => setFocusId(id)}
           onToggleHidden={(k) =>
             setHiddenKeys((prev) => {
               const next = new Set(prev);

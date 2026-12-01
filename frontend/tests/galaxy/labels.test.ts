@@ -3,9 +3,9 @@ import { buildLegend, labelLevel, selectLabels, truncateTitle } from "../../src/
 import type { GalaxyCategory } from "../../src/galaxy/core/types";
 
 const cats: GalaxyCategory[] = [
-  { id: 1, parent_id: null, name: "마케팅", color_index: 0, center: [0, 0, 0], document_count: 5 },
-  { id: 2, parent_id: 1, name: "브랜드", color_index: 0, center: [0, 0, 0], document_count: 3 },
-  { id: 3, parent_id: null, name: "천문학", color_index: 1, center: [0, 0, 0], document_count: 4 },
+  { id: 1, parent_id: null, name: "마케팅", color_index: 0, center: [0, 0, 0], document_count: 5, radius: 1, total_document_count: 5 },
+  { id: 2, parent_id: 1, name: "브랜드", color_index: 0, center: [0, 0, 0], document_count: 3, radius: 1, total_document_count: 3 },
+  { id: 3, parent_id: null, name: "천문학", color_index: 1, center: [0, 0, 0], document_count: 4, radius: 1, total_document_count: 4 },
 ];
 const view = { width: 1000, height: 600 };
 const catScreen = new Float32Array([200, 200, 1, 210, 205, 1, 700, 300, 1]);
@@ -29,6 +29,17 @@ describe("truncateTitle", () => {
   it("keeps short titles and cuts at 24 chars with an ellipsis", () => {
     expect(truncateTitle("짧은 제목")).toBe("짧은 제목");
     expect(truncateTitle("가".repeat(40))).toBe("가".repeat(24) + "…");
+  });
+});
+
+describe("selectLabels inside a focused category (FR118)", () => {
+  it("labels the focus's children with their totals, clickable by id, and every star title of a small cluster", () => {
+    const scope = { categoryIds: new Set([2]), counts: new Map([[2, 9]]), starIndices: [0, 2] };
+    const l = selectLabels({ level: "near", scope, categories: cats, catScreen, stars, starScreen, view, selected: -1 });
+    const catLabels = l.filter((x) => x.kind === "category");
+    expect(catLabels.map((x) => [x.text, x.categoryId])).toEqual([["브랜드 · 9", 2]]);
+    // 별 제목은 초점 안의 별만(가까운 바깥 별은 섞지 않는다)
+    expect(l.filter((x) => x.kind === "star").map((x) => x.text).sort()).toEqual(["셋째 별", "첫째 별"]);
   });
 });
 
@@ -104,6 +115,8 @@ describe("buildLegend", () => {
       color_index: i,
       center: [0, 0, 0],
       document_count: 100 - i,
+      radius: 1,
+      total_document_count: 100 - i,
     }));
     const lg = buildLegend(many, "기타");
     expect(lg).toHaveLength(10);

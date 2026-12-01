@@ -7,9 +7,9 @@ const NOW = Date.parse("2026-11-30T00:00:00Z");
 const galaxy: Galaxy = {
   layout_version: 1,
   categories: [
-    { id: 1, parent_id: null, name: "A", color_index: 0, center: [0, 0, 0], document_count: 2 },
-    { id: 2, parent_id: 1, name: "A-sub", color_index: 0, center: [1, 0, 0], document_count: 1 },
-    { id: 3, parent_id: null, name: "B", color_index: 1, center: [9, 0, 0], document_count: 1 },
+    { id: 1, parent_id: null, name: "A", color_index: 0, center: [0, 0, 0], document_count: 2, radius: 1, total_document_count: 2 },
+    { id: 2, parent_id: 1, name: "A-sub", color_index: 0, center: [1, 0, 0], document_count: 1, radius: 1, total_document_count: 1 },
+    { id: 3, parent_id: null, name: "B", color_index: 1, center: [9, 0, 0], document_count: 1, radius: 1, total_document_count: 1 },
   ],
   stars: [
     { document_id: 10, title: "a1", category_id: 1, position: [0, 0, 0], pending: false, status: "done", created_at: "2026-11-29T00:00:00Z" },

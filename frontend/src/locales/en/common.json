@@ -529,6 +529,11 @@
     "pending": {
       "indicator": "{{count}} processing",
       "help": "Documents not classified yet. Click to move there."
+    },
+    "drill": {
+      "enter": "Go into {{name}}",
+      "direct": "Directly in here",
+      "help": "Click a category to go into it. Esc or Back goes up one level"
     }
   },
   "signin": {
@@ -823,7 +828,8 @@
       "zoomIn": "Zoom in",
       "zoomOut": "Zoom out",
       "reset": "Reset view",
-      "empty": "No history yet. The tree grows when you add documents."
+      "empty": "No history yet. The tree grows when you add documents.",
+      "enterCategory": "Go into {{name}}"
     },
     "legend": {
       "title": "Node legend",
@@ -916,5 +922,9 @@
     "code": {
       "label": "Code body"
     }
+  },
+  "categoryTrail": {
+    "label": "Category location",
+    "all": "All"
   }
 }
