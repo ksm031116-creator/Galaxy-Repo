@@ -8,6 +8,11 @@
 - 목록(JSON): {"base": "기준 폴더", "items": [ 항목, ... ]}
     파일 하나:  {"path": "하위/경로.md"}                      (선택: "authored_at", "note")
     버전 사슬:  {"title": "이름", "versions": [ {"path": ...}, {"path": ...}, ... ]}   (앞이 오래된 것)
+  항목에 더 적을 수 있는 것(파일 하나와 사슬 모두):
+    "category_root": "학습 > 과목"   AI 가 이 경로 아래에서만 분류한다(없으면 만든다)
+    "doc_title": "보일 제목"          파일 이름 대신 쓸 제목
+    "analyze": false                 AI 정리를 하지 않는다(뿌리 카테고리에 그대로 둔다)
+  버전마다 "name" 을 적으면 그 이름으로 올린다(git 에서 꺼낸 임시 파일에 원래 파일 이름을 붙일 때 쓴다).
 - 파일마다 authored_at 은 따로 적지 않으면 파일을 고친 시각, note 는 기준 폴더에서 본 경로다.
 - 사슬은 첫 파일을 올리고 변환이 끝나면 다음 파일을 "새 버전"으로 올린다. 마지막 버전만 AI 가 정리한다.
 - 상태 파일에 끝난 항목을 적어 두어, 다시 돌리면 끝난 것은 건너뛴다. 목록·상태 파일에는 실제 경로가 들어가므로
@@ -72,14 +77,15 @@ class Server:
         finally:
             conn.close()
 
-    def upload(self, path: str, field: str, file: Path, fields: dict[str, str]) -> tuple[int, object]:
+    def upload(self, path: str, field: str, file: Path, fields: dict[str, str],
+               name: str | None = None) -> tuple[int, object]:
         """파일을 메모리에 다 올리지 않고 조각으로 보낸다(100MB 넘는 발표 자료가 있다)."""
         boundary = "----galaxyimport" + uuid.uuid4().hex
         head = b""
         for name, value in fields.items():
             head += (f"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n").encode("utf-8")
         # 파일 이름은 브라우저처럼 UTF-8 그대로 보낸다(따옴표와 줄바꿈만 바꾼다)
-        safe_name = file.name.replace('"', "%22").replace("\r", " ").replace("\n", " ")
+        safe_name = (name or file.name).replace('"', "%22").replace("\r", " ").replace("\n", " ")
         head += (f"--{boundary}\r\nContent-Disposition: form-data; name=\"{field}\"; filename=\"{safe_name}\"\r\n"
                  f"Content-Type: application/octet-stream\r\n\r\n").encode("utf-8")
         tail = f"\r\n--{boundary}--\r\n".encode("utf-8")
@@ -122,6 +128,7 @@ class Importer:
         self.state: dict = json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else {}
         self.existing: set[tuple[str, int]] = set()
         self.counts: dict[str, int] = {}
+        self.versions_done = 0
 
     # ---- 준비
     def load_existing(self) -> None:
@@ -145,6 +152,16 @@ class Importer:
         note = short_note(entry.get("note") or entry["path"])
         return file, {"authored_at": authored, "note": note}
 
+    @staticmethod
+    def _first_fields(item: dict) -> dict[str, str]:
+        """자료를 처음 만들 때만 붙이는 것: 분류 뿌리와 제목."""
+        extra = {}
+        if item.get("category_root"):
+            extra["category_root"] = item["category_root"]
+        if item.get("doc_title"):
+            extra["title"] = item["doc_title"][:120]
+        return extra
+
     def _count(self, key: str) -> None:
         self.counts[key] = self.counts.get(key, 0) + 1
 
@@ -153,7 +170,7 @@ class Importer:
         if not self.dry_run:
             self.state_path.write_text(json.dumps(self.state, ensure_ascii=False, indent=1), encoding="utf-8")
 
-    def _wait(self, doc_id: int, limit: float = 3600.0) -> str:
+    def _wait(self, doc_id: int, limit: float = 7200.0) -> str:
         started = time.time()
         while True:
             status, body = self.server.get(f"/api/documents/{doc_id}")
@@ -162,10 +179,10 @@ class Importer:
                 return state
             if time.time() - started > limit:
                 return state or f"http {status}"
-            time.sleep(1.0)
+            time.sleep(0.4)
 
-    def _upload_new(self, file: Path, fields: dict[str, str]) -> tuple[str, int | None, str | None]:
-        status, body = self.server.upload("/api/documents/files", "files", file, fields)
+    def _upload_new(self, file: Path, fields: dict[str, str], name: str | None = None) -> tuple[str, int | None, str | None]:
+        status, body = self.server.upload("/api/documents/files", "files", file, fields, name)
         if status != 200 or not isinstance(body, dict) or not body.get("items"):
             return "error", None, error_code(body) or f"http {status}"
         item = body["items"][0]
@@ -181,12 +198,13 @@ class Importer:
         if not file.is_file():
             print(f"  ! 파일 없음: {key}")
             return self._count("파일 없음")
-        if not self.analyze_last:
+        if not self.analyze_last or entry.get("analyze") is False:
             fields["analyze"] = "false"
+        fields.update(self._first_fields(entry))
         if self.dry_run:
-            print(f"  [미리보기] {fields['authored_at'][:16]}  {key}")
+            print(f"  [미리보기] {fields['authored_at'][:16]}  {key}  {fields.get('category_root', '')}")
             return self._count("미리보기")
-        result, doc_id, code = self._upload_new(file, fields)
+        result, doc_id, code = self._upload_new(file, fields, entry.get("name"))
         print(f"  {result:<9} {key}" + (f"  ({code})" if code else "") + (f"  -> 자료 {doc_id}" if doc_id else ""))
         self._count(result)
         self._save(key, {"done": result in ("created", "duplicate", "in_trash"), "result": result, "document_id": doc_id,
@@ -203,11 +221,14 @@ class Importer:
             print(f"  ! 사슬 '{title}' 파일 없음: {missing}")
             return self._count("파일 없음")
         last_file = files[-1][0]
-        if (last_file.name, last_file.stat().st_size) in self.existing and key not in self.state:
-            print(f"  이미 있음  사슬 '{title}' (마지막 버전 {last_file.name} 이 서버에 있습니다)")
+        last_name = versions[-1].get("name") or last_file.name
+        quiet = bool(entry.get("quiet"))  # 버전이 아주 많은 가져오기(git)에서는 사슬마다 한 줄만 찍는다
+        if (last_name, last_file.stat().st_size) in self.existing and key not in self.state and not entry.get("no_guard"):
+            print(f"  이미 있음  사슬 '{title}' (마지막 버전 {last_name} 이 서버에 있습니다)")
             self._save(key, {"done": True, "result": "already_present"})
             return self._count("이미 있음(사슬)")
-        print(f"  사슬 '{title}' — 버전 {len(files)}개")
+        if not quiet:
+            print(f"  사슬 '{title}' — 버전 {len(files)}개")
         if self.dry_run:
             for v, (_, fields) in zip(versions, files):
                 print(f"    [미리보기] {fields['authored_at'][:16]}  {v['path']}")
@@ -219,10 +240,10 @@ class Importer:
             if index < len(steps):
                 continue  # 지난번에 여기까지 했다
             is_last = index == len(files) - 1
-            if not (is_last and self.analyze_last):
+            if not (is_last and self.analyze_last) or entry.get("analyze") is False:
                 fields = {**fields, "analyze": "false"}
             if doc_id is None:
-                result, doc_id, code = self._upload_new(file, fields)
+                result, doc_id, code = self._upload_new(file, {**fields, **self._first_fields(entry)}, v.get("name"))
                 if result != "created":
                     print(f"    ! 첫 버전을 새로 만들지 못함: {result} {code or ''} — 이 사슬은 건너뜁니다")
                     self._save(key, {"done": result in ("duplicate", "in_trash"), "result": f"first:{result}",
@@ -230,18 +251,23 @@ class Importer:
                     return self._count("사슬 건너뜀")
                 outcome = "created"
             else:
-                outcome = self._revise(doc_id, file, fields)
+                outcome = self._revise(doc_id, file, fields, v.get("name"))
             state = self._wait(doc_id)
-            print(f"    {index + 1:>2}/{len(files)} {outcome:<10} {fields['authored_at'][:16]}  {file.name}  [{state}]")
+            if not quiet:
+                print(f"    {index + 1:>2}/{len(files)} {outcome:<10} {fields['authored_at'][:16]}  {v.get('name') or file.name}  [{state}]")
             steps.append({"path": v["path"], "outcome": outcome, "status": state})
             self._save(key, {"done": False, "document_id": doc_id, "steps": steps})
         self._save(key, {"done": True, "document_id": doc_id, "steps": steps})
         self._count("사슬 완료")
-        self.existing.add((last_file.name, last_file.stat().st_size))
+        self.versions_done += len(steps)
+        if quiet:
+            outcomes = "".join("+" if s["outcome"] in ("created", "revised") else "=" if s["outcome"] in ("same", "dup-other") else "!" for s in steps)
+            print(f"  사슬 {title}  [{outcomes}] -> 자료 {doc_id}", flush=True)
+        self.existing.add((last_name, last_file.stat().st_size))
 
-    def _revise(self, doc_id: int, file: Path, fields: dict[str, str]) -> str:
-        for _ in range(120):
-            status, body = self.server.upload(f"/api/documents/{doc_id}/revisions", "file", file, fields)
+    def _revise(self, doc_id: int, file: Path, fields: dict[str, str], name: str | None = None) -> str:
+        for _ in range(600):
+            status, body = self.server.upload(f"/api/documents/{doc_id}/revisions", "file", file, fields, name)
             if status == 200:
                 return "revised"
             code = error_code(body)
@@ -288,7 +314,7 @@ def main() -> int:
             print(f"  ! 실패({type(exc).__name__}: {exc}) — {entry.get('path') or entry.get('title')}")
             importer._count("실패")
         if n % 25 == 0:
-            print(f"-- {n}/{len(items)} 항목, {time.time() - started:.0f}초")
+            print(f"-- {n}/{len(items)} 항목, 버전 {importer.versions_done}개, {time.time() - started:.0f}초", flush=True)
     print("\n결과:", json.dumps(importer.counts, ensure_ascii=False))
     print("상태 파일:", os.fspath(state_path))
     return 0
