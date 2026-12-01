@@ -1,5 +1,5 @@
 """Yggdrasil Diff API (API_CONTRACT "Yggdrasil Diff"): 나무, 변경 목록, 차이, 저장 공간, 새 버전 올리기, 시점별 원본."""
-from fastapi import APIRouter, File, Query, UploadFile
+from fastapi import APIRouter, File, Form, Query, UploadFile
 from fastapi.responses import FileResponse
 
 from app.adapters.inbound.http.auth_gate import AccountRoute
@@ -31,8 +31,10 @@ def build_router(container) -> APIRouter:
         return queries.storage()
 
     @router.post("/api/documents/{doc_id}/revisions")
-    def upload_revision(doc_id: int, file: UploadFile = File(...)):
-        return revisions.upload(actor_of(), doc_id, file.filename or "file", file.content_type, file.file)
+    def upload_revision(doc_id: int, file: UploadFile = File(...), authored_at: str | None = Form(None),
+                        note: str | None = Form(None), analyze: str | None = Form(None)):
+        return revisions.upload(actor_of(), doc_id, file.filename or "file", file.content_type, file.file,
+                                authored_at, note, analyze)
 
     @router.get("/api/documents/{doc_id}/revisions/{commit_id}/original")
     def revision_original(doc_id: int, commit_id: str):

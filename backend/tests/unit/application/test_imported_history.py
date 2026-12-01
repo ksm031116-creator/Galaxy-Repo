@@ -8,6 +8,7 @@ import pytest
 from app.application.errors import AppError
 from app.application.ingest.intake import IntakeService
 from app.domain import permissions
+from tests.unit.application.test_object_store import FakeObjects
 from tests.unit.application.test_revisions_yggdrasil import Uow, env, revise  # noqa: F401
 from tests.unit.fakes import ACTOR, FakeBlobs, Store, now
 
@@ -18,6 +19,7 @@ AUG = "2026-08-15T19:10:00+09:00"  # = 2026-08-15T10:10:00Z
 
 def make_intake(store=None, blobs=None):
     store, blobs = store or Store(), blobs or FakeBlobs()
+    store.objects, store.clock = FakeObjects(), now()
     return store, IntakeService(lambda: Uow(store), blobs)
 
 

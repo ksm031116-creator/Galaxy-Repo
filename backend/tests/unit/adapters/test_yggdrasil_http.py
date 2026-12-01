@@ -36,7 +36,7 @@ class Revisions:
     def __init__(self, tmp):
         self.tmp = tmp
 
-    def upload(self, actor, doc_id, name, mime, stream):
+    def upload(self, actor, doc_id, name, mime, stream, authored_at=None, note=None, analyze=None):
         data = stream.read()
         if data == b"same":
             raise AppError("revision.unchanged")
