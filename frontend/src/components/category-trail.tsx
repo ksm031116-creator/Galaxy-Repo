@@ -29,7 +29,7 @@ export function CategoryTrail({ items, onSelect, className }: Props) {
             <li key={item.id ?? "all"} className="flex min-w-0 items-center gap-0.5">
               {i > 0 && <ChevronRight className="size-3.5 shrink-0 opacity-60" aria-hidden />}
               {last ? (
-                <span aria-current="page" className="truncate px-1.5 py-0.5 font-[600]">
+                <span aria-current="page" tabIndex={-1} className="truncate px-1.5 py-0.5 font-[600]">
                   {item.name}
                 </span>
               ) : (

@@ -1,5 +1,5 @@
 // Yggdrasil Diff 화면: 나무(그림) + 변경 목록 + 차이 칸. 선택(자료·변경)은 이 화면 하나가 쥐고 주소(?doc=&commit=)와 맞춘다.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Info } from "lucide-react";
@@ -55,14 +55,13 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
   const [docId, setDocId] = useState<number | null>(() => (params.get("doc") ? Number(params.get("doc")) : null));
   const [commitId, setCommitId] = useState<string | null>(() => params.get("commit"));
   const [refresh, setRefresh] = useState(0);
-  const [filters, setFilters] = useState<LogFilters>(() => {
-    const cat = Number(params.get("category"));
-    return { documentId: null, categoryId: Number.isInteger(cat) && cat > 0 ? cat : null, actor: null };
-  });
   const [fps, setFps] = useState<number | null>(null);
 
-  // 카테고리 고르기는 목록과 나무에 함께 쓰이고 주소(?category=)에 남는다
-  const categoryId = filters.categoryId;
+  // 카테고리 고르기는 목록과 나무에 함께 쓰이고 주소(?category=)에 남는다. 주소에서 바로 읽어 뒤로·앞으로 가기를 따라간다
+  const catParam = Number(params.get("category"));
+  const categoryId = Number.isInteger(catParam) && catParam > 0 ? catParam : null;
+  const [restFilters, setRestFilters] = useState<Omit<LogFilters, "categoryId">>({ documentId: null, actor: null });
+  const filters = useMemo<LogFilters>(() => ({ ...restFilters, categoryId }), [restFilters, categoryId]);
   const tree = useLoad(() => api.getYggTree(treeQuery(categoryId)), [api, refresh, categoryId]);
   const categoryList = useLoad(() => api.listCategories(), [api, refresh]);
   // 첫 화면(카테고리를 고르지 않았을 때)은 카테고리 나무 한 그루. 변경 이력 나무(tree)를 기다리지 않는다
@@ -70,14 +69,15 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
   const overview = useLoad(() => (atTop ? api.getYggOverview() : Promise.resolve(null)), [api, refresh, atTop]);
   const overviewCats = useMemo(() => overview.data?.categories.filter((c) => c.documents > 0) ?? null, [overview.data]);
   const changeFilters = (f: LogFilters) => {
-    setFilters(f);
-    if (f.categoryId === filters.categoryId) return;
+    setRestFilters((cur) => (cur.documentId === f.documentId && cur.actor === f.actor ? cur : { documentId: f.documentId, actor: f.actor }));
+    if (f.categoryId === categoryId) return;
     const p = new URLSearchParams(params);
     if (f.categoryId !== null) p.set("category", String(f.categoryId));
     else p.delete("category");
-    setParams(p, { replace: true });
+    setParams(p); // 들어가기·나오기는 기록에 쌓아 뒤로 가기로 돌아올 수 있게 한다
   };
-  const layout = useMemo(() => (tree.data ? layoutTree(tree.data) : null), [tree.data]);
+  // 첫 화면은 변경 나무를 그리지 않으므로 무거운 배치(layoutTree)를 하지 않는다
+  const layout = useMemo(() => (tree.data && !atTop ? layoutTree(tree.data) : null), [tree.data, atTop]);
   // 확대 화면의 가지 색: 첫 화면에서 그 가지(고른 카테고리의 맨 위 조상)가 받은 얼음빛 색
   const tint = useMemo(() => {
     const idx = topColorIndex(categoryList.data?.items ?? [], categoryId);
@@ -138,21 +138,25 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
   );
   const pick = (c: Commit) => select(c.document_id, c.id);
 
+  // 자료의 가장 최근 변경: 나무 자료에서 바로 찾는다(변경은 오래된 것부터)
   const headOf = useCallback(
     (id: number): string | null => {
-      const b = layout?.branches.find((x) => x.documentId === id);
-      return b && b.nodes.length ? b.nodes[b.nodes.length - 1].commit.id : null;
+      for (const b of tree.data?.branches ?? []) {
+        const d = b.documents.find((x) => x.document.id === id);
+        if (d) return d.commits.length ? d.commits[d.commits.length - 1].id : null;
+      }
+      return null;
     },
-    [layout],
+    [tree.data],
   );
 
   // ?doc= 만 있으면 그 자료의 가장 최근 변경을 고른다
   useEffect(() => {
-    if (docId !== null && !commitId && layout) {
+    if (docId !== null && !commitId && tree.data) {
       const head = headOf(docId);
       if (head) select(docId, head);
     }
-  }, [docId, commitId, layout, headOf, select]);
+  }, [docId, commitId, tree.data, headOf, select]);
 
   const onRestored = async () => {
     setRefresh((n) => n + 1);
@@ -173,6 +177,18 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
   const partial = !!tree.data && tree.data.shown_documents < tree.data.total_documents;
   // 들어가기(FR118): 큰 가지 이름표와 길 표시는 카테고리 고르기(select)와 같은 상태를 바꾼다
   const enter = (id: number | null) => changeFilters({ ...filters, categoryId: id });
+  // 첫 화면의 가지 버튼(키보드 포커스)에서 들어가면 버튼이 사라져 포커스가 body 로 떨어지므로, 들어간 뒤 길 표시의 지금 위치로 옮긴다
+  const treebox = useRef<HTMLDivElement>(null);
+  const focusTrail = useRef(false);
+  const enterFromOverview = (id: number) => {
+    focusTrail.current = !!(document.activeElement instanceof HTMLElement && document.activeElement.closest(".ygg-ovw-hit"));
+    enter(id);
+  };
+  useEffect(() => {
+    if (!focusTrail.current || categoryId === null) return;
+    focusTrail.current = false;
+    treebox.current?.querySelector<HTMLElement>('.ygg-trail [aria-current="page"]')?.focus();
+  }, [categoryId]);
   const trail = useMemo(() => {
     const items = categoryList.data?.items ?? [];
     const known = categoryId === null || items.some((c) => c.id === categoryId);
@@ -188,7 +204,7 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
         <p className="text-sm text-t3">{t("yggdrasil.subtitle")}</p>
         {demo && (
           <span data-testid="ygg-demo" className="ml-auto rounded-[var(--radius-xs)] bg-bg3 px-2 py-0.5 font-mono text-xs text-t2">
-            {t("yggdrasil.demo", { documents: demo, commits: layout?.nodeCount ?? 0 })} · {fps === null ? "—" : `${fps} fps`}
+            {t("yggdrasil.demo", { documents: demo, commits: tree.data?.branches.reduce((n, b) => n + b.documents.reduce((m, d) => m + d.commits.length, 0), 0) ?? 0 })} · {fps === null ? "—" : `${fps} fps`}
           </span>
         )}
       </header>
@@ -201,7 +217,7 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
       )}
 
       <div className="ygg-grid">
-          <div className="ygg-treebox">
+          <div ref={treebox} className="ygg-treebox">
             <CategoryTrail items={trail} onSelect={enter} className="ygg-trail" />
             {atTop ? (
               <>
@@ -216,7 +232,7 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
                 )}
                 {overviewCats && overviewCats.length > 0 && (
                   <>
-                    <OverviewCanvas categories={overviewCats} onEnterCategory={(id) => enter(id)} reducedMotion={reduced} />
+                    <OverviewCanvas categories={overviewCats} onEnterCategory={enterFromOverview} reducedMotion={reduced} />
                     <p className="ygg-overview-hint">{t("yggdrasil.overview.hint")}</p>
                   </>
                 )}

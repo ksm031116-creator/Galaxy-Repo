@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { YggOverviewCategory } from "../../shared/api/types";
-import { hitOverview, layoutOverview, type MeasureText, type OverviewLabel, type OverviewLayout } from "../core/overviewTree";
+import { BH, hitOverview, layoutOverview, overviewWidth, type MeasureText, type OverviewLabel, type OverviewLayout } from "../core/overviewTree";
 import { drawHot, drawOverview } from "./drawOverview";
 
 export interface OverviewCanvasProps {
@@ -15,6 +15,8 @@ export interface OverviewCanvasProps {
 /** 확대 움직임 길이(ms) */
 export const ZOOM_MS = 450;
 const ZOOM_SCALE = 1.6; // 끝에서 2.6배
+/** 계산 좌표 폭을 묶는 단위 */
+const WIDTH_STEP = 10;
 
 interface View {
   k: number;
@@ -52,7 +54,9 @@ export function OverviewCanvas({ categories, onEnterCategory, reducedMotion }: O
   }, []);
 
   const box = size.w > 0 && size.h > 0 ? size : { w: 800, h: 560 };
-  const layout = useMemo(() => layoutOverview(categories, { width: box.w, height: box.h }, measure), [categories, box.w, box.h, measure]);
+  // 배치는 계산 좌표의 폭에만 달려 있다. 폭을 10 단위로 묶어, 창 크기를 끄는 동안 폭이 실제로 달라질 때만 다시 계산한다
+  const bw = overviewWidth({ width: box.w, height: box.h }, WIDTH_STEP);
+  const layout = useMemo(() => layoutOverview(categories, { width: bw, height: BH }, measure), [categories, bw, measure]);
   const view = viewOf(layout, box.w, box.h);
   const info = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
 
@@ -131,16 +135,18 @@ export function OverviewCanvas({ categories, onEnterCategory, reducedMotion }: O
     if (!zoom) paint(0, null, hot);
   }, [paint, hot, zoom]);
 
-  // 확대 움직임
+  // 확대 움직임: 확대 상태에만 묶는다. 그리기 함수는 ref 로 읽어, 도중에 자료가 새로 와도 처음부터 다시 하지 않는다
   const enterRef = useRef(onEnterCategory);
   enterRef.current = onEnterCategory;
+  const paintRef = useRef(paint);
+  paintRef.current = paint;
   useEffect(() => {
     if (!zoom) return;
     const start = performance.now();
     let raf = 0;
     const step = (now: number) => {
       const p = Math.min(1, (now - start) / ZOOM_MS);
-      paint(ease(p), zoom.focus, null);
+      paintRef.current(ease(p), zoom.focus, null);
       if (p < 1) raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
@@ -149,7 +155,7 @@ export function OverviewCanvas({ categories, onEnterCategory, reducedMotion }: O
       cancelAnimationFrame(raf);
       clearTimeout(done);
     };
-  }, [zoom, paint]);
+  }, [zoom]);
 
   const enter = (a: OverviewLabel) => {
     if (zoom) return;
@@ -238,6 +244,7 @@ export function OverviewCanvas({ categories, onEnterCategory, reducedMotion }: O
           />
         );
       })}
+      {layout.tops.length === 0 && <p className="absolute inset-0 z-10 grid place-items-center text-sm text-t3">{t("yggdrasil.tree.empty")}</p>}
     </div>
   );
 }
