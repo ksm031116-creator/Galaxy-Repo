@@ -6,6 +6,21 @@ from app.adapters.inbound.http.auth_gate import AccountRoute
 from app.adapters.inbound.http.documents import content_disposition
 from app.application.errors import AppError
 
+MAX_DIRECT_CATEGORIES = 50
+
+
+def _category_ids(value: str | None) -> list[int] | None:
+    """`12,15,18` -> [12, 15, 18] (중복은 한 번). 빈 값은 안 준 것. 숫자가 아니거나 50개를 넘으면 400."""
+    if value is None or not value.strip():
+        return None
+    parts = [p.strip() for p in value.split(",")]
+    if not all(p.isascii() and p.isdigit() for p in parts):
+        raise AppError("request.invalid", {"field": "direct_category_ids"})
+    ids = sorted({int(p) for p in parts})
+    if len(ids) > MAX_DIRECT_CATEGORIES:
+        raise AppError("request.invalid", {"field": "direct_category_ids"})
+    return ids
+
 
 def build_router(container) -> APIRouter:
     router = APIRouter(route_class=AccountRoute)
@@ -18,8 +33,12 @@ def build_router(container) -> APIRouter:
         return queries.overview()
 
     @router.get("/api/yggdrasil/tree")
-    def tree(limit_per_document: int | None = None, max_documents: int | None = None, category_id: int | None = None):
-        return queries.tree(limit_per_document, max_documents, category_id)
+    def tree(limit_per_document: int | None = None, max_documents: int | None = None, category_id: int | None = None,
+             direct_category_ids: str | None = None, max_per_category: int | None = None):
+        direct = _category_ids(direct_category_ids)
+        if direct is None:
+            return queries.tree(limit_per_document, max_documents, category_id)
+        return queries.tree(limit_per_document, max_documents, category_id, direct, max_per_category)
 
     @router.get("/api/yggdrasil/log")
     def log(document_id: int | None = None, category_id: int | None = None, actor: str | None = None,

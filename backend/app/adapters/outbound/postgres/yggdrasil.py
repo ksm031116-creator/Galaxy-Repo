@@ -73,13 +73,37 @@ class PgYggdrasilRepository:
         if limit is not None:
             sql += " LIMIT %s"
             params = [*params, limit]
-        rows = self._q(sql, params).fetchall()
+        return self._finish(self._q(sql, params).fetchall()), total
+
+    def live_documents_direct(self, category_ids: list[int], per_category: int) -> tuple[list[dict], int]:
+        """(고른 자료들, 그 카테고리들에 바로 든 전체 수). 휴지통의 자료와 지운 카테고리는 없다.
+
+        카테고리마다 따로 변경이 많은 순(같으면 최근 순)으로 per_category 개까지, 쿼리 한 번(창 함수)으로 고른다.
+        """
+        rows = self._q(
+            "SELECT d.id, d.kind, d.original_name, d.content_hash, d.mime, d.size_bytes, d.title, d.summary, "
+            "d.keywords, d.category_id, d.uploaded_by, d.created_at, d.updated_at, a.login_id AS uploader_login, "
+            "t.body_hash, d.total FROM ("
+            "  SELECT d.*, count(*) OVER () AS total, row_number() OVER ("
+            "    PARTITION BY d.category_id ORDER BY coalesce(v.n, 0) DESC, d.updated_at DESC, d.id DESC) AS rn"
+            "  FROM documents d JOIN categories c ON c.id = d.category_id AND c.deleted_at IS NULL"
+            "  LEFT JOIN (SELECT document_id, count(*) AS n FROM document_versions GROUP BY document_id) v"
+            "    ON v.document_id = d.id"
+            "  WHERE d.deleted_at IS NULL AND d.category_id = ANY(%s)) d "
+            "LEFT JOIN accounts a ON a.id = d.uploaded_by LEFT JOIN document_texts t ON t.document_id = d.id "
+            "WHERE d.rn <= %s ORDER BY d.category_id, d.rn", (list(category_ids), per_category)).fetchall()
+        total = rows[0]["total"] if rows else 0  # 자료가 있는 카테고리는 rn=1 이 늘 남는다
+        for r in rows:
+            del r["total"]
+        return self._finish(rows), total
+
+    def _finish(self, rows: list[dict]) -> list[dict]:
         cats = self._categories() if rows else {}
         for r in rows:
             r["category"] = cats.get(r["category_id"]) if r["category_id"] is not None else None
             login = r.pop("uploader_login")
             r["uploader"] = {"id": r["uploaded_by"], "login_id": login} if r["uploaded_by"] is not None else None
-        return rows, total
+        return rows
 
     def versions_for(self, doc_ids: list[int]) -> dict[int, list[dict]]:
         """버전 스냅샷을 저장된 모양 그대로(본문 대신 `body_hash`). 본문을 객체 저장소에서 풀지 않는다."""

@@ -20,6 +20,7 @@ __all__ = ["YggdrasilQueries", "commits_of", "find_commit", "public"]
 
 DEFAULT_PER_DOCUMENT, MAX_PER_DOCUMENT = 30, 100
 DEFAULT_DOCUMENTS, MAX_DOCUMENTS = 200, 1000
+DEFAULT_PER_CATEGORY, MAX_PER_CATEGORY = 12, 80
 DEFAULT_LOG, MAX_LOG = 50, 200
 ACTORS = ("user", "ai", "system")
 
@@ -62,17 +63,27 @@ class YggdrasilQueries:
         self._clock = clock
 
     def tree(self, limit_per_document: int | None = None, max_documents: int | None = None,
-             category_id: int | None = None) -> dict:
-        """자료가 max_documents 보다 많으면 변경이 많은 자료부터, 같으면 최근에 바뀐 것부터 고른다(FR106)."""
+             category_id: int | None = None, direct_category_ids: list[int] | None = None,
+             max_per_category: int | None = None) -> dict:
+        """자료가 max_documents 보다 많으면 변경이 많은 자료부터, 같으면 최근에 바뀐 것부터 고른다(FR106).
+
+        direct_category_ids 가 있으면 그 카테고리들에 **바로 든** 자료만, 카테고리마다 따로 max_per_category 개까지
+        같은 기준으로 고르고, 가지는 그 카테고리 자신이다(category_id·max_documents 는 쓰지 않는다).
+        """
         per_doc = _clamp(limit_per_document, DEFAULT_PER_DOCUMENT, MAX_PER_DOCUMENT)
+        direct = direct_category_ids is not None
         with self._uow() as uow:
-            cats = None
-            if category_id is not None:
-                cats = uow.category_tree.descendants(category_id)
-                if not cats:
-                    raise AppError("category.not_found")
-            docs, total = uow.yggdrasil.live_documents(
-                category_ids=cats, limit=_clamp(max_documents, DEFAULT_DOCUMENTS, MAX_DOCUMENTS), order="commits")
+            if direct:
+                docs, total = uow.yggdrasil.live_documents_direct(
+                    sorted(set(direct_category_ids)), _clamp(max_per_category, DEFAULT_PER_CATEGORY, MAX_PER_CATEGORY))
+            else:
+                cats = None
+                if category_id is not None:
+                    cats = uow.category_tree.descendants(category_id)
+                    if not cats:
+                        raise AppError("category.not_found")
+                docs, total = uow.yggdrasil.live_documents(
+                    category_ids=cats, limit=_clamp(max_documents, DEFAULT_DOCUMENTS, MAX_DOCUMENTS), order="commits")
             histories = commits_of(uow, docs)
             shown = {d["id"]: histories[d["id"]][-per_doc:] for d in docs}
             ensure_line_counts(uow, [c for commits in shown.values() for c in commits])
@@ -81,7 +92,7 @@ class YggdrasilQueries:
         for doc in sorted(docs, key=lambda d: d["id"]):
             cat = doc.get("category")
             path = [p["name"] for p in (cat or {}).get("path", [])]
-            branch_id, branch_name = _branch_of(cat, category_id)
+            branch_id, branch_name = (cat["id"], cat["name"]) if direct else _branch_of(cat, category_id)
             branch = branches.setdefault(branch_id, {
                 "category": {"id": branch_id, "name": branch_name, "color_index": (cat or {}).get("color_index", 0)},
                 "documents": []})
