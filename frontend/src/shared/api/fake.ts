@@ -1199,5 +1199,22 @@ export function createDemoFake(): FakeApi {
   const old = fake.seedDocument({ title: "오래된 초안", category_id: sci.id });
   void fake.deleteDocument(old.id);
   fake.logAudit("document.analyzed", { type: "document", id: 1, title: "브랜드 리뉴얼 사례 모음" }, { kind: "ai", login_id: "owner", on_behalf_of: "owner" });
+  // Yggdrasil Diff 를 둘러볼 수 있게 변경 이력을 쌓는다(자료마다 고치기, AI 정리, 되돌리기가 섞여 있다)
+  const law = fake.addCategory({ name: "법률" });
+  const docs = [
+    ...["계약서 검토 노트", "개인정보 처리 방침", "판례 요약"].map((title) => fake.seedDocument({ title, category_id: law.id, body_markdown: "# " + title + "\n\n첫째 줄\n둘째 줄\n셋째 줄\n넷째 줄\n다섯째 줄" })),
+    ...fake.documents.filter((d) => !d.deleted_at && d.title !== "오래된 초안"),
+  ];
+  docs.forEach((d, i) => {
+    for (let n = 0; n < 2 + (i % 4); n++) {
+      const cur = fake.documents.find((x) => x.id === d.id)!;
+      void fake.updateDocument(d.id, { row_version: cur.row_version, body_markdown: `${cur.body_markdown}\n고친 줄 ${n + 1}`, ...(n === 1 ? { title: `${cur.title} (개정)` } : {}) });
+      if (n % 2 === 1) fake.seedChangeSet("analyze", [d.id], (x) => void (x.summary = `${x.title} AI 요약 ${n}`));
+    }
+    if (i % 3 === 0) {
+      const vn = fake.versionLog.get(d.id)?.length ?? 0;
+      if (vn > 1) void fake.restoreVersion(d.id, vn - 1);
+    }
+  });
   return fake;
 }

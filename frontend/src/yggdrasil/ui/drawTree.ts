@@ -161,7 +161,7 @@ export function drawStatic(ctx: CanvasRenderingContext2D, layout: TreeLayout, vi
       const st = nodeStyle(n.commit);
       const img = sprite(st.kind);
       if (!img) continue;
-      const size = nodeWorldSize(st.size * 2.6, view.k);
+      const size = nodeWorldSize(st.size * 3.2, view.k);
       ctx.drawImage(img, n.x - size / 2, n.y - size / 2, size, size);
     }
   }

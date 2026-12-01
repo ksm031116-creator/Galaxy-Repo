@@ -206,6 +206,6 @@ export function layoutTree(tree: YggTree): TreeLayout {
   };
   boughs.forEach((b) => b.path.forEach(grow));
   laid.forEach((b) => b.path.forEach(grow));
-  roots.forEach((r) => r.forEach(grow));
+  roots.forEach((r) => r.forEach((p) => grow({ x: p.x * 0.5, y: p.y })));
   return { trunk, boughs, branches: laid, roots, ringRadii, nodeCount: laid.reduce((m, b) => m + b.nodes.length, 0), bounds: { minX, minY, maxX, maxY } };
 }

@@ -166,7 +166,6 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
       )}
 
       <div className="ygg-grid">
-        <div className="min-w-0 space-y-4">
           <div className="ygg-treebox">
             {!!tree.error && !tree.data && (
               <p role="alert" className="absolute inset-x-0 top-4 z-10 text-center text-sm text-danger">
@@ -191,6 +190,7 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
             <Legend />
             {tree.data && <StorageCard storage={tree.data.storage} />}
           </div>
+          <div className="ygg-area-log min-w-0">
           <LogList
             items={items}
             selectedId={commitId}
@@ -205,8 +205,8 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
             documents={docs}
             categories={cats}
           />
-        </div>
-        <aside className="min-w-0">
+          </div>
+        <aside className="ygg-area-side min-w-0">
           {docId !== null && commitId ? (
             <DiffPanel key={`${docId}-${commitId}`} documentId={docId} commitId={commitId} onRestored={onRestored} />
           ) : (

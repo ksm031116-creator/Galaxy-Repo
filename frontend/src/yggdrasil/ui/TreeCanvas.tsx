@@ -55,6 +55,7 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
   const view = useRef<View>({ k: 1, tx: 0, ty: 0 });
   const size = useRef({ w: 0, h: 0 });
   const fitted = useRef(false);
+  const touched = useRef(false);
   const cache = useRef<HTMLCanvasElement | null>(null);
   const dirty = useRef(true);
   const hoverRef = useRef<Hover>(null);
@@ -77,7 +78,8 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
     const dpr = window.devicePixelRatio || 1;
     el.width = Math.max(1, Math.round(r.width * dpr));
     el.height = Math.max(1, Math.round(r.height * dpr));
-    if (!fitted.current && r.width > 0) {
+    // 사용자가 확대·이동하기 전에는 칸 크기가 바뀔 때마다 처음 위치로 다시 맞춘다
+    if ((!fitted.current || !touched.current) && r.width > 0) {
       view.current = fitView(layoutRef.current.bounds, r.width, r.height);
       fitted.current = true;
     }
@@ -86,14 +88,15 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
     redraw.current();
   }, []);
 
-  const applyView = (v: View) => {
+  const applyView = (v: View, byUser = true) => {
+    touched.current = byUser;
     view.current = v;
     dirty.current = true;
     setTick((n) => n + 1);
     redraw.current();
   };
 
-  const reset = () => applyView(fitView(layout.bounds, size.current.w, size.current.h));
+  const reset = () => applyView(fitView(layout.bounds, size.current.w, size.current.h), false);
   const zoomBy = (f: number) => applyView(zoomAt(view.current, f, size.current.w / 2, size.current.h / 2));
 
   // 그리기: 정지 그림은 따로 모아 두고(cache), 움직이는 빛과 마우스 올림만 매 프레임 덧그린다.
@@ -209,10 +212,20 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
     else if (hit?.kind === "branch") onSelectDocument(hit.branch.documentId);
   };
 
-  const onWheel = (e: React.WheelEvent) => {
+  // 휠은 확대·축소에 쓴다. React 의 휠 처리는 passive 라 페이지가 같이 스크롤되므로, 직접 막을 수 있는 리스너를 단다.
+  const wheelRef = useRef<(e: WheelEvent) => void>(() => {});
+  wheelRef.current = (e: WheelEvent) => {
+    e.preventDefault();
     const p = local(e);
     applyView(zoomAt(view.current, Math.exp(-e.deltaY * 0.0015), p.x, p.y));
   };
+  useEffect(() => {
+    const el = canvas.current;
+    if (!el) return;
+    const on = (e: WheelEvent) => wheelRef.current(e);
+    el.addEventListener("wheel", on, { passive: false });
+    return () => el.removeEventListener("wheel", on);
+  }, []);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "+" || e.key === "=") zoomBy(1.25);
@@ -249,7 +262,6 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
         onPointerLeave={() => {
           if (!drag.current) setHoverTo(null);
         }}
-        onWheel={onWheel}
         onKeyDown={onKeyDown}
       />
       {layout.boughs.map((b) => (
