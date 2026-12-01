@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# 은하 보관함 app 이미지: 화면 빌드 -> Python 실행 환경(+Node, Claude Code, kordoc).
+# Galaxy Repo app 이미지: 화면 빌드 -> Python 실행 환경(+Node, Claude Code, kordoc).
 # api 와 worker 가 이 이미지 하나를 쓴다. 시작 명령만 다르다.
 
 # --- 화면: 의존 패키지 (화면 테스트도 이 단계를 쓴다) ---

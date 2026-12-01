@@ -1,4 +1,4 @@
-# 은하 보관함 디자인 가이드 (DESIGN_REFERENCE)
+# Galaxy Repo 디자인 가이드 (DESIGN_REFERENCE)
 
 작성일: 2026-11-30 / 대상: React + Vite + TypeScript + Tailwind CSS, 데스크톱 1280px 이상, 로컬 실행, 기본 언어 한국어, 기본 다크 테마.
 

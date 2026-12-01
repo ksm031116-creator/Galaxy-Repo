@@ -1,4 +1,4 @@
-# 은하 보관함. 실행: docker compose up -d --build
+# Galaxy Repo. 실행: docker compose up -d --build
 # 프로젝트 이름을 직접 적는다. 폴더 이름("기말 과제")에서는 이름을 만들 수 없다(설계 §2.4).
 name: galaxy-archive
 

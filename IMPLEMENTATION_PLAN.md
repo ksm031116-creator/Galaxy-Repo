@@ -1,4 +1,4 @@
-# 은하 보관함 구현 계획서
+# Galaxy Repo 구현 계획서
 
 **버전 1.0** | 작성일 2026년 11월 30일 | 기준 문서 `PRD_SRS.md` v1.3, `IMPLEMENTATION_DESIGN.md` v1.2 | 마감 2026년 12월 2일
 
