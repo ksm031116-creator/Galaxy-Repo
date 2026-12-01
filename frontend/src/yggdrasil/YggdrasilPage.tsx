@@ -55,14 +55,13 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
   const [docId, setDocId] = useState<number | null>(() => (params.get("doc") ? Number(params.get("doc")) : null));
   const [commitId, setCommitId] = useState<string | null>(() => params.get("commit"));
   const [refresh, setRefresh] = useState(0);
-  const [filters, setFilters] = useState<LogFilters>(() => {
-    const cat = Number(params.get("category"));
-    return { documentId: null, categoryId: Number.isInteger(cat) && cat > 0 ? cat : null, actor: null };
-  });
   const [fps, setFps] = useState<number | null>(null);
 
-  // 카테고리 고르기는 목록과 나무에 함께 쓰이고 주소(?category=)에 남는다
-  const categoryId = filters.categoryId;
+  // 카테고리 고르기는 목록과 나무에 함께 쓰이고 주소(?category=)에 남는다. 주소에서 바로 읽어 뒤로·앞으로 가기를 따라간다
+  const catParam = Number(params.get("category"));
+  const categoryId = Number.isInteger(catParam) && catParam > 0 ? catParam : null;
+  const [restFilters, setRestFilters] = useState<Omit<LogFilters, "categoryId">>({ documentId: null, actor: null });
+  const filters = useMemo<LogFilters>(() => ({ ...restFilters, categoryId }), [restFilters, categoryId]);
   const tree = useLoad(() => api.getYggTree(treeQuery(categoryId)), [api, refresh, categoryId]);
   const categoryList = useLoad(() => api.listCategories(), [api, refresh]);
   // 첫 화면(카테고리를 고르지 않았을 때)은 카테고리 나무 한 그루. 변경 이력 나무(tree)를 기다리지 않는다
@@ -70,12 +69,12 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
   const overview = useLoad(() => (atTop ? api.getYggOverview() : Promise.resolve(null)), [api, refresh, atTop]);
   const overviewCats = useMemo(() => overview.data?.categories.filter((c) => c.documents > 0) ?? null, [overview.data]);
   const changeFilters = (f: LogFilters) => {
-    setFilters(f);
-    if (f.categoryId === filters.categoryId) return;
+    setRestFilters((cur) => (cur.documentId === f.documentId && cur.actor === f.actor ? cur : { documentId: f.documentId, actor: f.actor }));
+    if (f.categoryId === categoryId) return;
     const p = new URLSearchParams(params);
     if (f.categoryId !== null) p.set("category", String(f.categoryId));
     else p.delete("category");
-    setParams(p, { replace: true });
+    setParams(p); // 들어가기·나오기는 기록에 쌓아 뒤로 가기로 돌아올 수 있게 한다
   };
   const layout = useMemo(() => (tree.data ? layoutTree(tree.data) : null), [tree.data]);
   // 확대 화면의 가지 색: 첫 화면에서 그 가지(고른 카테고리의 맨 위 조상)가 받은 얼음빛 색
