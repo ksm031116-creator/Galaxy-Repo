@@ -562,12 +562,13 @@ function buildOrb(o: OrbSpec, h: number, lo: number, hi: number, cx: Ctx, baseW:
     y = ny;
     hh = clamp(hh * 0.93, lo, hi);
   }
-  const r = clamp(3.2 + 2.4 * Math.log10(1 + o.commits), 5, 12);
+  // 곁가지가 적으면(4개 이하, 이름 붙은 작은 가지) 구슬·작은 가지를 더 크게: 성긴 화면이 허전하지 않게
+  const r = clamp(3.2 + 2.4 * Math.log10(1 + o.commits), 5, 12) * (o.showNames ? 1.5 : 1);
   sh.orbs.push({ spec: o, x, y, r });
   const u = cx.unit;
   // 작은 가지: 구슬 위로 부채꼴(150°), 처지지 않게 ±MAX_HEADING 안
   const m = Math.min(9, o.grand.length);
-  const long = o.showNames ? 46 : 26;
+  const long = o.showNames ? 62 : 26;
   let reach = r * 2.6;
   const placed: BranchLabel[] = [];
   for (let i = 0; i < m; i++) {
@@ -581,6 +582,11 @@ function buildOrb(o: OrbSpec, h: number, lo: number, hi: number, cx: Ctx, baseW:
       const s = ux(al);
       a.x = s < -0.3 ? e.x - 5 * u - a.w : s > 0.3 ? e.x + 5 * u : e.x - a.w / 2;
       a.y = s < -0.3 || s > 0.3 ? e.y - a.h / 2 - 3 * u : e.y - a.h - 5 * u;
+      // 자리가 없으면 작은 가지 끝 위쪽 가운데도 본다(작은 가지마다 이름을 다 붙이려고)
+      if (placed.some((b) => boxHit(a, b, 3))) {
+        a.x = e.x - a.w / 2;
+        a.y = e.y - a.h - 5 * u;
+      }
       if (!placed.some((b) => boxHit(a, b, 3))) placed.push(a);
     }
   }
@@ -862,6 +868,8 @@ export function layoutBranch(scene: SceneInput, tree: YggTree | null, opts: Layo
     for (let i = 0; i < pads.length; i += 5) if (near(a.x, a.y, b.x, b.y, pads[i], pads[i + 1], pads[i + 2], pads[i + 3], pads[i + 4] / 2 + 3)) return false;
     return true;
   };
+  // 첫 화면 수관만큼 풍성하게: 가지 굵기에 맞춘 크기로 촘촘히, 잔가지에서 한 번 더 갈라진 잔가지와 빛점
+  const ds = Math.max(1, girth / 12);
   const sprout = (path: Pt[], seed: number, every: number, size: number) => {
     let total = 0;
     for (let i = 1; i < path.length; i++) total += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
@@ -876,12 +884,27 @@ export function layoutBranch(scene: SceneInput, tree: YggTree | null, opts: Layo
       const e = { x: p.x + ux(al) * len, y: p.y + uy(al) * len - len * 0.12 };
       const start = { x: p.x + ux(al) * 4, y: p.y + uy(al) * 4 };
       if (!free(start, e)) continue;
-      deco.push({ p, c: { x: p.x + ux(al) * len * 0.5, y: p.y + uy(al) * len * 0.5 }, e, w: size > 20 ? 1.1 : 0.8, a: size > 20 ? 0.45 : 0.34 });
-      dots.push({ x: e.x, y: e.y, r: 0.7 + 0.8 * hash01(seed + i, 14), a: 0.45 + 0.5 * hash01(seed + i, 15) });
+      const big = size > 26 * ds;
+      deco.push({ p, c: { x: p.x + ux(al) * len * 0.5, y: p.y + uy(al) * len * 0.5 }, e, w: (big ? 1.1 : 0.8) * Math.sqrt(ds), a: big ? 0.45 : 0.36 });
+      dots.push({ x: e.x, y: e.y, r: (0.7 + 0.8 * hash01(seed + i, 14)) * Math.sqrt(ds), a: 0.45 + 0.5 * hash01(seed + i, 15) });
+      // 한 번 더 갈라진 잔가지(가운데쯤에서 바깥으로)
+      const m = { x: p.x + ux(al) * len * 0.55, y: p.y + uy(al) * len * 0.55 - len * 0.05 };
+      const al2 = clamp(al + (i % 2 ? 1 : -1) * (28 + 20 * hash01(seed + i, 20)) * DEG, -LIM_LAT, LIM_LAT);
+      const len2 = len * (0.45 + 0.2 * hash01(seed + i, 21));
+      const e2 = { x: m.x + ux(al2) * len2, y: m.y + uy(al2) * len2 - len2 * 0.1 };
+      if (free(m, e2)) {
+        deco.push({ p: m, c: { x: m.x + ux(al2) * len2 * 0.5, y: m.y + uy(al2) * len2 * 0.5 }, e: e2, w: 0.7 * Math.sqrt(ds), a: 0.32 });
+        dots.push({ x: e2.x, y: e2.y, r: (0.5 + 0.7 * hash01(seed + i, 22)) * Math.sqrt(ds), a: 0.35 + 0.5 * hash01(seed + i, 23) });
+      }
+      for (let j = 0; j < 2; j++) {
+        const t = hash01(seed + i * 7 + j, 24) * Math.PI * 2;
+        const rr = (6 + 14 * hash01(seed + i * 7 + j, 25)) * ds;
+        dots.push({ x: e.x + Math.cos(t) * rr, y: e.y + Math.sin(t) * rr * 0.8, r: (0.4 + 0.6 * hash01(seed + i * 7 + j, 26)) * Math.sqrt(ds), a: 0.25 + 0.4 * hash01(seed + i * 7 + j, 27) });
+      }
     }
   };
-  sprout(trunkChain.path, catUid(scene.id), final ? 70 : 46, 30);
-  for (const b of boughs) sprout(b.path, catUid(b.categoryId), 30, 20);
+  sprout(trunkChain.path, catUid(scene.id), (final ? 40 : 22) * ds, 38 * ds);
+  for (const b of boughs) sprout(b.path, catUid(b.categoryId), 16 * ds, 24 * ds);
   for (const o of shape.orbs)
     for (let i = 0; i < 12; i++) {
       const a = hash01(o.spec.uid + i, 16) * Math.PI * 2;
