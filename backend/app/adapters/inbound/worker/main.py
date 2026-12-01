@@ -17,7 +17,7 @@ from app.bootstrap.settings import Settings, load_settings
 
 log = logging.getLogger("worker")
 HEARTBEAT_FILE = Path(os.environ.get("WORKER_HEARTBEAT_FILE", "/tmp/worker-ready"))
-LANE_IDLE_SECONDS = 2.0
+LANE_IDLE_SECONDS = 0.5  # 처음에는 2초였다. 자료를 하나씩 이어서 넣을 때(가져오기) 작업마다 최대 2초를 쉬어 느렸다
 SCHEDULER_SECONDS = 60.0
 MAX_BACKOFF_SECONDS = 30.0
 
