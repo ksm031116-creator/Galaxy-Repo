@@ -373,5 +373,10 @@
     "method": "GET",
     "path": "/api/yggdrasil/tree",
     "status": 200
+  },
+  "ygg_tree_direct": {
+    "method": "GET",
+    "path": "/api/yggdrasil/tree?direct_category_ids=1%2C3%2C5%2C6&max_per_category=2",
+    "status": 200
   }
 }

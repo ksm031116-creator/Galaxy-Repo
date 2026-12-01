@@ -432,7 +432,7 @@
 | 요청 | 설명 | 응답 |
 |---|---|---|
 | `GET /api/yggdrasil/overview` | 첫 화면(카테고리가 가지인 나무)의 카테고리별 자료 수·변경 수 | 200 Overview |
-| `GET /api/yggdrasil/tree` | 나무를 그릴 자료. 쿼리 `limit_per_document`(기본 30, 최대 100), `max_documents`(기본 200), `category_id`(그 카테고리와 아래의 자료만) | 200 Tree / 404 `category.not_found` |
+| `GET /api/yggdrasil/tree` | 나무를 그릴 자료. 쿼리 `limit_per_document`(기본 30, 최대 100), `max_documents`(기본 200), `category_id`(그 카테고리와 아래의 자료만), `direct_category_ids`(쉼표로 이은 카테고리 번호, 최대 50개, 중복은 한 번: 그 카테고리에 **바로 든** 자료만 주고 가지는 그 카테고리 자신, id 오름차순. 이 값이 있으면 `category_id`·`max_documents`는 쓰지 않는다. 없는·지운 번호는 건너뛴다. `total_documents`는 그 카테고리들에 바로 든 자료 전체 수), `max_per_category`(`direct_category_ids`와 함께, 카테고리마다 따로 변경이 많은 순·같으면 최근 순으로 고를 수. 1~80, 기본 12, 벗어나면 잘라 맞춤) | 200 Tree / 400 `request.invalid`(`direct_category_ids`가 숫자가 아니거나 50개 초과) / 404 `category.not_found` |
 | `GET /api/yggdrasil/log` | 변경 목록(최근 것부터). 쿼리 `document_id`, `category_id`, `actor`(`user`·`ai`·`system`), `limit`(기본 50), `cursor` | 200 `{ "items": [Commit], "next_cursor": null }` |
 | `GET /api/yggdrasil/diff` | 두 변경 사이의 차이. 쿼리 `document_id`, `to`(커밋 번호), `from`(생략하면 `to`의 바로 앞) | 200 Diff / 404 `commit.not_found` |
 | `GET /api/yggdrasil/storage` | 저장 공간 | 200 Storage |

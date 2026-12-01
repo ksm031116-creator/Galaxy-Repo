@@ -78,6 +78,20 @@ class FakeYgg:
         out = [{**{k: v for k, v in d.items() if k != "markdown"}, "body_hash": h(d["markdown"])} for d in docs[:limit]]
         return out, len(docs)
 
+    def live_documents_direct(self, category_ids, per_category):
+        """그 카테고리에 바로 든 자료만, 카테고리마다 변경 많은 순(같으면 최근 순)으로 per_category 개까지."""
+        self.direct_calls = getattr(self, "direct_calls", []) + [(list(category_ids), per_category)]
+        live = [d for d in self.d.docs.values() if not d.get("deleted_at") and d["category_id"] in category_ids
+                and d["category_id"] in CATS and d["category_id"] not in DELETED_CATS]
+        live.sort(key=lambda d: (len(self.d.versions[d["id"]]), d["updated_at"], d["id"]), reverse=True)
+        taken: dict[int, int] = {}
+        out = []
+        for d in live:
+            if taken.get(d["category_id"], 0) < per_category:
+                taken[d["category_id"]] = taken.get(d["category_id"], 0) + 1
+                out.append({**{k: v for k, v in d.items() if k != "markdown"}, "body_hash": h(d["markdown"])})
+        return out, len(live)
+
     def versions_for(self, ids):
         out = {}
         for i in ids:
@@ -360,3 +374,69 @@ def test_overview_reads_no_body(world):
     world.ygg.reads = 0
     world.q.overview()
     assert world.ygg.reads == 0 and world.stats.puts == 0
+
+
+# ---- 고른 카테고리에 바로 든 자료만 (direct_category_ids, max_per_category) ----
+def direct_branches(tree):
+    return {b["category"]["id"]: [d["document"]["id"] for d in b["documents"]] for b in tree["branches"]}
+
+
+def test_tree_direct_gives_only_documents_directly_in_each_category(world):
+    tree = world.q.tree(direct_category_ids=[2])
+    assert direct_branches(tree) == {2: [2]}  # 아래 카테고리 3(기말 과제)의 자료 1 은 없다
+    both = world.q.tree(direct_category_ids=[3, 2])
+    assert [b["category"] for b in both["branches"]] == [
+        {"id": 2, "name": "생성형 AI와 서비스개발", "color_index": 1}, {"id": 3, "name": "기말 과제", "color_index": 2}]
+    assert direct_branches(both) == {2: [2], 3: [1]}
+    doc = both["branches"][1]["documents"][0]
+    assert doc["document"]["category_path"] == ["학습", "생성형 AI와 서비스개발", "기말 과제"]
+    assert doc["total_commits"] == 4
+    assert (both["total_documents"], both["shown_documents"]) == (2, 2)
+    assert both["storage"] == world.q.tree()["storage"] and both["generated_at"] == "2026-09-01T00:00:00Z"
+
+
+def test_tree_direct_caps_each_category_separately_by_change_count(world):
+    world.data.add(6, 2, [code(1), code(2), code(3), code(4)], 6)  # 생성형 AI 바로 아래, 변경 4개
+    tree = world.q.tree(direct_category_ids=[2, 5], max_per_category=1)
+    assert direct_branches(tree) == {2: [6], 5: [5]}  # 카테고리마다 변경이 가장 많은 하나
+    assert (tree["total_documents"], tree["shown_documents"]) == (4, 2)
+    two = world.q.tree(direct_category_ids=[2, 5], max_per_category=2)
+    assert direct_branches(two) == {2: [2, 6], 5: [4, 5]} and two["shown_documents"] == 4
+
+
+def test_tree_direct_ties_on_change_count_go_to_the_most_recent(world):
+    world.data.add(6, 5, [code(1), code(2), code(3)], 9)  # 5 와 같은 변경 3개, 더 최근
+    tree = world.q.tree(direct_category_ids=[5], max_per_category=1)
+    assert direct_branches(tree) == {5: [6]}
+
+
+def test_tree_direct_leaves_out_trashed_documents_and_skips_unknown_ids(world):
+    world.data.docs[5]["deleted_at"] = T0
+    world.data.add(6, 7, [code(1)], 9)  # 지운 카테고리 7 의 자료
+    tree = world.q.tree(direct_category_ids=[5, 7, 99, 6])
+    assert direct_branches(tree) == {5: [4]}
+    assert (tree["total_documents"], tree["shown_documents"]) == (1, 1)
+    none = world.q.tree(direct_category_ids=[99])
+    assert none["branches"] == [] and (none["total_documents"], none["shown_documents"]) == (0, 0)
+
+
+def test_tree_direct_ignores_category_id_and_max_documents_and_dedups(world):
+    tree = world.q.tree(direct_category_ids=[5, 5, 3], category_id=99, max_documents=1)
+    assert direct_branches(tree) == {3: [1], 5: [4, 5]}
+    assert world.ygg.direct_calls[-1] == ([3, 5], 12)  # 중복은 한 번, 기본 12
+
+
+def test_tree_direct_clamps_max_per_category_and_keeps_limit_per_document(world):
+    world.q.tree(direct_category_ids=[3], max_per_category=1000)
+    assert world.ygg.direct_calls[-1][1] == 80
+    world.q.tree(direct_category_ids=[3], max_per_category=-5)
+    assert world.ygg.direct_calls[-1][1] == 1
+    tree = world.q.tree(direct_category_ids=[3], limit_per_document=2)
+    doc = tree["branches"][0]["documents"][0]
+    assert doc["total_commits"] == 4 and len(doc["commits"]) == 2
+
+
+def test_tree_without_direct_ids_is_unchanged(world):
+    assert world.q.tree(direct_category_ids=None) == world.q.tree()
+    assert world.q.tree(category_id=1, direct_category_ids=None) == world.q.tree(category_id=1)
+    assert not hasattr(world.ygg, "direct_calls")

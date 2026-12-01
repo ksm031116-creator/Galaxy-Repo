@@ -105,6 +105,9 @@ def test_requests_stay_fast_after_precomputing(seeded):
     tree, timings["tree"] = _timed(lambda: q.tree())
     sub, timings["tree?category_id"] = _timed(lambda: q.tree(category_id=mid))
     clog, timings["log?category_id"] = _timed(lambda: q.log(category_id=mid, limit=50))
+    twelve = info["categories"][:12]  # 가지 확대 화면: 카테고리 12개 × 12개
+    direct, timings["tree?direct_category_ids(12x12)"] = _timed(
+        lambda: q.tree(direct_category_ids=twelve, max_per_category=12))
     first = log["items"][-1]
     _, timings["diff"] = _timed(lambda: q.diff(first["document_id"], first["id"]))
     overview, timings["overview"] = _timed(lambda: q.overview())
@@ -117,6 +120,11 @@ def test_requests_stay_fast_after_precomputing(seeded):
     assert sub["total_documents"] < docs and all(d["document"]["category_path"][:2] == ["학습", "생성형 AI와 서비스개발"]
                                                   for b in sub["branches"] for d in b["documents"])
     assert all(c["added_lines"] is not None for c in clog["items"])
+    assert {b["category"]["id"] for b in direct["branches"]} <= set(twelve)
+    assert all(len(b["documents"]) <= 12 for b in direct["branches"])
+    assert all(d["document"]["category_path"][-1] == b["category"]["name"]
+               for b in direct["branches"] for d in b["documents"])
+    assert direct["shown_documents"] == sum(len(b["documents"]) for b in direct["branches"]) > 0
     by_id = {c["id"]: c for c in overview["categories"]}
     assert sum(by_id[c]["documents"] for c in info["categories"] if by_id[c]["parent_id"] is None) == docs
     assert sum(by_id[c]["commits"] for c in info["categories"] if by_id[c]["parent_id"] is None) == commits
@@ -140,6 +148,7 @@ def test_requests_do_not_read_bodies_once_filled(seeded, monkeypatch):
     q.log(category_id=info["categories"][0], limit=50)
     q.tree()
     q.tree(category_id=info["categories"][0])
+    q.tree(direct_category_ids=info["categories"][:12])
 
 
 def test_document_text_hash_matches_python_for_any_text(seeded):
