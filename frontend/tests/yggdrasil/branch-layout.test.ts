@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { YggOverviewCategory, YggTree } from "../../src/shared/api/types";
 import { branchScene, sceneQuery, type BranchScene } from "../../src/yggdrasil/core/branchScene";
 import { hash01, layoutBranch, SMALL_STEP, type BranchLayout, type Pt } from "../../src/yggdrasil/core/layout";
+import { createDemoMethods } from "../../src/yggdrasil/core/demo";
 import { topAngles } from "../../src/yggdrasil/core/overviewTree";
 import { fitView, toScreen, toWorld, zoomAt } from "../../src/yggdrasil/core/view";
 import { doc } from "./helpers";
@@ -228,6 +229,23 @@ describe("방향: 앞 화면에서 이어진다", () => {
   it("같은 입력이면 같은 결과", () => {
     const { scene, tree } = world([{ docs: 3, sub: 4 }, { docs: 6 }, { docs: 2 }], 3);
     expect(layoutBranch(scene, tree)).toEqual(layoutBranch(structuredClone(scene), structuredClone(tree)));
+  });
+});
+
+describe("구슬이 원가지 가까이 붙을 때", () => {
+  // 버그(12-01 밤 눈으로 확인): 구슬 둘레의 자리 막대가 이어지는 줄기와 늘 닿아, 위쪽을 끝없이(9000px) 밀어 올려
+  // 원가지가 화면을 가로지르는 긴 직선이 되고 가지는 가운데 점처럼 작아졌다
+  it("demo(맨 위 3개 중 오른쪽, 곁가지 4개·3단계)에서도 원가지가 터무니없이 길어지지 않는다", async () => {
+    const demo = createDemoMethods(80, { tops: 3, boughs: 4, levels: 3, commits: [1, 40] });
+    const cats = (await demo.getYggOverview()).categories;
+    for (const id of [1, 2, 3]) {
+      const scene = branchScene(cats, id)!;
+      const q = sceneQuery(scene);
+      const l = layoutBranch(scene, q ? await demo.getYggTree(q) : null);
+      for (const [a, b] of segs(l.trunk.slice(4))) expect(Math.hypot(b.x - a.x, b.y - a.y)).toBeLessThan(700);
+      expect(l.bounds.maxY - l.bounds.minY).toBeLessThan(2500);
+      expectClean(l);
+    }
   });
 });
 
