@@ -13,6 +13,15 @@
 
 ---
 
+### 2026-12-01 "이 버전으로 되돌리기"가 본문·원본 파일·분류 이유를 되돌리지 않음
+
+- **증상**: 파이썬 파일(V1)을 올리고 AI가 정리한 뒤, 새 버전(V2)을 올려 AI가 다시 정리했다. 변경 목록의 맨 처음 변경(`created`)의 `restore_version_no`로 되돌렸더니 제목·요약·분류만 돌아가고 **본문과 원본 파일은 V2 그대로**였다. 한 번도 없었던 모습이 된다. 분류도 "미분류"인데 "분류 이유"에는 AI가 나중에 붙인 문장이 남았다.
+- **원인**: 되돌리기(`plan_restore`, `VersionService.restore`)는 그 버전 스냅샷에 **있는 칸만** 되돌린다. 본문을 모르는 쪽(AI 정리)이 만든 스냅샷에는 `body_markdown`이 없고, `original`은 새 버전 올리기만 적는다. 그래서 그 뒤 변경에서 본문·원본이 바뀌었어도 그대로 두었다. 같은 스냅샷에서 시점의 값을 구하는 Yggdrasil 변경 목록(`commits._states`)은 "뒤 스냅샷 가운데 가장 가까운 값"으로 채워 맞게 나왔다(규칙이 두 군데에서 따로 놀았다). 분류 이유는 AI 정리가 남기는 스냅샷에만 들어 있었고(`snapshot_of`에는 없음) `plan_restore`가 읽지 않았다.
+- **수정**: 채움 규칙을 `domain/versions.py`의 순수 함수 `fill_snapshots`/`snapshot_at`으로 두고 `commits._states`와 `VersionService.restore`가 함께 쓴다. `plan_restore`는 원본이 다르면 `plan.original`과 `changed`의 `original`을 채우고(본문이 같아도 건너뛰지 않음), `category_reason`이 스냅샷에 있으면(없던 시점의 null 포함) 되돌린다. 되돌릴 때 원본 정보는 `set_original(..., reconvert=False)`로 되돌린다(상태·다시 변환 없이, 글은 스냅샷 것을 그대로 씀). 되돌리기 직전 스냅샷에 `original`을 넣고, `snapshot_of`가 `category_reason`도 담는다. 계약 문서(`API_CONTRACT.md`, `YGGDRASIL_DIFF.md`)를 먼저 고쳤다.
+- **검증**: 새 테스트가 고치기 전 실패(본문이 V2 그대로)하고 고친 뒤 통과한다: 채움 규칙·계획 단위 테스트, 가짜 저장소 서비스 테스트(처음 변경으로, 새 버전 변경으로 되돌리기, 원본만 다른 경우), PostgreSQL 통합 테스트(`test_restore_first_change_returns_to_the_state_right_after_upload`). 단위·lint·통합 결과는 `DEVELOPMENT_LOG.md`에 적었다.
+
+---
+
 ### 2026-12-01 답변이 문서에 없는 설명을 덧붙임 (바깥 지식)
 
 - **증상**: 실제 Claude로 "교착 상태는 어떻게 피할 수 있어?"를 물으니 자료에는 "네 가지 조건이 모두 성립하면 교착 상태가 생긴다. 은행원 알고리즘으로 피할 수 있다."만 있는데 답이 네 조건의 이름(상호 배제, 점유와 대기, 비선점, 환형 대기)까지 나열했다. 인용은 유효해서 검증을 통과했다.

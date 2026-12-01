@@ -9,10 +9,9 @@ from app.application.errors import AppError
 from app.application.ports.ingest import BlobStore, TooLarge
 from app.application.ports.jobs import KIND_CONVERT
 from app.application.yggdrasil.queries import commits_of, find_commit
-from app.domain.commits import original_of
 from app.domain.document_status import DocumentStatus as S
 from app.domain.file_rules import MAX_UPLOAD_BYTES, sanitize_file_name
-from app.domain.versions import snapshot_of
+from app.domain.versions import original_of, snapshot_of
 
 _REVISABLE = {S.DONE.value, S.AI_FAILED.value, S.CONVERT_FAILED.value, S.WAITING_AI.value}
 

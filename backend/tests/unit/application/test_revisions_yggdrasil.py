@@ -11,6 +11,8 @@ from app.application.errors import AppError
 from app.application.ingest.intake import IntakeService
 from app.application.yggdrasil.queries import YggdrasilQueries
 from app.domain.commits import build_commits
+from app.domain.versions import snapshot_of
+from tests.unit.fakes_lane import _VersionsRead as _BaseVersionsRead
 from app.application.objects.store import ObjectStoreService
 from tests.unit.application.test_object_store import FakeObjects
 from tests.unit.fakes import ACTOR, FakeBlobs, FakeUow, Store, _Docs, now
@@ -20,10 +22,12 @@ class _Revisions:
     def __init__(self, s):
         self.s = s
 
-    def set_original(self, doc_id, content_hash, original_name, mime, size_bytes):
+    def set_original(self, doc_id, content_hash, original_name, mime, size_bytes, *, reconvert=True):
         self.s.docs[doc_id].update(content_hash=content_hash, original_name=original_name, mime=mime,
-                                   size_bytes=size_bytes, status="queued", status_detail=None)
-        self.s.docs[doc_id]["row_version"] += 1
+                                   size_bytes=size_bytes)
+        if reconvert:
+            self.s.docs[doc_id].update(status="queued", status_detail=None)
+            self.s.docs[doc_id]["row_version"] += 1
 
     def original_totals(self):
         return {"files": len({d["content_hash"] for d in self.s.docs.values() if d["content_hash"]}), "bytes": 0}
@@ -60,10 +64,7 @@ class _Tree:
         return [cid]
 
 
-class _VersionsRead:
-    def uncategorized_id(self):
-        return 1
-
+class _VersionsRead(_BaseVersionsRead):
     def category_info(self, cid):
         return {"id": cid, "name": "브랜드", "path": [{"id": cid, "name": "브랜드"}]}
 
@@ -102,7 +103,7 @@ class Uow(FakeUow):
         self.yggdrasil = _Ygg(store)
         self.objects = store.objects
         self.category_tree = _Tree()
-        self.versions_read = _VersionsRead()
+        self.versions_read = _VersionsRead(store)
 
 
 @pytest.fixture

@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 
 from app.domain.code_files import language_for
 from app.domain.text_diff import count_changes, split_lines
+from app.domain.versions import fill_snapshots, original_of
 
 ID_LENGTH = 7
 _FIELD_ORDER = ("title", "summary", "keywords", "category", "body_markdown", "original")
@@ -35,13 +36,6 @@ def _iso(value: datetime) -> str:
     return _utc(value).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def original_of(doc: dict) -> dict | None:
-    if not doc.get("content_hash"):
-        return None
-    return {"content_hash": doc["content_hash"], "original_name": doc.get("original_name"), "mime": doc.get("mime"),
-            "size_bytes": doc.get("size_bytes")}
-
-
 def _body_hash(body: str | None) -> str | None:
     return hashlib.sha256(body.encode("utf-8")).hexdigest() if body is not None else None
 
@@ -56,23 +50,16 @@ def _canonical(state: dict) -> str:
 
 
 def _states(doc: dict, versions: list[dict]) -> list[dict]:
-    n = len(versions)
-    states: list[dict] = [{}] * (n + 1)
-    body, original = doc.get("markdown"), original_of(doc)
-    for k in range(n, -1, -1):
-        if k == n:
-            states[k] = {"title": doc.get("title"), "summary": doc.get("summary"),
-                         "keywords": list(doc.get("keywords") or []), "category_id": doc.get("category_id"),
-                         "body": body, "original": original}
-            continue
-        snap = versions[k]["snapshot"]
-        if isinstance(snap.get("body_markdown"), str):
-            body = snap["body_markdown"]
-        if "original" in snap:
-            original = snap["original"]
-        states[k] = {"title": snap.get("title"), "summary": snap.get("summary"),
-                     "keywords": list(snap.get("keywords") or []), "category_id": snap.get("category_id"),
-                     "body": body, "original": original}
+    filled = fill_snapshots([v["snapshot"] for v in versions])
+    states: list[dict] = []
+    for snap in filled:
+        states.append({"title": snap.get("title"), "summary": snap.get("summary"),
+                       "keywords": list(snap.get("keywords") or []), "category_id": snap.get("category_id"),
+                       "body": snap["body_markdown"] if isinstance(snap.get("body_markdown"), str) else doc.get("markdown"),
+                       "original": snap["original"] if "original" in snap else original_of(doc)})
+    states.append({"title": doc.get("title"), "summary": doc.get("summary"),
+                   "keywords": list(doc.get("keywords") or []), "category_id": doc.get("category_id"),
+                   "body": doc.get("markdown"), "original": original_of(doc)})
     return states
 
 
