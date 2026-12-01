@@ -235,7 +235,7 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
 
   const tip =
     hover?.kind === "node"
-      ? `${hover.commit.document_title}: ${commitSentence(t, hover.commit)}`
+      ? `${hover.commit.document_title}: ${commitSentence(t, hover.commit)}${hover.commit.note ? ` · ${hover.commit.note}` : ""}`
       : hover?.kind === "branch"
         ? hover.branch.title
         : null;

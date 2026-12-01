@@ -129,8 +129,15 @@ export function LogList({ items, selectedId, onSelect, hasMore, loadingMore, onM
                     <span className="text-success">+{c.added_lines}</span> <span className="text-danger">{"−"}{c.removed_lines}</span>
                   </span>
                 )}
+                {c.recorded_at && <span className="rounded-sm border border-line-subtle px-1 text-[11px]">{t("yggdrasil.history.badge")}</span>}
                 <span className="sr-only">{actorName(t, c)}</span>
               </span>
+              {c.note && (
+                <span className="mt-0.5 block truncate font-mono text-xs text-t3" title={c.note} data-testid="ygg-log-note">
+                  <span className="sr-only">{t("yggdrasil.history.note")}: </span>
+                  {c.note}
+                </span>
+              )}
             </button>
           </li>
         ))}

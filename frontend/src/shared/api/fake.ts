@@ -303,6 +303,8 @@ export class FakeApi implements Api {
         seq: list.length + 1,
         version_no: versionNo,
         at,
+        recorded_at: null,
+        note: null,
         actor: { kind: by.kind, login_id: by.login_id },
         action,
         fields: action === "created" ? [] : fields,
