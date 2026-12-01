@@ -68,6 +68,7 @@ export function useLoad<T>(loader: () => Promise<T>, deps: unknown[]): Loaded<T>
   useEffect(() => {
     alive.current = true;
     setLoading(true);
+    setError(null); // 대상이 바뀌면 이전 대상의 오류를 남기지 않는다(조용한 reload 는 오류를 결과가 올 때까지 둔다)
     void run();
     return () => {
       alive.current = false;

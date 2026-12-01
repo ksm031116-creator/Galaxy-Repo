@@ -22,7 +22,7 @@ export interface Pt {
   y: number;
 }
 
-/** 마지막 단계(큰 마디): 자료 가지 밑동에서 NODE_START + (seq-1)*NODE_STEP */
+/** 마지막 단계(큰 마디): 자료 가지 밑동에서 NODE_START + i*NODE_STEP (i = 보여 주는 변경 중 순서, 보이는 첫 변경이 0) */
 export const NODE_START = 34;
 export const NODE_STEP = 15;
 /** 곁가지의 작은 마디: 밑동에서 SMALL_START + i*SMALL_STEP, 자료마다 최근 SMALL_MAX 개 */
@@ -805,7 +805,8 @@ function chunked(leaves: LeafSpec[], categoryId: number): Spec[] {
 function leafOf(doc: YggTreeDocument, categoryId: number, small: boolean): LeafSpec {
   const all = doc.commits;
   const commits = small ? all.slice(-SMALL_MAX) : all;
-  const n = small ? Math.max(1, commits.length) : all.reduce((m, c) => Math.max(m, c.seq), 1);
+  // 보여 주는 변경 수로만 길이를 정한다(서버는 자료마다 최근 것만 준다: 가장 큰 seq 로 정하면 앞에 숨은 변경만큼 길어진다)
+  const n = Math.max(1, commits.length);
   return { kind: "leaf", doc, categoryId, commits, n, uid: doc.document.id * 31 + 7, wt: Math.max(1, doc.total_commits) };
 }
 
@@ -892,7 +893,7 @@ export function layoutBranch(scene: SceneInput, tree: YggTree | null, opts: Layo
     let length = 0;
     for (let i = 1; i < path.length; i++) length += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
     const nodes: LaidNode[] = leaf.commits.map((commit, i) => {
-      const s = cx.small ? (SMALL_START + i * SMALL_STEP) * nodeUnit(unit) : NODE_START + (commit.seq - 1) * NODE_STEP;
+      const s = cx.small ? (SMALL_START + i * SMALL_STEP) * nodeUnit(unit) : NODE_START + i * NODE_STEP;
       const p = along(path, s);
       return { commit, x: p.x, y: p.y, s };
     });

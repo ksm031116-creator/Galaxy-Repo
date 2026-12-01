@@ -1,12 +1,12 @@
 // 가지 화면의 배치: 누른 가지가 그대로 확대된 모습. 겹치지 않고 처지지 않으며, 방향이 앞 화면에서 이어진다.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { YggOverviewCategory, YggTree } from "../../src/shared/api/types";
 import { branchScene, sceneQuery, type BranchScene } from "../../src/yggdrasil/core/branchScene";
 import { hash01, layoutBranch, SMALL_STEP, type BranchLayout, type Pt } from "../../src/yggdrasil/core/layout";
 import { createDemoMethods } from "../../src/yggdrasil/core/demo";
 import { topAngles } from "../../src/yggdrasil/core/overviewTree";
 import { fitBox, toScreen, toWorld, zoomAt } from "../../src/yggdrasil/core/view";
-import { LABEL_MIN_PX, screenLabels } from "../../src/yggdrasil/ui/drawTree";
+import { drawStatic, LABEL_MIN_PX, screenLabels } from "../../src/yggdrasil/ui/drawTree";
 import { doc } from "./helpers";
 
 type KidSpec = { docs: number; commits?: [number, number]; sub?: number };
@@ -176,6 +176,67 @@ describe("layoutBranch: 마지막 단계(곁가지 없이 큰 마디)", () => {
       expect(l.branches.every((b) => !b.small)).toBe(true);
       expectClean(l);
     }
+  });
+
+  it("잔가지 길이·마디 자리는 가장 큰 seq 가 아니라 보여 주는 변경 수로: seq 가 1~200 으로 흩어져도 크기가 같다", () => {
+    const { scene, tree } = world([], 80, [1, 30]);
+    // 서버는 자료마다 최근 것만 준다: 같은 개수를 seq 만 뒤로 밀어(자료마다 0~170) 앞에 변경이 더 있는 것처럼.
+    // 무게(전체 변경 수)는 두 경우 같게 두고 seq 만 다르게 한다
+    const shift = (move: boolean): YggTree => ({
+      ...tree,
+      branches: tree.branches.map((b) => ({
+        ...b,
+        documents: b.documents.map((d) => {
+          const off = Math.floor(hash01(d.document.id, 3) * 171);
+          return { ...d, total_commits: d.total_commits + off, commits: d.commits.map((c) => ({ ...c, seq: c.seq + (move ? off : 0) })) };
+        }),
+      })),
+    });
+    const shifted = shift(true);
+    const base = layoutBranch(scene, shift(false));
+    const t0 = performance.now();
+    const far = layoutBranch(scene, shifted);
+    const ms = performance.now() - t0;
+    expect(far.bounds).toEqual(base.bounds);
+    for (const b of far.branches) {
+      // 보이는 첫 변경이 잔가지의 첫 자리, 앞에 더 있으면 흐리게
+      const ref = base.branches.find((x) => x.documentId === b.documentId)!;
+      expect(b.nodes.map((n) => [n.x, n.y])).toEqual(ref.nodes.map((n) => [n.x, n.y]));
+      expect(b.faded).toBe(b.nodes[0].commit.seq > 1);
+    }
+    expect(ms).toBeLessThan(2000);
+  });
+});
+
+describe("선택한 자료가 이 화면에 없을 때", () => {
+  // 버그: dimmed = selectedDoc !== null 이라, ?doc= 의 자료가 이 화면의 배치에 없어도 모든 잔가지가 40% 로 흐려졌다
+  const alphas = (L: BranchLayout, selectedDoc: number | null) => {
+    const seen: number[] = [];
+    const rec: Record<string, unknown> = {};
+    const g = new Proxy(rec, {
+      get: (t, p) => (p in t ? t[p as string] : p === "createRadialGradient" || p === "createLinearGradient" ? () => ({ addColorStop() {} }) : p === "measureText" ? () => ({ width: 10 }) : () => {}),
+      set: (t, p, v) => {
+        if (p === "globalAlpha") seen.push(v as number);
+        if (p === "strokeStyle" && typeof v === "string") {
+          const m = /rgba\(\d+,\d+,\d+,([\d.]+)\)/.exec(v);
+          if (m) seen.push(Number(m[1]));
+        }
+        t[p as string] = v;
+        return true;
+      },
+    }) as unknown as CanvasRenderingContext2D;
+    for (const k of [0.3, 1]) drawStatic(g, L, { k, tx: 400, ty: 500 }, 800, 600, 1, { selectedDoc, selectedCommit: null, tint: [120, 200, 160], hotCategory: null, font: "sans-serif" });
+    return seen;
+  };
+  it("고른 자료가 배치에 없으면 잔가지·마디를 흐리게 하지 않는다", () => {
+    const spy = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null); // 마디 무늬 그림은 없어도 된다
+    const { scene, tree } = world([], 5);
+    const L = layoutBranch(scene, tree);
+    const dim = (v: number[]) => v.some((a) => Math.abs(a - 0.4) < 1e-9 || Math.abs(a - 0.82 * 0.4) < 1e-6);
+    expect(dim(alphas(L, L.branches[0].documentId))).toBe(true); // 있으면 나머지는 흐리게
+    expect(dim(alphas(L, 999_999))).toBe(false);
+    expect(dim(alphas(L, null))).toBe(false);
+    spy.mockRestore();
   });
 });
 

@@ -166,13 +166,28 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
     [tree.data],
   );
 
-  // ?doc= 만 있으면 그 자료의 가장 최근 변경을 고른다
+  // ?doc= 만 있으면 그 자료의 가장 최근 변경을 고른다. 나무 자료에 없으면(이 화면에 그려지지 않는 자료) 서버에 묻는다
+  const treeSettled = query === null || !!treeData || !!tree.error;
   useEffect(() => {
-    if (docId !== null && !commitId && tree.data) {
-      const head = headOf(docId);
-      if (head) select(docId, head);
+    if (docId === null || commitId || !treeSettled) return;
+    const head = headOf(docId);
+    if (head) {
+      select(docId, head);
+      return;
     }
-  }, [docId, commitId, tree.data, headOf, select]);
+    let alive = true;
+    api
+      .getYggLog({ document_id: docId, limit: 1 })
+      .then((r) => {
+        if (alive && r.items[0]) select(docId, r.items[0].id);
+      })
+      .catch(() => {
+        /* 고르지 못하면 고르기 안내를 그대로 둔다 */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [api, docId, commitId, treeSettled, headOf, select]);
 
   const onRestored = async () => {
     setRefresh((n) => n + 1);
@@ -185,7 +200,18 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
     }
   };
 
-  const docs = useMemo(() => (tree.data ? tree.data.branches.flatMap((b) => b.documents.map((d) => ({ id: d.document.id, title: d.document.title }))) : []), [tree.data]);
+  // 자료 고르기: 지금 불러온 변경 목록에 나온 자료 + 나무 자료(중복 없이). 가지 화면의 나무 자료는 X 와 마지막 단계 곁가지에
+  // 바로 든 자료뿐이라 목록(카테고리 아래 전체)과 어긋나기 때문이다. 고른 자료는 목록에서 빠져도 이름을 기억해 남긴다
+  const docTitles = useRef(new Map<number, string>());
+  const docs = useMemo(() => {
+    const out = new Map<number, string>();
+    for (const c of items) out.set(c.document_id, c.document_title);
+    for (const b of tree.data?.branches ?? []) for (const d of b.documents) out.set(d.document.id, d.document.title);
+    for (const [id, title] of out) docTitles.current.set(id, title);
+    const chosen = restFilters.documentId;
+    if (chosen !== null && !out.has(chosen)) out.set(chosen, docTitles.current.get(chosen) ?? String(chosen));
+    return [...out].map(([id, title]) => ({ id, title }));
+  }, [items, tree.data, restFilters.documentId]);
   const cats = useMemo(() => {
     if (categoryList.data) return categoryOptions(categoryList.data.items);
     return tree.data ? tree.data.branches.map((b) => ({ id: b.category.id, name: b.category.name })) : []; // 카테고리 목록을 못 받았을 때
