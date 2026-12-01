@@ -18,6 +18,21 @@ describe("layoutTree", () => {
     }
   });
 
+  it("변경이 많은 긴 자료 가지는 옆으로 뻗지 않고 위로 휘어 오른다", () => {
+    // 가장 바깥 큰 가지 둘에 변경 40개짜리 자료가 30개씩 있을 때: 어느 가지도 옆이나 아래로 길게 뻗지 않는다
+    const ids = (from: number) => Array.from({ length: 30 }, (_, i) => from + i);
+    const cats = Array.from({ length: 11 }, (_, i) => ({ id: i + 1, docs: i === 0 ? ids(100) : i === 10 ? ids(200) : [i + 1], commits: i === 0 || i === 10 ? 40 : 2 }));
+    const l = layoutTree(tree(cats));
+    const long = l.branches.filter((b) => b.documentId >= 100);
+    expect(long).toHaveLength(60);
+    for (const br of long) {
+      const rise = br.path[0].y - br.path[br.path.length - 1].y;
+      expect(rise / br.length, `자료 ${br.documentId}의 가지가 오른 높이 / 길이`).toBeGreaterThan(0.35);
+      const lowest = Math.max(...br.path.map((pt) => pt.y));
+      expect(lowest, `자료 ${br.documentId}의 가지가 출발한 자리보다 아래로 내려가지 않는다`).toBeLessThan(br.path[0].y + 12);
+    }
+  });
+
   it("바깥 가지는 끝으로 갈수록 위로 휘어 오른다", () => {
     const l = layoutTree(tree(Array.from({ length: 8 }, (_, i) => ({ id: i + 1, docs: [i + 1] }))));
     const first = l.boughs[0];

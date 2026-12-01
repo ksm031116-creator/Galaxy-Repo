@@ -23,6 +23,8 @@ export const BOUGH_LENGTH = 300;
 export const MAX_OUTER_ANGLE = 1.26;
 /** 바깥 가지일수록 끝이 위로 휘어 오르는 정도(가장 바깥 가지가 끝에서 약 22° 더 일어선다) */
 const UPSWEEP = 0.0013;
+/** 자료 가지도 옆으로 누울수록 위로 휘어 오른다. 변경이 많아 긴 가지가 옆으로만 길게 뻗는 것을 막는다 */
+const DOC_UPSWEEP = 0.0017;
 export const MAX_ROOTS = 24;
 
 export interface LaidNode {
@@ -135,7 +137,8 @@ function docBranch(doc: YggTreeDocument, categoryId: number, bough: LaidBough, i
   const origin = arcPoint(CROWN, bough.angle, bough.curvature, along);
   const boughHeading = arcHeading(bough.angle, bough.curvature, along);
   const heading = boughHeading + u * half * 0.85 + (hash01(id, 2) - 0.5) * 0.12;
-  const curvature = (hash01(id, 3) - 0.5) * 0.0036;
+  // 흔들림은 작게(가지가 길어도 방향이 뒤집히지 않게), 누운 만큼 위로 휘어 오르게
+  const curvature = (hash01(id, 3) - 0.5) * 0.0014 - (heading / MAX_OUTER_ANGLE) * DOC_UPSWEEP;
   const maxSeq = doc.commits.reduce((m, c) => Math.max(m, c.seq), doc.total_commits);
   const length = NODE_START + Math.max(1, maxSeq) * NODE_STEP + 10;
   const path = sampleArc(origin, heading, curvature, length);
