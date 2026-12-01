@@ -119,6 +119,17 @@ describe("곁가지 이름표 자리: 자기 곁가지 옆, 겹치지 않고 마
     expect(s[0].y).toBeLessThan(toScreen(v, { x: 0, y: 0 }).y - 60);
   });
 
+  it("화면 구석 카드(범례·저장 공간)가 덮는 자리는 피한다", () => {
+    const { spots: free, v, l } = spots(3, 80, 6);
+    // 첫 이름표가 놓인 자리를 카드가 덮는다고 하면, 그 이름표는 카드 밖으로 옮겨 간다
+    const card = { x: free[0].x, y: free[0].y, w: 200, h: 120 };
+    const moved = placeBoughLabels(l, v, [card]);
+    for (const s of moved) {
+      const apart = Math.abs(s.x - card.x) >= (s.w + card.w) / 2 || Math.abs(s.y - card.y) >= (s.h + card.h) / 2;
+      expect(apart).toBe(true);
+    }
+  });
+
   it("is deterministic and follows zoom/pan", () => {
     const l = layoutTree(branchTree(4, 80));
     const v = fitView(l.bounds, W, H);
