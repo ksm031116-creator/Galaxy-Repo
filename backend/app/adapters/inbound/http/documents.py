@@ -21,10 +21,11 @@ def build_router(container) -> APIRouter:
 
     @router.post("/api/documents/files")
     def upload_files(files: list[UploadFile] = File(...), authored_at: str | None = Form(None),
-                     note: str | None = Form(None), analyze: str | None = Form(None)):
-        actor = actor_of()
-        return {"items": [intake.upload_file(actor, f.filename or "file", f.content_type, f.file,
-                                             authored_at, note, analyze) for f in files]}
+                     note: str | None = Form(None), analyze: str | None = Form(None),
+                     category_root: str | None = Form(None), title: str | None = Form(None)):
+        items = intake.upload_files(actor_of(), [(f.filename or "file", f.content_type, f.file) for f in files],
+                                    authored_at, note, analyze, category_root, title)
+        return {"items": items}
 
     @router.post("/api/documents/url", status_code=201)
     def add_url(body: dict = Body(...)):

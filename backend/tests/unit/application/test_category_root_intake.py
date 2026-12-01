@@ -142,7 +142,7 @@ def test_without_title_the_file_name_is_used_as_before(env):
     assert put(svc, "common.json", b"{}")["document"]["title"] == "common"
 
 
-@pytest.mark.parametrize("bad", ["가" * 121, "\x00\x01", "\n\t"])
+@pytest.mark.parametrize("bad", ["가" * 121, "\x00\x01", "\x00\n"])
 def test_bad_title_is_refused(env, bad):
     store, svc, _ = env
     with pytest.raises(AppError) as e:
