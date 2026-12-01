@@ -413,8 +413,19 @@ export function TreeCanvas({ scene, tree, selectedDoc, selectedCommit, onSelectC
 
   // 곁가지마다 진짜 버튼(이름표 자리, 최소 24px)
   const v = view.current;
-  // 이름표가 숨었으면(자리가 모자람) 버튼은 구슬 자리(마지막 단계 곁가지면 이름표 자리)에 그대로 둔다
-  const buttons = screenLabels(layout, v).filter((sp) => sp.label.kind !== "mini");
+  // 이름표가 숨었으면(자리가 모자람) 버튼은 24px 로 줄여 구슬 자리(마지막 단계 곁가지면 그 곁가지 선 위, 끝점 근처에서
+  // 보이는 이름표와 겹치지 않는 곳)에 둔다. 숨은 버튼을 DOM 앞에 두어 보이는 이름표의 버튼이 언제나 위에 온다
+  const spots = screenLabels(layout, v).filter((sp) => sp.label.kind !== "mini");
+  const shown = spots.filter((sp) => !sp.hidden).map((sp) => ({ x: sp.x - Math.max(0, 24 - sp.w) / 2, y: sp.y - Math.max(0, 24 - sp.h) / 2, w: Math.max(24, sp.w), h: Math.max(24, sp.h) }));
+  const clear = (p: Pt) => !shown.some((b) => p.x - 12 < b.x + b.w && b.x < p.x + 12 && p.y - 12 < b.y + b.h && b.y < p.y + 12);
+  const hiddenAt = (categoryId: number): Pt | null => {
+    const b = layout.boughs.find((x) => x.categoryId === categoryId);
+    if (!b) return null;
+    if (b.orb) return toScreen(v, b.orb);
+    const pts = b.path.map((q) => toScreen(v, q)).reverse();
+    return pts.find(clear) ?? pts[0] ?? null;
+  };
+  const buttons = [...spots.filter((sp) => sp.hidden), ...spots.filter((sp) => !sp.hidden)];
   const info = new Map(scene.kids.map((k) => [k.id, k]));
   const side = scene.heading < 0 ? "right" : "left";
   return (
@@ -448,8 +459,7 @@ export function TreeCanvas({ scene, tree, selectedDoc, selectedCommit, onSelectC
       {buttons.map((sp) => {
         const a = sp.label;
         const k = info.get(a.categoryId);
-        const orb = sp.hidden ? layout.boughs.find((b) => b.categoryId === a.categoryId)?.orb : null;
-        const at = orb ? toScreen(v, orb) : null;
+        const at = sp.hidden ? hiddenAt(a.categoryId) : null;
         const w = at ? 24 : Math.max(24, sp.w);
         const h = at ? 24 : Math.max(24, sp.h);
         const p = at ? { x: at.x - 12, y: at.y - 12 } : { x: sp.x - (w - sp.w) / 2, y: sp.y - (h - sp.h) / 2 };

@@ -45,6 +45,35 @@ async function setup() {
   return props;
 }
 
+describe("숨은 이름표의 버튼", () => {
+  // 버그: 마지막 단계 곁가지는 구슬이 없어 이름표가 숨어도 버튼이 이름표 크기 그대로 숨은 자리에 남고, DOM 에서 뒤에 와
+  // 보이는 다른 이름표를 덮었다(보이는 A 를 눌렀는데 숨은 B 로 들어감)
+  it.each([[360, 300], [480, 360], [800, 600]])("칸 %i×%i: 보이는 이름표 버튼 위에 다른 버튼이 놓이지 않는다", async (w, h) => {
+    rect.width = w;
+    rect.height = h;
+    const props = await setup();
+    render(<TreeCanvas {...props} />);
+    const all = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-testid=ygg-bough]"));
+    const box = (b: HTMLButtonElement) => ({ x: parseFloat(b.style.left), y: parseFloat(b.style.top), w: parseFloat(b.style.width), h: parseFloat(b.style.height) });
+    const hit = (a: ReturnType<typeof box>, b: ReturnType<typeof box>) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    const hidden = all.filter((b) => b.dataset.hidden === "true");
+    if (w === 360) expect(hidden.length).toBeGreaterThan(0);
+    // 숨은 버튼은 24px
+    for (const b of hidden) expect([box(b).w, box(b).h]).toEqual([24, 24]);
+    all.forEach((b, i) => {
+      if (b.dataset.hidden === "true") return;
+      // 보이는 버튼과 겹치는 숨은 버튼은 모두 DOM 에서 앞(아래)에 있다
+      all.forEach((o, j) => {
+        if (o !== b && o.dataset.hidden === "true" && hit(box(b), box(o))) expect(j, `${o.title} 가 ${b.title} 위`).toBeLessThan(i);
+      });
+    });
+    // 숨은 마지막 단계 곁가지(구슬 없음)의 버튼은 보이는 버튼과 아예 겹치지 않는다
+    const leafIds = new Set(props.scene.kids.filter((k) => k.grand.length === 0).map((k) => String(k.id)));
+    for (const o of hidden.filter((x) => leafIds.has(x.dataset.category!)))
+      for (const b of all.filter((x) => x.dataset.hidden !== "true")) expect(hit(box(b), box(o)), `${o.title} x ${b.title}`).toBe(false);
+  });
+});
+
 describe("가지 화면의 배치 횟수", () => {
   it("칸 크기를 알기 전에는 배치하지 않고, 한 번 그릴 때 많아야 세 번", async () => {
     const props = await setup();
