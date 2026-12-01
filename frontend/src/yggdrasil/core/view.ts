@@ -130,7 +130,8 @@ const COMPASS = Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 4)
  * 마디를 가리지 않고, 갈림 자리·원가지·다른 큰 가지 위가 아닌 첫 자리를 고른다. 모두 막혔으면 둘레 여덟 방향도 보고,
  * 그래도 마디를 피할 수 없으면(작게 볼 때 빽빽한 가지) 마디를 가장 적게 가리는 자리를 고른다. 자료가 많은 곁가지부터 고른다.
  */
-export function placeBoughLabels(layout: TreeLayout, v: View): LabelSpot[] {
+/** avoid: 화면 위에 떠 있는 카드(범례·저장 공간) 네모(가운데 x,y 와 w,h). 이름표는 그 밑에 놓이지 않는다 */
+export function placeBoughLabels(layout: TreeLayout, v: View, avoid: Array<{ x: number; y: number; w: number; h: number }> = []): LabelSpot[] {
   const S = (p: Pt) => toScreen(v, p);
   const nodes = layout.branches.flatMap((b) => b.nodes.map((n) => S(n)));
   const forks = layout.boughs.map((b) => S(b.path[0]));
@@ -194,6 +195,7 @@ export function placeBoughLabels(layout: TreeLayout, v: View): LabelSpot[] {
     const covered = (s: LabelSpot) => nodes.reduce((n, p) => n + (Math.abs(p.x - s.x) < s.w / 2 + 2 && Math.abs(p.y - s.y) < s.h / 2 + 2 ? 1 : 0), 0);
     const apart = (s: LabelSpot) =>
       !placed.some((o) => overlaps(s, o)) &&
+      !avoid.some((o) => Math.abs(s.x - o.x) < (s.w + o.w) / 2 + 2 && Math.abs(s.y - o.y) < (s.h + o.h) / 2 + 2) &&
       !forks.some((p) => Math.abs(p.x - s.x) < s.w / 2 + 4 && Math.abs(p.y - s.y) < s.h / 2 + 4) &&
       !trunk.some((p, k) => k > 0 && segHitsBox(trunk[k - 1], p, s, 2));
     const crossesLimb = (s: LabelSpot) => lines.some((l) => l.some((p, k) => k > 0 && segHitsBox(l[k - 1], p, s, 2)));

@@ -243,6 +243,17 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
     else if (e.key === "0") reset();
   };
 
+  /** 나무 칸 위에 떠 있는 카드(범례·저장 공간)의 네모(캔버스 기준 화면 px). 이름표가 그 밑에 숨지 않게 한다 */
+  const cardRects = () => {
+    const host = wrap.current?.parentElement;
+    const c = canvas.current?.getBoundingClientRect();
+    if (!host || !c) return [];
+    return [...host.querySelectorAll<HTMLElement>(".ygg-legend, .ygg-storage")].map((el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left - c.left + r.width / 2, y: r.top - c.top + r.height / 2, w: r.width, h: r.height };
+    });
+  };
+
   const tip =
     hover?.kind === "node"
       ? `${hover.commit.document_title}: ${commitSentence(t, hover.commit)}${hover.commit.note ? ` · ${hover.commit.note}` : ""}`
@@ -276,7 +287,7 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
       />
       {(() => {
         // 곁가지 이름표: 자기 곁가지 옆(바깥쪽), 다른 이름표·마디·갈림을 피한 자리. 가지에서 멀면 가는 선으로 잇는다
-        const spots = placeBoughLabels(layout, view.current);
+        const spots = placeBoughLabels(layout, view.current, cardRects());
         return (
           <>
             <svg className="ygg-label-lines" aria-hidden>
