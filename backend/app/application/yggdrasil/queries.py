@@ -7,7 +7,7 @@ from app.application.documents.views import iso
 from app.application.errors import AppError
 from app.application.objects.store import ObjectStoreService
 from app.domain.code_files import language_for
-from app.domain.commits import build_commits
+from app.domain.commits import build_commits, diff_texts
 from app.domain.text_diff import body_diff
 
 DEFAULT_PER_DOCUMENT, MAX_PER_DOCUMENT = 30, 100
@@ -127,7 +127,8 @@ class YggdrasilQueries:
                 fields.append({"field": name, "before": b, "after": a})
         if old is not None and (old["original"] or {}).get("content_hash") != (new["original"] or {}).get("content_hash"):
             fields.append({"field": "original", "before": _brief(old["original"]), "after": _brief(new["original"])})
-        body = body_diff(old["body"] if old else None, new["body"], first=before is None)
+        old_text, new_text = diff_texts(before, target)  # 코드 파일은 울타리 줄을 뺀 코드끼리
+        body = body_diff(old_text, new_text, first=before is None)
         return {"document_id": document_id, "from": public(before) if before else None, "to": public(target),
                 "fields": fields, "body": body}
 

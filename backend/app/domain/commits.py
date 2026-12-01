@@ -15,7 +15,7 @@ import hashlib
 import json
 from datetime import datetime, timezone
 
-from app.domain.code_files import language_for
+from app.domain.code_files import language_for, unfence
 from app.domain.text_diff import count_changes, split_lines
 from app.domain.versions import fill_snapshots, original_of
 
@@ -101,6 +101,36 @@ def _prefix_length(full_ids: list[str]) -> int:
     return length
 
 
+def _language(doc: dict, state: dict) -> str | None:
+    if doc.get("kind") not in ("file", "paper"):
+        return None
+    return language_for((state["original"] or {}).get("original_name"))
+
+
+def _texts(old_body: str | None, old_language: str | None, new_body: str | None, new_language: str | None,
+           *, has_old: bool) -> tuple[str | None, str | None]:
+    """견줄 두 글. 코드 파일이고 두 쪽 모두 코드 울타리 하나면 울타리를 벗긴 코드끼리 견준다.
+
+    그래야 줄 수와 줄 번호가 실제 파일과 같다. 한쪽이라도 그 모양이 아니면(사람이 글을 덧붙였거나 코드 파일이
+    아니면) 본문 그대로 견준다.
+    """
+    new_code = unfence(new_body) if new_language else None
+    if new_code is None:
+        return old_body, new_body
+    if not has_old:
+        return old_body, new_code
+    old_code = unfence(old_body) if old_language else None
+    if old_code is None:
+        return old_body, new_body
+    return old_code, new_code
+
+
+def diff_texts(old: dict | None, new: dict) -> tuple[str | None, str | None]:
+    """(옛 글, 새 글). `old`·`new` 는 `build_commits` 가 만든 변경이고, 처음 넣은 변경은 `old` 가 None 이다."""
+    return _texts(old["state"]["body"] if old else None, old["document_language"] if old else None,
+                  new["state"]["body"], new["document_language"], has_old=old is not None)
+
+
 def build_commits(doc: dict, versions: list[dict], audit: list[dict]) -> list[dict]:
     """오래된 것부터. 항목마다 API 의 Commit 필드와, 차이 보기에 쓸 `state`(본문 포함)를 담는다."""
     versions = sorted(versions, key=lambda v: v["version_no"])
@@ -115,19 +145,21 @@ def build_commits(doc: dict, versions: list[dict], audit: list[dict]) -> list[di
     created = next((e for e in audit if e["action"] == "document.created" and e.get("target_id") == doc["id"]), None)
     uploader = doc.get("uploader") or {}
     commits: list[dict] = []
+    languages = [_language(doc, state) for state in states]
     for k, state in enumerate(states):
         if k == 0:
             actor = ({"kind": created["actor_kind"], "login_id": created.get("actor_login_id")} if created
                      else {"kind": "user", "login_id": uploader.get("login_id")})
-            added, removed = (len(split_lines(state["body"])), 0) if state["body"] else (0, 0)
+            text = _texts(None, None, state["body"], languages[0], has_old=False)[1]
+            added, removed = (len(split_lines(text)), 0) if text else (0, 0)
             view = {"at": _iso(doc["created_at"]), "actor": actor, "action": "created", "fields": [],
                     "version_no": None, "added_lines": added, "removed_lines": removed}
         else:
             row = versions[k - 1]
             prev = states[k - 1]
             fields = _changed(prev, state)
-            added, removed = (count_changes(prev["body"] or "", state["body"] or "")
-                              if "body_markdown" in fields else (0, 0))
+            before, after = _texts(prev["body"], languages[k - 1], state["body"], languages[k], has_old=True)
+            added, removed = count_changes(before or "", after or "") if "body_markdown" in fields else (0, 0)
             view = {"at": _iso(row["created_at"]),
                     "actor": {"kind": row["changed_by_kind"], "login_id": row.get("changed_by_login")},
                     "action": _classify(row, entries, used), "fields": fields, "version_no": row["version_no"],
@@ -137,7 +169,7 @@ def build_commits(doc: dict, versions: list[dict], audit: list[dict]) -> list[di
             "id": full_ids[k][:length], "document_id": doc["id"], "document_title": doc.get("title"), "seq": k + 1,
             "is_head": k == len(states) - 1, **view,
             "restore_version_no": versions[k]["version_no"] if k < len(versions) else None,
-            "document_language": language_for((original or {}).get("original_name")) if doc.get("kind") in ("file", "paper") else None,
+            "document_language": languages[k],
             "has_original": doc.get("kind") in ("file", "paper") and original is not None,
             "state": state,
         })

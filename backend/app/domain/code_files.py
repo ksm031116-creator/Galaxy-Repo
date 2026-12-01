@@ -45,6 +45,30 @@ def fence(text: str, language: str) -> str:
     return f"{ticks}{language}\n{body}{ticks}\n"
 
 
+_FENCE_OPEN = re.compile(r"^(`{3,})[^`\s]*$")
+
+
+def unfence(markdown: str | None) -> str | None:
+    """`fence` 가 만든 "코드 울타리 하나"면 안의 코드를 돌려준다. 그 모양이 아니면 None.
+
+    차이 보기가 코드 파일의 줄 수와 줄 번호를 실제 파일과 같게 세는 데 쓴다(울타리 두 줄을 빼고 견준다).
+    """
+    if not markdown:
+        return None
+    lines = markdown.split("\n")
+    if lines[-1] == "":
+        lines.pop()
+    if len(lines) < 2:
+        return None
+    opening = _FENCE_OPEN.match(lines[0])
+    if opening is None or lines[-1] != opening.group(1):
+        return None
+    inner = lines[1:-1]
+    if any(opening.group(1) in line for line in inner):  # 안에서 울타리가 닫히면 코드 하나가 아니다
+        return None
+    return "".join(line + "\n" for line in inner)
+
+
 def _source(cell: dict) -> str:
     src = cell.get("source", "")
     return "".join(src) if isinstance(src, list) else str(src)
