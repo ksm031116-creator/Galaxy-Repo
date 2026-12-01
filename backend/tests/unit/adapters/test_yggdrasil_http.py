@@ -15,10 +15,14 @@ from tests.unit.fakes import FakeBlobs
 
 
 class Queries:
-    def tree(self, limit_per_document=None, max_documents=None, category_id=None):
+    def tree(self, limit_per_document=None, max_documents=None, category_id=None, direct_category_ids=None,
+             max_per_category=None):
         if category_id == 404:
             raise AppError("category.not_found")
-        return {"tree": [limit_per_document, max_documents], "category_id": category_id}
+        out = {"tree": [limit_per_document, max_documents], "category_id": category_id}
+        if direct_category_ids is not None or max_per_category is not None:
+            out["direct"] = [direct_category_ids, max_per_category]
+        return out
 
     def log(self, document_id=None, category_id=None, actor=None, limit=None, cursor=None):
         if cursor == "bad":
@@ -95,6 +99,27 @@ def test_reads_pass_arguments_through(tmp_path):
     assert c.get("/api/yggdrasil/storage", headers=BASE).json() == {"objects": 0}
     assert c.get("/api/yggdrasil/overview", headers=BASE).json() == {"generated_at": "2026-12-01T00:00:00Z",
                                                                      "categories": []}
+
+
+def test_tree_direct_category_ids_are_split_from_a_comma_string(tmp_path):
+    c = make_client(tmp_path, "single_owner")
+    r = c.get("/api/yggdrasil/tree?direct_category_ids=12,15,18&max_per_category=7&limit_per_document=3", headers=BASE)
+    assert r.json()["direct"] == [[12, 15, 18], 7] and r.json()["tree"] == [3, None]
+    assert c.get("/api/yggdrasil/tree?direct_category_ids=%2012%20,15", headers=BASE).json()["direct"] == [[12, 15], None]
+    assert c.get("/api/yggdrasil/tree?direct_category_ids=4", headers=BASE).json()["direct"] == [[4], None]
+    dup = ",".join(["3"] * 60 + [str(i) for i in range(1, 50)])  # 중복을 빼면 49개
+    assert c.get(f"/api/yggdrasil/tree?direct_category_ids={dup}", headers=BASE).status_code == 200
+    fifty = ",".join(str(i) for i in range(1, 51))
+    assert c.get(f"/api/yggdrasil/tree?direct_category_ids={fifty}", headers=BASE).json()["direct"][0] == list(range(1, 51))
+    assert "direct" not in c.get("/api/yggdrasil/tree?direct_category_ids=", headers=BASE).json()  # 빈 값은 안 준 것
+    assert "direct" not in c.get("/api/yggdrasil/tree", headers=BASE).json()
+
+
+@pytest.mark.parametrize("value", ["abc", "12,x", "12,,15", "1.5", "-3", "12;15", ",".join(str(i) for i in range(1, 52))])
+def test_tree_bad_direct_category_ids_are_400(tmp_path, value):
+    c = make_client(tmp_path, "single_owner")
+    r = c.get("/api/yggdrasil/tree", params={"direct_category_ids": value}, headers=BASE)
+    assert r.status_code == 400 and r.json()["error"]["code"] == "request.invalid"
 
 
 def test_error_codes_map_to_status_numbers(tmp_path):
