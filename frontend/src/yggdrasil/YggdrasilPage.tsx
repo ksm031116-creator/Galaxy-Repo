@@ -70,7 +70,7 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
   const overviewCats = useMemo(() => overview.data?.categories.filter((c) => c.documents > 0) ?? null, [overview.data]);
   const scene = useMemo(() => (overview.data && categoryId !== null ? branchScene(overview.data.categories, categoryId) : null), [overview.data, categoryId]);
   // 그릴 자료: 첫 화면은 저장 공간 카드·목록용 나무, 가지 화면은 X 와 마지막 단계 곁가지에 바로 든 자료(없으면 청하지 않는다)
-  const query = atTop ? treeQuery(null) : scene ? sceneQuery(scene) : null;
+  const query = atTop ? treeQuery() : scene ? sceneQuery(scene) : null;
   const queryKey = atTop ? "top" : scene ? JSON.stringify(query) : "wait";
   const treeLoad = useLoad(() => (query ? api.getYggTree(query).then((data) => ({ key: queryKey, data })) : Promise.resolve(null)), [api, refresh, queryKey]);
   // 다른 카테고리의 자료가 남아 있으면 쓰지 않는다(새 자료를 기다린다)

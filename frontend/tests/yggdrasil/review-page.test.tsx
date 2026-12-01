@@ -13,9 +13,9 @@ import { makeFake } from "../helpers";
 
 vi.mock("../../src/yggdrasil/core/layout", async (orig) => {
   const real = await orig<typeof import("../../src/yggdrasil/core/layout")>();
-  return { ...real, layoutTree: vi.fn(real.layoutTree) };
+  return { ...real, layoutBranch: vi.fn(real.layoutBranch) };
 });
-const layoutSpy = layoutMod.layoutTree as unknown as ReturnType<typeof vi.fn>;
+const layoutSpy = layoutMod.layoutBranch as unknown as ReturnType<typeof vi.fn>;
 
 const RECT = { left: 0, top: 0, width: 800, height: 600, right: 800, bottom: 600, x: 0, y: 0, toJSON: () => ({}) };
 
@@ -81,7 +81,7 @@ describe("Yggdrasil Diff: 뒤로·앞으로 가기", () => {
     await screen.findByTestId("ygg-canvas");
     await act(() => router.navigate(`/yggdrasil?category=${sea.id}`));
     await waitFor(() => expect(screen.getByLabelText(ko.yggdrasil.log.filterCategory)).toHaveValue(String(sea.id)));
-    await waitFor(() => expect(api.calls.some((c) => c.method === "getYggTree" && JSON.stringify(c.args).includes(`"category_id":${sea.id}`))).toBe(true));
+    await waitFor(() => expect(api.calls.some((c) => c.method === "getYggTree" && JSON.stringify(c.args).includes(`"direct_category_ids":[${sea.id}]`))).toBe(true));
   });
 });
 
@@ -101,7 +101,7 @@ describe("Yggdrasil Diff: 키보드로 들어가기", () => {
 });
 
 describe("Yggdrasil Diff 첫 화면: 쓰지 않는 배치를 계산하지 않는다", () => {
-  it("첫 화면에서는 나무 자료가 와도 layoutTree 를 돌리지 않는다", async () => {
+  it("첫 화면에서는 나무 자료가 와도 가지 배치(layoutBranch)를 돌리지 않는다", async () => {
     const { api } = await seed();
     renderPage(api);
     await screen.findByTestId("ygg-overview");
@@ -119,7 +119,7 @@ describe("Yggdrasil Diff 첫 화면: 쓰지 않는 배치를 계산하지 않는
     expect(layoutSpy).not.toHaveBeenCalled();
   });
 
-  it("확대 화면에서는 layoutTree 로 그린다", async () => {
+  it("가지 화면에서는 layoutBranch 로 그린다", async () => {
     const { api, forest } = await seed();
     renderPage(api, `/yggdrasil?category=${forest.id}`);
     await screen.findByTestId("ygg-canvas");

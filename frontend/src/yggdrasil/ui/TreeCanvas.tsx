@@ -76,6 +76,23 @@ export function findHit(layout: BranchLayout, view: View, screen: Pt): Hover {
   return near ? { kind: "branch", branch: near.branch, x: screen.x, y: screen.y } : null;
 }
 
+/** 처음 보기(가지 전체가 보이게, FIT_MAX 배보다 키우지 않는다) */
+export const initialView = (l: BranchLayout, w: number, h: number) => fitView(l.bounds, w, h, 48, FIT_MAX);
+
+/**
+ * 칸 크기에 맞춘 배치: 한 번 놓아 보고, 처음 보기에서 많이 줄어들면 이름표·작은 마디를 그만큼 키워(최대 2.4배) 다시 놓는다.
+ * 크게 줄여 보는 가지에서도 글자가 읽히고 마디가 한 알씩 보이게 한다.
+ */
+export function layoutFor(scene: BranchScene, tree: YggTree | null, box: { w: number; h: number }, measure: MeasureText): BranchLayout {
+  const base = layoutBranch(scene, tree, { measure });
+  if (box.w <= 0 || box.h <= 0) return base;
+  const unit = Math.max(1, Math.min(2.4, Math.round((1 / initialView(base, box.w, box.h).k) * 10) / 10));
+  return unit === 1 ? base : layoutBranch(scene, tree, { measure, unit });
+}
+
+/** 글자 폭을 잴 수 없을 때(캔버스가 없는 환경)의 어림 */
+export const guessText: MeasureText = (text, px) => px * 0.6 * text.length;
+
 /** 확대 움직임 한 장면의 변환: 초점(화면 점)이 가운데로 오며 e(0~1)만큼 커진다 */
 function zoomTransform(e: number, f: Pt, w: number, h: number) {
   const s = 1 + ZOOM_SCALE * e;
@@ -114,17 +131,9 @@ export function TreeCanvas({ scene, tree, selectedDoc, selectedCommit, onSelectC
   }, []);
   const safeMeasure = useCallback<MeasureText>((text, px) => {
     const w = measureText(text, px);
-    return Number.isFinite(w) && w > 0 ? w : px * 0.6 * text.length;
+    return Number.isFinite(w) && w > 0 ? w : guessText(text, px);
   }, [measureText]);
-
-  // 배치: 한 번 놓아 보고, 처음 보기에서 많이 줄어들면 이름표·작은 마디를 그만큼 키워 다시 놓는다(글자가 읽히고 마디가 한 알씩 보이게)
-  const base = useMemo(() => layoutBranch(scene, tree, { measure: safeMeasure }), [scene, tree, safeMeasure]);
-  const unit = useMemo(() => {
-    if (box.w === 0) return 1;
-    const k = fitView(base.bounds, box.w, box.h, 48, FIT_MAX).k;
-    return Math.max(1, Math.min(2.4, Math.round((1 / k) * 10) / 10));
-  }, [base, box]);
-  const layout = useMemo(() => (unit === 1 ? base : layoutBranch(scene, tree, { measure: safeMeasure, unit })), [base, unit, scene, tree, safeMeasure]);
+  const layout = useMemo(() => layoutFor(scene, tree, box, safeMeasure), [scene, tree, box, safeMeasure]);
 
   const [hot, setHot] = useState<number | null>(null);
   const state = useMemo(() => ({ selectedDoc, selectedCommit, tint, hotCategory: hot, font: font.current }), [selectedDoc, selectedCommit, tint, hot]);
@@ -144,7 +153,7 @@ export function TreeCanvas({ scene, tree, selectedDoc, selectedCommit, onSelectC
     const dpr = window.devicePixelRatio || 1;
     el.width = Math.max(1, Math.round(r.width * dpr));
     el.height = Math.max(1, Math.round(r.height * dpr));
-    if (!touched.current && r.width > 0) view.current = fitView(layoutRef.current.bounds, r.width, r.height, 48, FIT_MAX);
+    if (!touched.current && r.width > 0) view.current = initialView(layoutRef.current, r.width, r.height);
     dirty.current = true;
     setTick((n) => n + 1);
     redraw.current();
@@ -157,7 +166,7 @@ export function TreeCanvas({ scene, tree, selectedDoc, selectedCommit, onSelectC
     setTick((n) => n + 1);
     redraw.current();
   };
-  const reset = () => applyView(fitView(layout.bounds, size.current.w, size.current.h, 48, FIT_MAX), false);
+  const reset = () => applyView(initialView(layout, size.current.w, size.current.h), false);
   const zoomBy = (f: number) => applyView(zoomAt(view.current, f, size.current.w / 2, size.current.h / 2));
 
   // 그리기: 정지 그림은 따로 모아 두고(cache), 움직이는 빛·마우스 올림·화면 전환 움직임만 매 프레임 덧그린다.
@@ -258,7 +267,7 @@ export function TreeCanvas({ scene, tree, selectedDoc, selectedCommit, onSelectC
 
   // 배치가 바뀌면(자료가 새로 오거나 이름표 배율이 바뀌면) 사용자가 움직이기 전이라면 처음 위치로 맞춘다
   useEffect(() => {
-    if (!touched.current && size.current.w > 0) view.current = fitView(layout.bounds, size.current.w, size.current.h, 48, FIT_MAX);
+    if (!touched.current && size.current.w > 0) view.current = initialView(layout, size.current.w, size.current.h);
     dirty.current = true;
     setTick((n) => n + 1);
     redraw.current();

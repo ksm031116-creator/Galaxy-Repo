@@ -4,11 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import en from "../../src/locales/en/common.json";
 import ko from "../../src/locales/ko/common.json";
-import { layoutTree } from "../../src/yggdrasil/core/layout";
-import { treeQuery } from "../../src/yggdrasil/core/treeQuery";
-import { fitView, toScreen } from "../../src/yggdrasil/core/view";
 import type { FakeApi } from "../../src/shared/api/fake";
 import { makeFake, renderApp } from "../helpers";
+import { nodeOnScreen } from "./helpers";
 
 const RECT = { left: 0, top: 0, width: 800, height: 600, right: 800, bottom: 600, x: 0, y: 0, toJSON: () => ({}) };
 const NOTE = "lab/dock_control_node_0815_fix.py";
@@ -76,10 +74,7 @@ describe("imported history on Yggdrasil Diff", () => {
   it("adds the note to the tree hover text", async () => {
     const { api, marked } = await seed();
     await open(api);
-    const l = layoutTree(await api.getYggTree(treeQuery(1)));
-    const v = fitView(l.bounds, 800, 600);
-    const node = l.branches.flatMap((b) => b.nodes).find((n) => n.commit.id === marked)!;
-    const p = toScreen(v, node);
+    const p = await nodeOnScreen(api, 1, marked);
     fireEvent(screen.getByTestId("ygg-canvas"), new MouseEvent("pointermove", { clientX: p.x, clientY: p.y, bubbles: true, cancelable: true }));
     expect(await screen.findByTestId("ygg-tooltip")).toHaveTextContent(NOTE);
   });
