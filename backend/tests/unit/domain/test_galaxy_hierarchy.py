@@ -9,7 +9,7 @@ from app.domain.galaxy_hierarchy import (
     gap_at,
     next_center,
     plan_hierarchy,
-    ring_offsets,
+    pack_offsets,
     star_radius,
 )
 from app.domain.relayout import plan_categories
@@ -72,12 +72,12 @@ def test_gap_shrinks_with_depth():
     assert gap_at(1) > gap_at(2) > gap_at(3) > gap_at(4) > 0
 
 
-# ---- 고리 배치 ----
+# ---- 앞줄 배치(D3 packSiblings) ----
 
-def test_ring_offsets_never_overlap_and_stay_outside_the_core():
+def test_pack_offsets_never_overlap_and_stay_outside_the_core():
     radii = [30.0, 5.0, 12.0, 80.0, 7.0, 7.0, 40.0] * 4
     core, gap = 25.0, 6.0
-    offs = ring_offsets(core, radii, gap)
+    offs = pack_offsets(core, radii, gap)
     assert len(offs) == len(radii)
     for i, (x, z) in enumerate(offs):
         assert math.hypot(x, z) - radii[i] >= core + gap - EPS
@@ -86,13 +86,13 @@ def test_ring_offsets_never_overlap_and_stay_outside_the_core():
             assert d >= radii[i] + radii[j] + gap - EPS, (i, j)
 
 
-def test_ring_offsets_adding_one_more_keeps_the_earlier_ones():
+def test_pack_offsets_adding_one_more_keeps_the_earlier_ones():
     radii = [10.0, 20.0, 5.0, 8.0]
-    assert ring_offsets(3.0, radii + [6.0], 2.0)[:4] == ring_offsets(3.0, radii, 2.0)
+    assert pack_offsets(3.0, radii + [6.0], 2.0)[:4] == pack_offsets(3.0, radii, 2.0)
 
 
-def test_ring_offsets_empty():
-    assert ring_offsets(10.0, [], 2.0) == []
+def test_pack_offsets_empty():
+    assert pack_offsets(10.0, [], 2.0) == []
 
 
 # ---- 나무 전체 ----

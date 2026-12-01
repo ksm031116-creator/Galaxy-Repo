@@ -7,7 +7,7 @@
   "지금 있는 자료 중 최댓값"은 쓰지 않는다.
 - 별 위치 = 중심 + 반지름 x (a, 0.25 x b, c). 위아래는 납작하게 줄인다. 기본 반지름 40.
 - 임베딩이 없거나 비었거나 NaN/무한대를 품거나 길이가 0이거나 유한하지 않으면 자료 번호의 SHA-256에서 세 수를 만든다.
-- "처리 중" 자리: 반지름 1000 +- 40 의 바깥 고리, 높이 +- 10. 자료 번호로 계산하고 저장하지 않는다.
+- "처리 중" 자리: 반지름 1000(또는 화면이 준 반지름) +- 40 의 바깥 고리, 높이 +- 10. 자료 번호로 계산하고 저장하지 않는다.
 - 자료 번호는 int/str 어느 쪽이든 str()로 같게 다룬다.
 표준 라이브러리만 쓴다.
 """
@@ -90,9 +90,9 @@ def star_position(
     return (center[0] + radius * a, center[1] + radius * FLATTEN * b, center[2] + radius * c)
 
 
-def pending_position(document_key: object) -> Point:
-    """분류 전 자료의 임시 "처리 중" 자리(저장하지 않는다)."""
+def pending_position(document_key: object, ring_radius: float = PENDING_RING_RADIUS) -> Point:
+    """분류 전 자료의 임시 "처리 중" 자리(저장하지 않는다). ring_radius 로 전체 묶음 바깥에 둔다(FR118)."""
     u_angle, u_radius, u_height = _hash_floats("pending", document_key)
     angle = 2.0 * math.pi * u_angle
-    r = PENDING_RING_RADIUS + PENDING_RING_SPREAD * (2.0 * u_radius - 1.0)
+    r = ring_radius + PENDING_RING_SPREAD * (2.0 * u_radius - 1.0)
     return (r * math.cos(angle), PENDING_HEIGHT * (2.0 * u_height - 1.0), r * math.sin(angle))
