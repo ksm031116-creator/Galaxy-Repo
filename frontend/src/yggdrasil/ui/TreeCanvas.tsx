@@ -1,80 +1,111 @@
+// 가지 화면(2D 캔버스): 첫 화면에서 누른 가지가 그대로 확대된 모습. 확대·이동·선택은 이 안에서만 다뤄 화면 전체가 다시 그려지지 않게 한다.
+// 곁가지(카테고리)마다 진짜 버튼을 그 이름표 자리에 겹쳐 두고, 누르면 그쪽으로 커지며(0.45초) 한 단계 더 들어간다.
+// 들어온 화면은 살짝 작은 상태에서 제자리로(0.2초), 위 단계로 나온 화면은 방금 있던 가지 자리를 중심으로 크게 시작해 줄어든다(0.3초).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Minus, Plus, RotateCcw } from "lucide-react";
 import { Button } from "../../components/ui/button";
-import type { Commit } from "../../shared/api/types";
+import type { Commit, YggTree } from "../../shared/api/types";
+import type { BranchScene } from "../core/branchScene";
 import { commitSentence } from "../core/commitText";
-import type { LaidBranch, Pt, TreeLayout } from "../core/layout";
-import { distToSegment, fitView, placeBoughLabels, toWorld, zoomAt, type LabelSpot, type View } from "../core/view";
+import { layoutBranch, type BranchLabel, type BranchLayout, type LaidBranch, type Pt } from "../core/layout";
+import type { MeasureText, RGB } from "../core/overviewTree";
+import { distToSegment, fitView, toScreen, toWorld, zoomAt, type View } from "../core/view";
 import { drawFlow, drawHover, drawStatic, nodeWorldSize } from "./drawTree";
 
+/** 들어온 화면의 움직임: in = 더 안쪽으로 들어옴, out = 위 단계로 나옴(from = 방금 있던 가지) */
+export type Arrival = { kind: "in" } | { kind: "out"; from: number } | null;
+
 export interface TreeCanvasProps {
-  layout: TreeLayout;
+  scene: BranchScene;
+  /** 그릴 자료(X 와 마지막 단계 곁가지에 바로 든 자료). 그릴 자료가 없는 화면이면 null */
+  tree: YggTree | null;
   selectedDoc: number | null;
   selectedCommit: string | null;
-  /** 마디를 눌렀을 때 */
   onSelectCommit: (commit: Commit) => void;
-  /** 가지를 눌렀을 때(그 자료의 가장 최근 변경을 고른다) */
+  /** 잔가지를 눌렀을 때(그 자료의 가장 최근 변경을 고른다) */
   onSelectDocument: (documentId: number) => void;
   reducedMotion: boolean;
-  /** 1초마다 초당 프레임 수를 알린다(?demo 시험용) */
   onFps?: (fps: number) => void;
-  /** 큰 가지 이름표(카테고리)를 누르면 그 카테고리 안으로 들어간다(FR118) */
-  onEnterCategory?: (categoryId: number) => void;
-  /** 가지 색(첫 화면에서 이 가지가 받은 얼음빛 색). 없으면 흰 얼음빛 */
-  tint?: [number, number, number];
+  /** 곁가지를 누르면 그 카테고리로 들어간다 */
+  onEnterCategory: (categoryId: number) => void;
+  tint: RGB;
+  arrival?: Arrival;
 }
 
-type Hover = { kind: "node"; commit: Commit; x: number; y: number; at: Pt } | { kind: "branch"; branch: LaidBranch; x: number; y: number } | null;
+type Hover = { kind: "node"; commit: Commit; x: number; y: number; at: Pt } | { kind: "branch"; branch: LaidBranch; x: number; y: number } | { kind: "bough"; categoryId: number; x: number; y: number } | null;
 
 const DRAG_PX = 4;
-/** 휠 확대가 이만큼(ms) 멈추면 이름표 자리를 다시 계산한다 */
-const SETTLE_MS = 150;
+/** 들어가기 확대(첫 화면과 같은 0.45초) */
+export const ZOOM_MS = 450;
+const ZOOM_SCALE = 1.6;
+const IN_MS = 200;
+const OUT_MS = 300;
+/** 처음 보기에서 이보다 크게 키우지 않는다 */
+const FIT_MAX = 1.6;
 
-type Rect = { x: number; y: number; w: number; h: number };
+const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 const sameHover = (a: Hover, b: Hover) =>
-  a === b || (!!a && !!b && (a.kind === "node" && b.kind === "node" ? a.commit.id === b.commit.id : a.kind === "branch" && b.kind === "branch" && a.branch.documentId === b.branch.documentId));
+  a === b ||
+  (!!a &&
+    !!b &&
+    a.kind === b.kind &&
+    (a.kind === "node" ? a.commit.id === (b as typeof a).commit.id : a.kind === "branch" ? a.branch.documentId === (b as typeof a).branch.documentId : a.categoryId === (b as Extract<Hover, { kind: "bough" }>)!.categoryId));
 
-/** 보기 a 에서 놓은 이름표 자리를 보기 b 로 옮긴다(이름표 크기는 그대로). 끄는 동안 다시 계산하지 않고 따라 움직이게 한다 */
-function follow(spots: LabelSpot[], a: View, b: View): LabelSpot[] {
-  if (a === b || (a.k === b.k && a.tx === b.tx && a.ty === b.ty)) return spots;
-  const f = b.k / a.k;
-  const mx = (x: number) => (x - a.tx) * f + b.tx;
-  const my = (y: number) => (y - a.ty) * f + b.ty;
-  return spots.map((s) => ({ ...s, x: mx(s.x), y: my(s.y), ax: mx(s.ax), ay: my(s.ay) }));
-}
-
-export function findHit(layout: TreeLayout, view: View, screen: Pt): Hover {
+/** 화면 점에서 가리키는 것: 마디 -> 곁가지(구슬·이름표) -> 잔가지 */
+export function findHit(layout: BranchLayout, view: View, screen: Pt): Hover {
   const w = toWorld(view, screen);
   let best: { commit: Commit; at: Pt; d: number } | null = null;
   const reach = nodeWorldSize(7, view.k) + 3 / view.k;
-  for (const b of layout.branches) {
+  for (const b of layout.branches)
     for (const n of b.nodes) {
       const d = Math.hypot(n.x - w.x, n.y - w.y);
       if (d <= reach && (!best || d < best.d)) best = { commit: n.commit, at: { x: n.x, y: n.y }, d };
     }
-  }
   if (best) return { kind: "node", commit: best.commit, at: best.at, x: screen.x, y: screen.y };
+  for (const a of layout.labels) if (a.kind !== "mini" && w.x >= a.x && w.x <= a.x + a.w && w.y >= a.y && w.y <= a.y + a.h) return { kind: "bough", categoryId: a.categoryId, x: screen.x, y: screen.y };
+  for (const b of layout.boughs) if (b.orb && Math.hypot(b.orb.x - w.x, b.orb.y - w.y) <= Math.max(b.orb.r + 6, 12 / view.k)) return { kind: "bough", categoryId: b.categoryId, x: screen.x, y: screen.y };
   let near: { branch: LaidBranch; d: number } | null = null;
   const lim = 6 / view.k;
-  for (const b of layout.branches) {
+  for (const b of layout.branches)
     for (let i = 1; i < b.path.length; i++) {
       const d = distToSegment(w, b.path[i - 1], b.path[i]);
       if (d <= lim && (!near || d < near.d)) near = { branch: b, d };
     }
-  }
   return near ? { kind: "branch", branch: near.branch, x: screen.x, y: screen.y } : null;
 }
 
-/** 나무 그림(2D 캔버스). 확대·이동은 이 안에서만 다뤄 화면 전체가 다시 그려지지 않게 한다. */
-export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit, onSelectDocument, reducedMotion, onFps, onEnterCategory, tint }: TreeCanvasProps) {
+/** 처음 보기(가지 전체가 보이게, FIT_MAX 배보다 키우지 않는다) */
+export const initialView = (l: BranchLayout, w: number, h: number) => fitView(l.bounds, w, h, 48, FIT_MAX);
+
+/**
+ * 칸 크기에 맞춘 배치: 한 번 놓아 보고, 처음 보기에서 많이 줄어들면 이름표·작은 마디를 그만큼 키워(최대 3배) 다시 놓는다.
+ * 크게 줄여 보는 가지에서도 글자가 읽히고 마디가 한 알씩 보이게 한다.
+ */
+export function layoutFor(scene: BranchScene, tree: YggTree | null, box: { w: number; h: number }, measure: MeasureText): BranchLayout {
+  const base = layoutBranch(scene, tree, { measure });
+  if (box.w <= 0 || box.h <= 0) return base;
+  const unit = Math.max(1, Math.min(3, Math.round((1 / initialView(base, box.w, box.h).k) * 10) / 10));
+  return unit === 1 ? base : layoutBranch(scene, tree, { measure, unit });
+}
+
+/** 글자 폭을 잴 수 없을 때(캔버스가 없는 환경)의 어림 */
+export const guessText: MeasureText = (text, px) => px * 0.6 * text.length;
+
+/** 확대 움직임 한 장면의 변환: 초점(화면 점)이 가운데로 오며 e(0~1)만큼 커진다 */
+function zoomTransform(e: number, f: Pt, w: number, h: number) {
+  const s = 1 + ZOOM_SCALE * e;
+  return { s, tx: f.x + (w / 2 - f.x) * e - s * f.x, ty: f.y + (h / 2 - f.y) * e - s * f.y };
+}
+
+export function TreeCanvas({ scene, tree, selectedDoc, selectedCommit, onSelectCommit, onSelectDocument, reducedMotion, onFps, onEnterCategory, tint, arrival = null }: TreeCanvasProps) {
   const { t } = useTranslation();
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<View>({ k: 1, tx: 0, ty: 0 });
   const size = useRef({ w: 0, h: 0 });
-  const fitted = useRef(false);
+  const [box, setBox] = useState({ w: 0, h: 0 });
   const touched = useRef(false);
   const cache = useRef<HTMLCanvasElement | null>(null);
   const dirty = useRef(true);
@@ -83,29 +114,29 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
   const [hover, setHover] = useState<Hover>(null);
   const [, setTick] = useState(0);
   const tipRef = useRef<HTMLDivElement>(null);
-  // 이름표 자리는 이 보기(labelView)와 배치·카드 위치가 바뀔 때만 계산한다. 끄는 동안은 view.current 로 옮기기만 한다
-  const [labelView, setLabelView] = useState<View>(view.current);
-  const cards = useRef<Rect[]>([]);
-  const [cardsKey, setCardsKey] = useState("");
-  const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const font = useRef("sans-serif");
+  const [zoom, setZoom] = useState<{ id: number; focus: Pt } | null>(null);
+  /** 지금 도는 움직임(그리기는 이 ref 를 읽는다) */
+  const anim = useRef<{ kind: "zoom" | "in" | "out"; start: number; focus: Pt } | null>(null);
 
-  /** 나무 칸 위에 떠 있는 카드(범례·저장 공간)의 네모(캔버스 기준 화면 px). 이름표가 그 밑에 숨지 않게 한다. 렌더 밖에서 재어 둔다 */
-  const measureCards = useCallback(() => {
-    const host = wrap.current?.parentElement;
-    const c = canvas.current?.getBoundingClientRect();
-    const rects: Rect[] =
-      host && c
-        ? [...host.querySelectorAll<HTMLElement>(".ygg-legend, .ygg-storage")].map((el) => {
-            const r = el.getBoundingClientRect();
-            return { x: r.left - c.left + r.width / 2, y: r.top - c.top + r.height / 2, w: r.width, h: r.height };
-          })
-        : [];
-    const key = JSON.stringify(rects);
-    cards.current = rects;
-    setCardsKey(key);
+  const measureText = useMemo<MeasureText>(() => {
+    let ctx: CanvasRenderingContext2D | null = null;
+    return (text, px) => {
+      if (!ctx) ctx = document.createElement("canvas").getContext("2d");
+      if (!ctx) return 0;
+      ctx.font = `500 ${px}px ${font.current}`;
+      const m = ctx.measureText(text) as TextMetrics | undefined;
+      return m?.width ?? 0;
+    };
   }, []);
+  const safeMeasure = useCallback<MeasureText>((text, px) => {
+    const w = measureText(text, px);
+    return Number.isFinite(w) && w > 0 ? w : guessText(text, px);
+  }, [measureText]);
+  const layout = useMemo(() => layoutFor(scene, tree, box, safeMeasure), [scene, tree, box, safeMeasure]);
 
-  const state = useMemo(() => ({ selectedDoc, selectedCommit, tint }), [selectedDoc, selectedCommit, tint]);
+  const [hot, setHot] = useState<number | null>(null);
+  const state = useMemo(() => ({ selectedDoc, selectedCommit, tint, hotCategory: hot, font: font.current }), [selectedDoc, selectedCommit, tint, hot]);
   const stateRef = useRef(state);
   stateRef.current = state;
   const layoutRef = useRef(layout);
@@ -115,36 +146,30 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
   const measure = useCallback(() => {
     const el = canvas.current;
     if (!el) return;
+    font.current = getComputedStyle(el).fontFamily || "sans-serif";
     const r = el.getBoundingClientRect();
     size.current = { w: Math.round(r.width), h: Math.round(r.height) };
+    setBox((b) => (Math.abs(b.w - r.width) < 20 && Math.abs(b.h - r.height) < 20 ? b : { w: Math.round(r.width), h: Math.round(r.height) }));
     const dpr = window.devicePixelRatio || 1;
     el.width = Math.max(1, Math.round(r.width * dpr));
     el.height = Math.max(1, Math.round(r.height * dpr));
-    // 사용자가 확대·이동하기 전에는 칸 크기가 바뀔 때마다 처음 위치로 다시 맞춘다
-    if ((!fitted.current || !touched.current) && r.width > 0) {
-      view.current = fitView(layoutRef.current.bounds, r.width, r.height);
-      fitted.current = true;
-    }
-    measureCards();
-    setLabelView(view.current);
+    if (!touched.current && r.width > 0) view.current = initialView(layoutRef.current, r.width, r.height);
     dirty.current = true;
+    setTick((n) => n + 1);
     redraw.current();
-  }, [measureCards]);
+  }, []);
 
-  /** settle=false 면 이름표 자리는 다시 계산하지 않고 옮기기만 한다(끄는 동안·휠 확대 동안) */
-  const applyView = (v: View, byUser = true, settle = true) => {
+  const applyView = (v: View, byUser = true) => {
     touched.current = byUser;
     view.current = v;
     dirty.current = true;
-    if (settle) setLabelView(v);
-    else setTick((n) => n + 1);
+    setTick((n) => n + 1);
     redraw.current();
   };
-
-  const reset = () => applyView(fitView(layout.bounds, size.current.w, size.current.h), false);
+  const reset = () => applyView(initialView(layout, size.current.w, size.current.h), false);
   const zoomBy = (f: number) => applyView(zoomAt(view.current, f, size.current.w / 2, size.current.h / 2));
 
-  // 그리기: 정지 그림은 따로 모아 두고(cache), 움직이는 빛과 마우스 올림만 매 프레임 덧그린다.
+  // 그리기: 정지 그림은 따로 모아 두고(cache), 움직이는 빛·마우스 올림·화면 전환 움직임만 매 프레임 덧그린다.
   useEffect(() => {
     const el = canvas.current;
     const ctx = el?.getContext("2d") ?? null;
@@ -167,13 +192,37 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
         dirty.current = false;
       }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = 1;
+      const a = anim.current;
+      if (a) {
+        const dur = a.kind === "zoom" ? ZOOM_MS : a.kind === "in" ? IN_MS : OUT_MS;
+        const p = Math.min(1, (now - a.start) / dur);
+        let tr = { s: 1, tx: 0, ty: 0 };
+        let alpha = 1;
+        if (a.kind === "zoom") {
+          tr = zoomTransform(ease(p), toScreen(view.current, a.focus), w, h);
+          alpha = 1 - 0.55 * ease(p);
+        } else if (a.kind === "in") {
+          const s = 0.92 + 0.08 * ease(p);
+          tr = { s, tx: (w / 2) * (1 - s), ty: (h / 2) * (1 - s) };
+          alpha = ease(p);
+        } else {
+          tr = zoomTransform(1 - ease(p), toScreen(view.current, a.focus), w, h);
+          alpha = 0.45 + 0.55 * ease(p);
+        }
+        ctx.fillStyle = "#03060a";
+        ctx.fillRect(0, 0, el.width, el.height);
+        ctx.globalAlpha = alpha;
+        ctx.setTransform(dpr * tr.s, 0, 0, dpr * tr.s, dpr * tr.tx, dpr * tr.ty);
+        ctx.drawImage(cache.current, 0, 0, w, h);
+        ctx.globalAlpha = 1;
+        if (p >= 1 && a.kind !== "zoom") anim.current = null;
+        return;
+      }
       ctx.drawImage(cache.current, 0, 0);
       if (!reducedMotion) drawFlow(ctx, layoutRef.current, view.current, dpr, now);
       const h0 = hoverRef.current;
       drawHover(ctx, view.current, dpr, h0 && h0.kind === "node" ? h0.at : null);
-    };
-    redraw.current = () => {
-      if (reducedMotion || stopped) requestFrameOnce();
     };
     let pending = false;
     function requestFrameOnce() {
@@ -198,7 +247,9 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
       redraw.current = () => {};
       raf = requestAnimationFrame(loop);
     } else {
-      redraw.current = requestFrameOnce;
+      redraw.current = () => {
+        if (!stopped) requestFrameOnce();
+      };
       requestFrameOnce();
     }
     return () => {
@@ -214,35 +265,46 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
     return () => ro.disconnect();
   }, [measure]);
 
-  // 데이터나 선택이 바뀌면 정지 그림을 다시 만든다(확대·이동은 유지). 다른 카테고리로 들어가 곁가지가 바뀌었으면 처음 위치로 맞춘다
-  const boughKey = useRef<string | null>(null);
+  // 배치가 바뀌면(자료가 새로 오거나 이름표 배율이 바뀌면) 사용자가 움직이기 전이라면 처음 위치로 맞춘다
   useEffect(() => {
-    const key = layout.boughs.map((b) => b.categoryId).join(",");
-    const entered = boughKey.current !== null && boughKey.current !== key;
-    boughKey.current = key;
-    if ((!fitted.current || entered) && size.current.w > 0) {
-      view.current = fitView(layout.bounds, size.current.w, size.current.h);
-      fitted.current = true;
-      touched.current = false;
-      setLabelView(view.current); // 이름표 자리도 새 위치로
-    }
+    if (!touched.current && size.current.w > 0) view.current = initialView(layout, size.current.w, size.current.h);
     dirty.current = true;
+    setTick((n) => n + 1);
     redraw.current();
   }, [layout, state]);
 
-  // 카드(저장 공간 등)는 자료가 온 뒤 나타나므로 배치가 바뀔 때도 다시 잰다
+  // 화면에 들어온 움직임(한 번만). 움직임 줄이기면 바로 보인다
+  const arrivalRef = useRef(arrival);
   useEffect(() => {
-    measureCards();
-  }, [layout, measureCards]);
+    const a = arrivalRef.current;
+    if (reducedMotion || !a) return;
+    if (a.kind === "in") anim.current = { kind: "in", start: performance.now(), focus: { x: 0, y: 0 } };
+    else {
+      const b = layoutRef.current.boughs.find((x) => x.categoryId === a.from);
+      if (b) anim.current = { kind: "out", start: performance.now(), focus: b.focus };
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(
-    () => () => {
-      if (settleTimer.current) clearTimeout(settleTimer.current);
-    },
-    [],
-  );
+  // 들어가기 확대: 확대 상태에만 묶는다. 끝나면 들어간다(그리기는 ref 로 읽어 도중에 자료가 와도 처음부터 다시 하지 않는다)
+  const enterRef = useRef(onEnterCategory);
+  enterRef.current = onEnterCategory;
+  useEffect(() => {
+    if (!zoom) return;
+    anim.current = { kind: "zoom", start: performance.now(), focus: zoom.focus };
+    const done = setTimeout(() => enterRef.current(zoom.id), ZOOM_MS);
+    return () => clearTimeout(done);
+  }, [zoom]);
 
-  const spots = useMemo(() => placeBoughLabels(layout, labelView, cards.current), [layout, labelView, cardsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const enter = (id: number) => {
+    if (zoom) return;
+    if (reducedMotion) {
+      onEnterCategory(id);
+      return;
+    }
+    const b = layout.boughs.find((x) => x.categoryId === id);
+    setHot(null);
+    setZoom({ id, focus: b?.focus ?? { x: 0, y: 0 } });
+  };
 
   const local = (e: { clientX: number; clientY: number }): Pt => {
     const r = canvas.current!.getBoundingClientRect();
@@ -253,7 +315,6 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
     const same = sameHover(hoverRef.current, h);
     hoverRef.current = h;
     if (same) {
-      // 가리키는 대상이 같으면 다시 렌더하지 않고 말풍선 자리만 옮긴다
       if (h && tipRef.current) {
         tipRef.current.style.left = `${h.x + 14}px`;
         tipRef.current.style.top = `${h.y + 14}px`;
@@ -261,16 +322,18 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
       return;
     }
     setHover(h);
+    setHot(h?.kind === "bough" ? h.categoryId : null);
     redraw.current();
   };
 
   const onPointerMove = (e: React.PointerEvent) => {
+    if (zoom) return;
     const p = local(e);
     const d = drag.current;
     if (d) {
       if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > DRAG_PX) d.moved = true;
       if (d.moved) {
-        applyView({ ...view.current, tx: d.tx + (e.clientX - d.x), ty: d.ty + (e.clientY - d.y) }, true, false);
+        applyView({ ...view.current, tx: d.tx + (e.clientX - d.x), ty: d.ty + (e.clientY - d.y) });
         return;
       }
     }
@@ -280,25 +343,20 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
   const onPointerUp = (e: React.PointerEvent) => {
     const d = drag.current;
     drag.current = null;
-    if (d?.moved) setLabelView(view.current); // 손을 떼면 이름표 자리를 다시 계산한다
-    if (!d || d.moved) return;
+    if (!d || d.moved || zoom) return;
     const hit = findHit(layout, view.current, local(e));
     if (hit?.kind === "node") onSelectCommit(hit.commit);
     else if (hit?.kind === "branch") onSelectDocument(hit.branch.documentId);
+    else if (hit?.kind === "bough") enter(hit.categoryId);
   };
 
   // 휠은 확대·축소에 쓴다. React 의 휠 처리는 passive 라 페이지가 같이 스크롤되므로, 직접 막을 수 있는 리스너를 단다.
   const wheelRef = useRef<(e: WheelEvent) => void>(() => {});
   wheelRef.current = (e: WheelEvent) => {
     e.preventDefault();
+    if (zoom) return;
     const p = local(e);
-    applyView(zoomAt(view.current, Math.exp(-e.deltaY * 0.0015), p.x, p.y), true, false);
-    // 휠이 멈추면 이름표 자리를 한 번 다시 계산한다
-    if (settleTimer.current) clearTimeout(settleTimer.current);
-    settleTimer.current = setTimeout(() => {
-      settleTimer.current = null;
-      setLabelView(view.current);
-    }, SETTLE_MS);
+    applyView(zoomAt(view.current, Math.exp(-e.deltaY * 0.0015), p.x, p.y));
   };
   useEffect(() => {
     const el = canvas.current;
@@ -314,9 +372,6 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
     else if (e.key === "0") reset();
   };
 
-  // 곁가지 이름표: 자기 곁가지 옆(바깥쪽), 다른 이름표·마디·갈림을 피한 자리. 가지에서 멀면 가는 선으로 잇는다
-  const shown = follow(spots, labelView, view.current);
-
   const tip =
     hover?.kind === "node"
       ? `${hover.commit.document_title}: ${commitSentence(t, hover.commit)}${hover.commit.note ? ` · ${hover.commit.note}` : ""}`
@@ -324,6 +379,11 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
         ? hover.branch.title
         : null;
 
+  // 곁가지마다 진짜 버튼(이름표 자리, 최소 24px)
+  const v = view.current;
+  const buttons = layout.labels.filter((a): a is BranchLabel => a.kind !== "mini");
+  const info = new Map(scene.kids.map((k) => [k.id, k]));
+  const side = scene.heading < 0 ? "right" : "left";
   return (
     <div ref={wrap} className="ygg-stage" data-testid="ygg-stage">
       <canvas
@@ -334,9 +394,13 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
         data-selected-commit={selectedCommit ?? ""}
         data-selected-doc={selectedDoc ?? ""}
         data-nodes={layout.nodeCount}
+        data-boughs={layout.boughs.length}
+        data-orbs={layout.boughs.filter((b) => b.orb).length}
+        data-zooming={zoom ? "true" : "false"}
         tabIndex={0}
         role="img"
-        aria-label={t("yggdrasil.tree.label", { documents: layout.branches.length, commits: layout.nodeCount })}
+        aria-label={t("yggdrasil.tree.label", { name: scene.name, boughs: layout.boughs.length, documents: layout.branches.length, commits: layout.nodeCount })}
+        style={{ cursor: hover?.kind === "bough" ? "zoom-in" : undefined }}
         onPointerDown={(e) => {
           canvas.current?.setPointerCapture?.(e.pointerId);
           drag.current = { x: e.clientX, y: e.clientY, tx: view.current.tx, ty: view.current.ty, moved: false };
@@ -348,14 +412,35 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
         }}
         onKeyDown={onKeyDown}
       />
-      <svg className="ygg-label-lines" aria-hidden>
-        {shown.map((s, i) =>
-          s.line ? <line key={layout.boughs[i].categoryId} x1={s.ax} y1={s.ay} x2={Math.max(s.x - s.w / 2, Math.min(s.ax, s.x + s.w / 2))} y2={Math.max(s.y - s.h / 2, Math.min(s.ay, s.y + s.h / 2))} /> : null,
-        )}
-      </svg>
-      {layout.boughs.map((b, i) => (
-        <BoughLabel key={b.categoryId} bough={b} at={shown[i]} onEnter={onEnterCategory} />
-      ))}
+      {buttons.map((a) => {
+        const k = info.get(a.categoryId);
+        const p = toScreen(v, { x: a.x, y: a.y });
+        const w = Math.max(24, a.w * v.k);
+        const h = Math.max(24, a.h * v.k);
+        const name = k?.name ?? a.text;
+        const commits = (k?.commits ?? 0).toLocaleString("en-US");
+        return (
+          <button
+            key={a.categoryId}
+            type="button"
+            className="ygg-ovw-hit"
+            data-testid="ygg-bough"
+            data-category={a.categoryId}
+            style={{ left: p.x + (a.w * v.k - w) / 2, top: p.y + (a.h * v.k - h) / 2, width: w, height: h, pointerEvents: zoom ? "none" : undefined }}
+            aria-label={t("yggdrasil.overview.enter", { name, commits })}
+            title={`${name} · ${commits}`}
+            onMouseEnter={() => !zoom && setHot(a.categoryId)}
+            onMouseLeave={() => setHot(null)}
+            onFocus={() => !zoom && setHot(a.categoryId)}
+            onBlur={() => setHot(null)}
+            onClick={() => enter(a.categoryId)}
+          />
+        );
+      })}
+      <p className={`ygg-branch-title is-${side}`} data-testid="ygg-branch-title">
+        <span className="ygg-branch-name">{scene.name}</span>
+        <span className="ygg-branch-count">{scene.commits.toLocaleString("en-US")}</span>
+      </p>
       {tip && hover && (
         <div ref={tipRef} role="tooltip" data-testid="ygg-tooltip" className="ygg-tip" style={{ left: hover.x + 14, top: hover.y + 14 }}>
           {tip}
@@ -374,32 +459,5 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
         </Button>
       </div>
     </div>
-  );
-}
-
-/** 곁가지의 카테고리 이름표(HTML 이라 글자가 또렷하다). 위치(화면 px)는 확대·이동에 따라 바뀐다. 누르면 그 카테고리로 들어간다. */
-function BoughLabel({ bough, at, onEnter }: { bough: TreeLayout["boughs"][number]; at: LabelSpot; onEnter?: (categoryId: number) => void }) {
-  const { t } = useTranslation();
-  // .ygg-label 은 (left, top) 을 아래 가운데로 놓는다(translate -50%, -100%)
-  const style = { left: at.x, top: at.y + at.h / 2, maxWidth: at.w };
-  if (!onEnter) {
-    return (
-      <span className="ygg-label" data-testid="ygg-bough-label" title={bough.name} style={style}>
-        {bough.name}
-      </span>
-    );
-  }
-  return (
-    <button
-      type="button"
-      className="ygg-label is-link"
-      data-testid="ygg-bough-label"
-      style={style}
-      aria-label={t("yggdrasil.tree.enterCategory", { name: bough.name })}
-      title={t("yggdrasil.tree.enterCategory", { name: bough.name })}
-      onClick={() => onEnter(bough.categoryId)}
-    >
-      {bough.name}
-    </button>
   );
 }

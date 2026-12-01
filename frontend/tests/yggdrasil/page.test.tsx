@@ -4,10 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ko from "../../src/locales/ko/common.json";
 import { FakeApi } from "../../src/shared/api/fake";
-import { layoutTree } from "../../src/yggdrasil/core/layout";
-import { treeQuery } from "../../src/yggdrasil/core/treeQuery";
-import { fitView, toScreen } from "../../src/yggdrasil/core/view";
 import { makeFake, renderApp } from "../helpers";
+import { nodeOnScreen } from "./helpers";
 
 const RECT = { left: 0, top: 0, width: 800, height: 600, right: 800, bottom: 600, x: 0, y: 0, toJSON: () => ({}) };
 
@@ -45,12 +43,7 @@ function pointer(el: Element, type: "pointerdown" | "pointermove" | "pointerup",
   fireEvent(el, new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true }));
 }
 
-async function nodePos(api: FakeApi, commitId: string, categoryId: number) {
-  const l = layoutTree(await api.getYggTree(treeQuery(categoryId)));
-  const v = fitView(l.bounds, 800, 600);
-  for (const b of l.branches) for (const n of b.nodes) if (n.commit.id === commitId) return toScreen(v, n);
-  throw new Error("node not found");
-}
+const nodePos = (api: FakeApi, commitId: string, categoryId: number) => nodeOnScreen(api, categoryId, commitId);
 
 beforeEach(() => {
   try {
@@ -83,23 +76,25 @@ describe("Yggdrasil Diff page", () => {
     expect(screen.getByTestId("ygg-overview")).toHaveAttribute("data-orbs", "2");
     expect([...document.querySelectorAll("button[data-category]")].map((x) => x.getAttribute("aria-label")?.split(" ")[0]).sort()).toEqual(["Marketing", "Science"]);
     expect(api.calls.filter((c) => c.method === "getYggTree")).toHaveLength(1);
-    expect(await screen.findByTestId("ygg-storage")).toBeInTheDocument();
+    const card = await screen.findByTestId("ygg-storage");
+    expect(within(card).getByText(ko.yggdrasil.storage.raw)).toBeInTheDocument();
+    expect(within(card).getByText(ko.yggdrasil.storage.why)).toBeInTheDocument();
+    expect(card.textContent).toMatch(/\d+%/);
   });
 
-  it("inside a category draws one node per commit, the bough label, legend and storage card", async () => {
+  it("inside a last-level category draws one node per commit, its name pill and the legend, but no storage card", async () => {
     const { api, mkt } = await seed();
     await open(api, `/yggdrasil?category=${mkt.id}`);
     expect(screen.getByTestId("ygg-canvas")).toHaveAttribute("data-nodes", "2");
-    expect(screen.getAllByTestId("ygg-bough-label").map((x) => x.textContent)).toEqual(["Marketing"]);
+    expect(screen.getByTestId("ygg-canvas")).toHaveAttribute("data-boughs", "0");
+    expect(screen.getByTestId("ygg-branch-title")).toHaveTextContent("Marketing");
     const legend = screen.getByRole("list", { name: ko.yggdrasil.legend.title });
     expect(within(legend).getByText(ko.yggdrasil.legend.person)).toBeInTheDocument();
     expect(within(legend).getByText(ko.yggdrasil.legend.ai)).toBeInTheDocument();
     expect(within(legend).getByText(ko.yggdrasil.legend.restore)).toBeInTheDocument();
-    const card = screen.getByTestId("ygg-storage");
-    expect(within(card).getByText(ko.yggdrasil.storage.raw)).toBeInTheDocument();
-    expect(within(card).getByText(ko.yggdrasil.storage.why)).toBeInTheDocument();
-    expect(card.textContent).toMatch(/\d+%/);
-    expect(api.calls.filter((c) => c.method === "getYggTree")).toHaveLength(1);
+    // 저장 공간 카드는 첫 화면에만(가지 화면에서는 가지가 들어오는 구석을 가린다)
+    expect(screen.queryByTestId("ygg-storage")).toBeNull();
+    expect(api.calls.filter((c) => c.method === "getYggTree").map((c) => c.args[0])).toEqual([{ direct_category_ids: [mkt.id], max_per_category: 80 }]);
   });
 
   it("says so, and points to the category filter, when not every document is drawn", async () => {
@@ -221,7 +216,8 @@ describe("Yggdrasil Diff page", () => {
     const items = (await api.getYggLog({ document_id: a.id })).items;
     renderApp(api, `/yggdrasil?category=${mkt.id}&doc=${a.id}&commit=${items[1].id}`);
     expect(await screen.findByTestId("ygg-diffpanel")).toHaveTextContent(items[1].id);
-    expect(screen.getByTestId("ygg-canvas")).toHaveAttribute("data-selected-doc", String(a.id));
+    // 가지 화면은 overview 와 나무 자료를 둘 다 받은 뒤에 나타난다(차이 칸보다 늦을 수 있다)
+    expect(await screen.findByTestId("ygg-canvas")).toHaveAttribute("data-selected-doc", String(a.id));
   });
 
   it("selects the HEAD for ?doc= without a commit", async () => {

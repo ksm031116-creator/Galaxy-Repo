@@ -6,7 +6,7 @@ import type { YggTreeQuery } from "../../shared/api/types";
  */
 export const TREE_MAX_DOCUMENTS = 80;
 
-/** 나무를 청할 때의 조건. 카테고리를 골랐으면 그 안에서 변경이 많은 순으로 고른다. */
-export function treeQuery(categoryId: number | null): YggTreeQuery {
-  return categoryId === null ? { max_documents: TREE_MAX_DOCUMENTS } : { category_id: categoryId, max_documents: TREE_MAX_DOCUMENTS };
+/** 첫 화면에서 나무를 청할 때의 조건(저장 공간 카드·목록의 자료 고르기). 가지 화면은 sceneQuery 를 쓴다 */
+export function treeQuery(): YggTreeQuery {
+  return { max_documents: TREE_MAX_DOCUMENTS };
 }

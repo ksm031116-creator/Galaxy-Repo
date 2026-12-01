@@ -9,9 +9,9 @@ import { codeOf, errorKey } from "../shared/api/errors";
 import { httpApi } from "../shared/api/http";
 import { useLoad } from "../shared/hooks";
 import type { Api, Commit } from "../shared/api/types";
-import { categoryOptions, topColorIndex } from "./core/categoryOptions";
+import { branchScene, sceneQuery } from "./core/branchScene";
+import { categoryOptions } from "./core/categoryOptions";
 import { createDemoMethods } from "./core/demo";
-import { layoutTree } from "./core/layout";
 import { ICE_COLORS } from "./core/overviewTree";
 import { treeQuery } from "./core/treeQuery";
 import { DiffPanel } from "./ui/DiffPanel";
@@ -19,7 +19,7 @@ import { Legend } from "./ui/Legend";
 import { LogList, type LogFilters } from "./ui/LogList";
 import { OverviewCanvas } from "./ui/OverviewCanvas";
 import { StorageCard } from "./ui/StorageCard";
-import { TreeCanvas } from "./ui/TreeCanvas";
+import { TreeCanvas, type Arrival } from "./ui/TreeCanvas";
 import "./yggdrasil.css";
 
 function useReducedMotion(): boolean {
@@ -62,12 +62,21 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
   const categoryId = Number.isInteger(catParam) && catParam > 0 ? catParam : null;
   const [restFilters, setRestFilters] = useState<Omit<LogFilters, "categoryId">>({ documentId: null, actor: null });
   const filters = useMemo<LogFilters>(() => ({ ...restFilters, categoryId }), [restFilters, categoryId]);
-  const tree = useLoad(() => api.getYggTree(treeQuery(categoryId)), [api, refresh, categoryId]);
   const categoryList = useLoad(() => api.listCategories(), [api, refresh]);
-  // 첫 화면(카테고리를 고르지 않았을 때)은 카테고리 나무 한 그루. 변경 이력 나무(tree)를 기다리지 않는다
+  // 첫 화면(카테고리를 고르지 않았을 때)은 카테고리 나무 한 그루. 가지 화면도 카테고리 구조(곁가지·방향)를 이 자료에서 얻으므로
+  // ?category= 로 바로 열어도 받는다
   const atTop = categoryId === null;
-  const overview = useLoad(() => (atTop ? api.getYggOverview() : Promise.resolve(null)), [api, refresh, atTop]);
+  const overview = useLoad(() => api.getYggOverview(), [api, refresh]);
   const overviewCats = useMemo(() => overview.data?.categories.filter((c) => c.documents > 0) ?? null, [overview.data]);
+  const scene = useMemo(() => (overview.data && categoryId !== null ? branchScene(overview.data.categories, categoryId) : null), [overview.data, categoryId]);
+  // 그릴 자료: 첫 화면은 저장 공간 카드·목록용 나무, 가지 화면은 X 와 마지막 단계 곁가지에 바로 든 자료(없으면 청하지 않는다)
+  const query = atTop ? treeQuery() : scene ? sceneQuery(scene) : null;
+  const queryKey = atTop ? "top" : scene ? JSON.stringify(query) : "wait";
+  const treeLoad = useLoad(() => (query ? api.getYggTree(query).then((data) => ({ key: queryKey, data })) : Promise.resolve(null)), [api, refresh, queryKey]);
+  // 다른 카테고리의 자료가 남아 있으면 쓰지 않는다(새 자료를 기다린다)
+  const treeData = treeLoad.data && treeLoad.data.key === queryKey ? treeLoad.data.data : null;
+  const tree = { data: treeData, error: treeLoad.error, loading: treeLoad.loading };
+  const treeReady = !!scene && (query === null || !!treeData);
   const changeFilters = (f: LogFilters) => {
     setRestFilters((cur) => (cur.documentId === f.documentId && cur.actor === f.actor ? cur : { documentId: f.documentId, actor: f.actor }));
     if (f.categoryId === categoryId) return;
@@ -76,13 +85,20 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
     else p.delete("category");
     setParams(p); // 들어가기·나오기는 기록에 쌓아 뒤로 가기로 돌아올 수 있게 한다
   };
-  // 첫 화면은 변경 나무를 그리지 않으므로 무거운 배치(layoutTree)를 하지 않는다
-  const layout = useMemo(() => (tree.data && !atTop ? layoutTree(tree.data) : null), [tree.data, atTop]);
-  // 확대 화면의 가지 색: 첫 화면에서 그 가지(고른 카테고리의 맨 위 조상)가 받은 얼음빛 색
-  const tint = useMemo(() => {
-    const idx = topColorIndex(categoryList.data?.items ?? [], categoryId);
-    return idx === null ? undefined : ICE_COLORS[((idx % ICE_COLORS.length) + ICE_COLORS.length) % ICE_COLORS.length];
-  }, [categoryList.data, categoryId]);
+  // 가지 화면의 색: 첫 화면에서 그 가지(고른 카테고리의 맨 위 조상)가 받은 얼음빛 색
+  const tint = scene ? ICE_COLORS[((scene.colorIndex % ICE_COLORS.length) + ICE_COLORS.length) % ICE_COLORS.length] : ICE_COLORS[0];
+  // 화면 전환 움직임: 더 안쪽으로 들어왔으면 in, 위 단계로 나왔으면 방금 있던 가지(새 화면의 곁가지)를 중심으로 out
+  const lastPath = useRef<number[]>([]);
+  const arrival = useMemo<Arrival>(() => {
+    const prev = lastPath.current;
+    if (categoryId === null) return prev.length ? { kind: "out", from: prev[0] } : null;
+    const i = prev.indexOf(categoryId);
+    return i >= 0 && i < prev.length - 1 ? { kind: "out", from: prev[i + 1] } : { kind: "in" };
+  }, [categoryId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (scene) lastPath.current = scene.path;
+    else if (categoryId === null) lastPath.current = [];
+  }, [scene, categoryId]);
 
   // ---- 목록(페이지 단위) ----
   const [items, setItems] = useState<Commit[]>([]);
@@ -232,25 +248,28 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
                 )}
                 {overviewCats && overviewCats.length > 0 && (
                   <>
-                    <OverviewCanvas categories={overviewCats} onEnterCategory={enterFromOverview} reducedMotion={reduced} />
+                    <OverviewCanvas categories={overviewCats} onEnterCategory={enterFromOverview} reducedMotion={reduced} arriveFrom={arrival?.kind === "out" ? arrival.from : null} />
                     <p className="ygg-overview-hint">{t("yggdrasil.overview.hint")}</p>
                   </>
                 )}
               </>
             ) : (
               <>
-            {!!tree.error && !tree.data && (
-              <p role="alert" className="absolute inset-x-0 top-4 z-10 text-center text-sm text-danger">
-                {t(errorKey(codeOf(tree.error)))}
-              </p>
-            )}
-            {tree.loading && !tree.data && <p className="absolute inset-0 grid place-items-center text-sm text-t3">{t("common.loading")}</p>}
-            {layout && tree.data && layout.branches.length === 0 && (
-              <p className="absolute inset-0 z-10 grid place-items-center text-sm text-t3">{t("yggdrasil.tree.empty")}</p>
-            )}
-            {layout && (
+            {(() => {
+              const err = overview.error ?? (query ? tree.error : null);
+              return !!err && !treeReady && (
+                <p role="alert" className="absolute inset-x-0 top-4 z-10 text-center text-sm text-danger">
+                  {t(errorKey(codeOf(err)))}
+                </p>
+              );
+            })()}
+            {!treeReady && (overview.loading || (!!query && !treeData && !tree.error)) && <p className="absolute inset-0 grid place-items-center text-sm text-t3">{t("common.loading")}</p>}
+            {overview.data && !scene && <p className="absolute inset-0 z-10 grid place-items-center text-sm text-t3">{t("yggdrasil.tree.empty")}</p>}
+            {treeReady && scene && (
               <TreeCanvas
-                layout={layout}
+                key={scene.id}
+                scene={scene}
+                tree={treeData}
                 selectedDoc={docId}
                 selectedCommit={commitId}
                 onSelectCommit={pick}
@@ -259,12 +278,19 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
                 onFps={demo ? setFps : undefined}
                 onEnterCategory={(id) => enter(id)}
                 tint={tint}
+                arrival={arrival}
               />
             )}
-            <Legend />
+            {/* 마디 범례: 마디가 있는 화면에서만, 가지가 들어오는 구석의 반대쪽 아래 */}
+            {scene && query && (
+              <div className={scene.heading < 0 ? "ygg-legend-slot" : "ygg-legend-slot is-right"}>
+                <Legend />
+              </div>
+            )}
               </>
             )}
-            {tree.data && <StorageCard storage={tree.data.storage} />}
+            {/* 저장 공간 카드는 첫 화면에만(가지 화면에서는 가지가 들어오는 구석을 가린다) */}
+            {atTop && tree.data && <StorageCard storage={tree.data.storage} />}
           </div>
           <div className="ygg-area-log min-w-0">
           <LogList

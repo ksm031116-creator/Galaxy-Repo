@@ -563,6 +563,26 @@ export function layoutOverview(categories: YggOverviewCategory[], box: { width: 
   return { width: BW, height: BH, O, T, BASE, trunk, limbs, roots, twigs, minis, dots, stars, tops, orbs, labels };
 }
 
+/**
+ * 첫 화면에서 맨 위 카테고리마다 그 큰 가지가 뻗는 쪽: 그 가지가 차지하는 각도 칸의 가운데(위쪽 0, 오른쪽 +, 라디안).
+ * layoutOverview 의 칸 나누기와 같은 계산이고 카테고리 구조로만 정해진다(칸 크기·변경 수에 기대지 않는다). 가지 화면이 방향을 이어받는 데 쓴다.
+ */
+export function topAngles(categories: YggOverviewCategory[]): Map<number, number> {
+  const byId = categories.filter((c) => c.documents > 0).sort((a, b) => a.id - b.id);
+  const liveIds = new Set(byId.map((c) => c.id));
+  const topCats = byId.filter((c) => c.parent_id === null || !liveIds.has(c.parent_id));
+  const sizes = topCats.map((c) => Math.max(1, byId.filter((k) => k.parent_id === c.id).length));
+  const tot = sizes.reduce((s, n) => s + Math.sqrt(n) + 2, 0);
+  const out = new Map<number, number>();
+  let a0 = -FAN;
+  topCats.forEach((c, i) => {
+    const span = (2 * FAN * (Math.sqrt(sizes[i]) + 2)) / tot;
+    out.set(c.id, a0 + span / 2);
+    a0 += span;
+  });
+  return out;
+}
+
 /** 계산 좌표의 한 점에서 가리키는 카테고리 이름표(보이는 이름표 → 구슬 → 큰 가지 순) */
 export function hitOverview(L: OverviewLayout, x: number, y: number): OverviewLabel | null {
   for (const a of L.labels) if (!a.hidden && x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h) return a;

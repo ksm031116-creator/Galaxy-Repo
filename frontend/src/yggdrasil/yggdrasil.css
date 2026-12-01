@@ -14,14 +14,6 @@
 .ygg-stage { position: absolute; inset: 0; }
 .ygg-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; outline-offset: -2px; }
 .ygg-canvas:active { cursor: grabbing; }
-.ygg-label { position: absolute; transform: translate(-50%, -100%); padding: 1px 6px; font-size: 12px; font-weight: 600; color: #e9fbff; text-shadow: 0 0 8px #3aa0d8, 0 1px 2px #000; background: rgb(3 6 10 / 0.55); border-radius: 4px; pointer-events: none; white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
-/* 누를 수 있는 이름표(FR118): 그 카테고리로 들어간다 */
-/* 가지에서 떨어진 곁가지 이름표를 가지에 잇는 가는 선 */
-.ygg-label-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
-.ygg-label-lines line { stroke: rgb(190 240 255 / 0.55); stroke-width: 1; }
-.ygg-label.is-link { pointer-events: auto; cursor: zoom-in; border: 1px solid transparent; }
-.ygg-label.is-link:hover { border-color: rgb(160 220 255 / 0.45); background: rgb(3 6 10 / 0.8); }
-.ygg-label.is-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 /* 길 표시(FR118): 나무 칸 왼쪽 위. 나무 칸은 늘 어두운 바탕이라 밝은 글자를 쓴다 */
 .ygg-trail { position: absolute; left: 10px; top: 10px; z-index: 6; max-width: calc(100% - 200px); padding: 2px 6px; color: #e9fbff; background: rgb(3 6 10 / 0.7); border: 1px solid rgb(160 220 255 / 0.14); border-radius: var(--radius-md); }
 @media (max-width: 640px) { .ygg-trail { top: 52px; max-width: calc(100% - 20px); } }
@@ -34,6 +26,15 @@
 .ygg-treebox { container-type: inline-size; }
 @container (max-width: 560px) { .ygg-overview-hint { bottom: auto; top: 46px; max-width: calc(100% - 20px); } }
 @media (max-width: 640px) { .ygg-overview-hint { bottom: auto; top: 88px; max-width: calc(100% - 20px); } }
+/* 가지 화면: 고른 카테고리 이름 + 변경 수의 큰 알약. 가지가 들어오는 아래 구석 근처 */
+.ygg-branch-title { position: absolute; bottom: 12px; z-index: 5; display: flex; align-items: baseline; gap: 10px; margin: 0; padding: 5px 16px; border-radius: 999px; background: rgb(6 18 28 / 0.9); border: 1.2px solid rgb(143 233 255 / 0.7); pointer-events: none; max-width: 46%; }
+.ygg-branch-title.is-right { right: 12px; }
+.ygg-branch-title.is-left { left: 12px; }
+.ygg-branch-name { font-size: 15px; font-weight: 500; color: #f2fbff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ygg-branch-count { font-size: 12px; font-weight: 500; color: #8fe9ff; }
+/* 마디 범례는 가지가 들어오는 구석의 반대쪽 아래 */
+.ygg-legend-slot { display: contents; }
+.ygg-legend-slot.is-right .ygg-legend { left: auto; right: 10px; }
 .ygg-tip { position: absolute; z-index: 5; max-width: 320px; padding: 4px 8px; font-size: 12px; color: var(--text-1); background: var(--bg-2); border: 1px solid var(--border); border-radius: var(--radius-sm); pointer-events: none; box-shadow: var(--shadow-md); }
 .ygg-zoom { position: absolute; right: 10px; top: 10px; display: flex; gap: 6px; z-index: 6; }
 .ygg-legend { position: absolute; left: 10px; bottom: 10px; z-index: 6; display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; font-size: 12px; color: var(--text-2); background: rgb(3 6 10 / 0.7); border: 1px solid rgb(160 220 255 / 0.14); border-radius: var(--radius-md); }

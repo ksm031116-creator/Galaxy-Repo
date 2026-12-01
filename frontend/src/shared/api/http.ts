@@ -55,7 +55,7 @@ export const httpApi: Api = {
   listBackups: () => apiFetch("/api/admin/backups"),
   createBackup: () => apiFetch("/api/admin/backups", { method: "POST" }),
   getYggOverview: () => apiFetch("/api/yggdrasil/overview"),
-  getYggTree: (query = {}) => apiFetch(`/api/yggdrasil/tree${qs({ ...query })}`),
+  getYggTree: (query = {}) => apiFetch(`/api/yggdrasil/tree${qs({ ...query, direct_category_ids: query.direct_category_ids?.join(",") })}`),
   getYggLog: (query = {}) => apiFetch(`/api/yggdrasil/log${qs({ ...query })}`),
   getYggDiff: (query) => apiFetch(`/api/yggdrasil/diff${qs({ ...query })}`),
   getYggStorage: () => apiFetch("/api/yggdrasil/storage"),

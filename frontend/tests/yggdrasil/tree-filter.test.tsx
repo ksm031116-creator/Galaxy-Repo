@@ -50,6 +50,8 @@ async function open(api: FakeApi, path = "/yggdrasil") {
 }
 
 const treeCalls = (api: FakeApi) => api.calls.filter((c) => c.method === "getYggTree").map((c) => c.args[0]);
+/** 가지 화면의 곁가지 버튼 이름 */
+const boughNames = () => screen.queryAllByTestId("ygg-bough").map((x) => x.getAttribute("title")!.split(" · ")[0]);
 
 describe("fake API tree filter and selection", () => {
   it("keeps the documents with the most changes, then the most recently changed", async () => {
@@ -87,7 +89,7 @@ describe("fake API tree filter and selection", () => {
 
 describe("Yggdrasil page tree filter", () => {
   it("picking a category reloads the tree for it and keeps it in the address", async () => {
-    const { api, genai } = await seed();
+    const { api, genai, final } = await seed();
     const Probe = () => <output data-testid="loc">{useLocation().search}</output>;
     const router = createMemoryRouter([{ path: "/yggdrasil", element: <><YggdrasilPage /><Probe /></> }], { initialEntries: ["/yggdrasil"] });
     render(<AppProviders api={api}><RouterProvider router={router} /></AppProviders>);
@@ -95,8 +97,9 @@ describe("Yggdrasil page tree filter", () => {
     await screen.findAllByRole("button", { name: /^[0-9a-f]{7}/ });
     expect(treeCalls(api)).toEqual([{ max_documents: 80 }]);
     await userEvent.selectOptions(screen.getByLabelText(ko.yggdrasil.log.filterCategory), String(genai.id));
-    await waitFor(() => expect(treeCalls(api)).toContainEqual({ category_id: genai.id, max_documents: 80 }));
-    await waitFor(() => expect(screen.getAllByTestId("ygg-bough-label").map((x) => x.textContent).sort()).toEqual(["기말 과제", "생성형 AI와 서비스개발"].sort()));
+    // 가지 화면: genai 에 바로 든 자료와 마지막 단계 곁가지(기말 과제)에 바로 든 자료만 청한다
+    await waitFor(() => expect(treeCalls(api)).toContainEqual({ direct_category_ids: [genai.id, final.id], max_per_category: 12 }));
+    await waitFor(() => expect(boughNames()).toEqual(["기말 과제"]));
     expect(screen.getByTestId("loc").textContent).toContain(`category=${genai.id}`);
     expect(api.calls.some((c) => c.method === "getYggLog" && (c.args[0] as { category_id?: number }).category_id === genai.id)).toBe(true);
   });
@@ -104,9 +107,10 @@ describe("Yggdrasil page tree filter", () => {
   it("opens with ?category= already applied to the tree and the log", async () => {
     const { api, other } = await seed();
     await open(api, `/yggdrasil?category=${other.id}`);
-    expect(treeCalls(api)).toEqual([{ category_id: other.id, max_documents: 80 }]);
+    expect(treeCalls(api)).toEqual([{ direct_category_ids: [other.id], max_per_category: 80 }]);
     expect(screen.getByLabelText(ko.yggdrasil.log.filterCategory)).toHaveValue(String(other.id));
-    expect(screen.getAllByTestId("ygg-bough-label").map((x) => x.textContent)).toEqual(["다른 과목"]);
+    expect(boughNames()).toEqual([]); // 마지막 단계: 곁가지 없이 자료만
+    expect(screen.getByTestId("ygg-branch-title")).toHaveTextContent("다른 과목");
   });
 
   it("lists every category with documents as a path, including sub-categories", async () => {
@@ -139,8 +143,7 @@ describe("나무에 한 번에 그리는 자료 수", () => {
   it("화면은 자료를 80개까지만 청한다: 200개를 한 화면에 그리면 가지가 빽빽해 읽을 수 없다(소유자 지적 12-01)", async () => {
     const { TREE_MAX_DOCUMENTS, treeQuery } = await import("../../src/yggdrasil/core/treeQuery");
     expect(TREE_MAX_DOCUMENTS).toBe(80);
-    expect(treeQuery(null)).toEqual({ max_documents: 80 });
-    expect(treeQuery(7)).toEqual({ category_id: 7, max_documents: 80 });
+    expect(treeQuery()).toEqual({ max_documents: 80 });
   });
 });
 

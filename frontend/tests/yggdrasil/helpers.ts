@@ -1,4 +1,7 @@
-import type { ActorKind, Commit, CommitAction, YggTree, YggTreeDocument } from "../../src/shared/api/types";
+import type { ActorKind, Api, Commit, CommitAction, YggTree, YggTreeDocument } from "../../src/shared/api/types";
+import { branchScene, sceneQuery } from "../../src/yggdrasil/core/branchScene";
+import { toScreen } from "../../src/yggdrasil/core/view";
+import { guessText, initialView, layoutFor } from "../../src/yggdrasil/ui/TreeCanvas";
 
 export function commit(docId: number, seq: number, total: number, extra: Partial<Commit> = {}): Commit {
   return {
@@ -43,4 +46,19 @@ export function tree(cats: { id: number; docs: number[]; commits?: number }[], o
 
 export function withActor(kind: ActorKind, action: CommitAction): Pick<Commit, "actor" | "action"> {
   return { actor: { kind, login_id: kind === "ai" ? "owner" : "owner" }, action };
+}
+
+/** 가지 화면(카테고리 categoryId)이 800×600 칸에 처음 그린 그대로의 배치와 보기. 화면 시험에서 마디 자리를 찾는 데 쓴다 */
+export async function branchView(api: Pick<Api, "getYggOverview" | "getYggTree">, categoryId: number, w = 800, h = 600) {
+  const scene = branchScene((await api.getYggOverview()).categories, categoryId)!;
+  const q = sceneQuery(scene);
+  const layout = layoutFor(scene, q ? await api.getYggTree(q) : null, { w, h }, guessText);
+  return { scene, layout, view: initialView(layout, w, h) };
+}
+
+/** 그 변경 마디의 화면 자리 */
+export async function nodeOnScreen(api: Pick<Api, "getYggOverview" | "getYggTree">, categoryId: number, commitId: string) {
+  const { layout, view } = await branchView(api, categoryId);
+  for (const b of layout.branches) for (const n of b.nodes) if (n.commit.id === commitId) return toScreen(view, n);
+  throw new Error("node not found");
 }
