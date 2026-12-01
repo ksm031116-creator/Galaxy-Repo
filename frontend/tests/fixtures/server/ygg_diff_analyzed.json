@@ -1,0 +1,85 @@
+{
+  "document_id": 7,
+  "from": {
+    "id": "55a3ec6",
+    "document_id": 7,
+    "document_title": "인사 함수",
+    "seq": 1,
+    "is_head": false,
+    "at": "2026-12-01T09:00:00Z",
+    "actor": {
+      "kind": "user",
+      "login_id": "owner"
+    },
+    "action": "created",
+    "fields": [],
+    "version_no": null,
+    "added_lines": 7,
+    "removed_lines": 0,
+    "restore_version_no": 1,
+    "document_language": "python",
+    "has_original": true
+  },
+  "to": {
+    "id": "41a1600",
+    "document_id": 7,
+    "document_title": "인사 함수",
+    "seq": 2,
+    "is_head": false,
+    "at": "2026-12-01T09:00:00Z",
+    "actor": {
+      "kind": "ai",
+      "login_id": "owner"
+    },
+    "action": "analyzed",
+    "fields": [
+      "title",
+      "summary",
+      "keywords",
+      "category"
+    ],
+    "version_no": 1,
+    "added_lines": 0,
+    "removed_lines": 0,
+    "restore_version_no": 2,
+    "document_language": "python",
+    "has_original": true
+  },
+  "fields": [
+    {
+      "field": "title",
+      "before": "greet",
+      "after": "교착 상태와 해결"
+    },
+    {
+      "field": "summary",
+      "before": null,
+      "after": "교착 상태와 해결에 대한 요약이다.\n핵심만 짧게 적었다."
+    },
+    {
+      "field": "keywords",
+      "before": [],
+      "after": [
+        "교착 상태",
+        "운영체제"
+      ]
+    },
+    {
+      "field": "category",
+      "before": [],
+      "after": [
+        "컴퓨터",
+        "운영체제"
+      ]
+    }
+  ],
+  "body": {
+    "comparable": true,
+    "added": 0,
+    "removed": 0,
+    "truncated": false,
+    "old_total_lines": 7,
+    "new_total_lines": 7,
+    "hunks": []
+  }
+}

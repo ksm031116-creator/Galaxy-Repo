@@ -1,0 +1,476 @@
+{
+  "items": [
+    {
+      "id": "a4e57d6",
+      "document_id": 7,
+      "document_title": "인사 함수",
+      "seq": 5,
+      "is_head": true,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner"
+      },
+      "action": "analyzed",
+      "fields": [],
+      "version_no": 4,
+      "added_lines": 0,
+      "removed_lines": 0,
+      "restore_version_no": null,
+      "document_language": "python",
+      "has_original": true
+    },
+    {
+      "id": "e88d406",
+      "document_id": 7,
+      "document_title": "인사 함수",
+      "seq": 4,
+      "is_head": false,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "revision_uploaded",
+      "fields": [
+        "body_markdown",
+        "original"
+      ],
+      "version_no": 3,
+      "added_lines": 3,
+      "removed_lines": 2,
+      "restore_version_no": 4,
+      "document_language": "python",
+      "has_original": true
+    },
+    {
+      "id": "67a51c8",
+      "document_id": 7,
+      "document_title": "인사 함수",
+      "seq": 3,
+      "is_head": false,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "edited",
+      "fields": [
+        "title",
+        "body_markdown"
+      ],
+      "version_no": 2,
+      "added_lines": 1,
+      "removed_lines": 1,
+      "restore_version_no": 3,
+      "document_language": "python",
+      "has_original": true
+    },
+    {
+      "id": "41a1600",
+      "document_id": 7,
+      "document_title": "인사 함수",
+      "seq": 2,
+      "is_head": false,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner"
+      },
+      "action": "analyzed",
+      "fields": [
+        "title",
+        "summary",
+        "keywords",
+        "category"
+      ],
+      "version_no": 1,
+      "added_lines": 0,
+      "removed_lines": 0,
+      "restore_version_no": 2,
+      "document_language": "python",
+      "has_original": true
+    },
+    {
+      "id": "55a3ec6",
+      "document_id": 7,
+      "document_title": "인사 함수",
+      "seq": 1,
+      "is_head": false,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "created",
+      "fields": [],
+      "version_no": null,
+      "added_lines": 7,
+      "removed_lines": 0,
+      "restore_version_no": 1,
+      "document_language": "python",
+      "has_original": true
+    },
+    {
+      "id": "93d5881",
+      "document_id": 5,
+      "document_title": "교착 상태와 해결",
+      "seq": 2,
+      "is_head": true,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner"
+      },
+      "action": "analyzed",
+      "fields": [
+        "title",
+        "summary",
+        "keywords",
+        "category"
+      ],
+      "version_no": 1,
+      "added_lines": 0,
+      "removed_lines": 0,
+      "restore_version_no": null,
+      "document_language": null,
+      "has_original": true
+    },
+    {
+      "id": "cd375a4",
+      "document_id": 6,
+      "document_title": "교착 상태와 해결",
+      "seq": 2,
+      "is_head": true,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner"
+      },
+      "action": "analyzed",
+      "fields": [
+        "title",
+        "summary",
+        "keywords",
+        "category"
+      ],
+      "version_no": 1,
+      "added_lines": 0,
+      "removed_lines": 0,
+      "restore_version_no": null,
+      "document_language": null,
+      "has_original": false
+    },
+    {
+      "id": "8b0233a",
+      "document_id": 6,
+      "document_title": "교착 상태와 해결",
+      "seq": 1,
+      "is_head": false,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "created",
+      "fields": [],
+      "version_no": null,
+      "added_lines": 6,
+      "removed_lines": 0,
+      "restore_version_no": 1,
+      "document_language": null,
+      "has_original": false
+    },
+    {
+      "id": "6639e53",
+      "document_id": 5,
+      "document_title": "교착 상태와 해결",
+      "seq": 1,
+      "is_head": false,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "created",
+      "fields": [],
+      "version_no": null,
+      "added_lines": 14,
+      "removed_lines": 0,
+      "restore_version_no": 1,
+      "document_language": null,
+      "has_original": true
+    },
+    {
+      "id": "b0a04a1",
+      "document_id": 3,
+      "document_title": "교착 상태와 해결",
+      "seq": 4,
+      "is_head": true,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner"
+      },
+      "action": "analyzed",
+      "fields": [],
+      "version_no": 3,
+      "added_lines": 0,
+      "removed_lines": 0,
+      "restore_version_no": null,
+      "document_language": null,
+      "has_original": true
+    },
+    {
+      "id": "4443d1c",
+      "document_id": 3,
+      "document_title": "교착 상태와 해결",
+      "seq": 3,
+      "is_head": false,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner"
+      },
+      "action": "analyzed",
+      "fields": [],
+      "version_no": 2,
+      "added_lines": 0,
+      "removed_lines": 0,
+      "restore_version_no": 3,
+      "document_language": null,
+      "has_original": true
+    },
+    {
+      "id": "4abf8fd",
+      "document_id": 1,
+      "document_title": "내가 고친 제목",
+      "seq": 6,
+      "is_head": true,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "reverted",
+      "fields": [
+        "summary",
+        "keywords"
+      ],
+      "version_no": 5,
+      "added_lines": 0,
+      "removed_lines": 0,
+      "restore_version_no": null,
+      "document_language": null,
+      "has_original": true
+    },
+    {
+      "id": "bdc4d29",
+      "document_id": 1,
+      "document_title": "내가 고친 제목",
+      "seq": 5,
+      "is_head": false,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "restored",
+      "fields": [
+        "title",
+        "summary",
+        "keywords"
+      ],
+      "version_no": 4,
+      "added_lines": 0,
+      "removed_lines": 0,
+      "restore_version_no": 5,
+      "document_language": null,
+      "has_original": true
+    },
+    {
+      "id": "36dde3b",
+      "document_id": 1,
+      "document_title": "내가 고친 제목",
+      "seq": 4,
+      "is_head": false,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "restored",
+      "fields": [
+        "title",
+        "summary",
+        "keywords",
+        "category"
+      ],
+      "version_no": 3,
+      "added_lines": 0,
+      "removed_lines": 0,
+      "restore_version_no": 4,
+      "document_language": null,
+      "has_original": true
+    },
+    {
+      "id": "448e475",
+      "document_id": 1,
+      "document_title": "내가 고친 제목",
+      "seq": 3,
+      "is_head": false,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "edited",
+      "fields": [
+        "title",
+        "body_markdown"
+      ],
+      "version_no": 2,
+      "added_lines": 4,
+      "removed_lines": 4,
+      "restore_version_no": 3,
+      "document_language": null,
+      "has_original": true
+    },
+    {
+      "id": "4bd1265",
+      "document_id": 3,
+      "document_title": "교착 상태와 해결",
+      "seq": 2,
+      "is_head": false,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner"
+      },
+      "action": "analyzed",
+      "fields": [
+        "title",
+        "summary",
+        "keywords",
+        "category"
+      ],
+      "version_no": 1,
+      "added_lines": 0,
+      "removed_lines": 0,
+      "restore_version_no": 2,
+      "document_language": null,
+      "has_original": true
+    },
+    {
+      "id": "244aa74",
+      "document_id": 2,
+      "document_title": "통밀빵 굽는 법",
+      "seq": 2,
+      "is_head": true,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner"
+      },
+      "action": "analyzed",
+      "fields": [
+        "title",
+        "summary",
+        "keywords",
+        "category"
+      ],
+      "version_no": 1,
+      "added_lines": 0,
+      "removed_lines": 0,
+      "restore_version_no": null,
+      "document_language": null,
+      "has_original": true
+    },
+    {
+      "id": "0af741b",
+      "document_id": 1,
+      "document_title": "내가 고친 제목",
+      "seq": 2,
+      "is_head": false,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner"
+      },
+      "action": "analyzed",
+      "fields": [
+        "title",
+        "summary",
+        "keywords",
+        "category"
+      ],
+      "version_no": 1,
+      "added_lines": 0,
+      "removed_lines": 0,
+      "restore_version_no": 2,
+      "document_language": null,
+      "has_original": true
+    },
+    {
+      "id": "fef252f",
+      "document_id": 3,
+      "document_title": "교착 상태와 해결",
+      "seq": 1,
+      "is_head": false,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "created",
+      "fields": [],
+      "version_no": null,
+      "added_lines": 3,
+      "removed_lines": 0,
+      "restore_version_no": 1,
+      "document_language": null,
+      "has_original": true
+    },
+    {
+      "id": "27bcee7",
+      "document_id": 2,
+      "document_title": "통밀빵 굽는 법",
+      "seq": 1,
+      "is_head": false,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "created",
+      "fields": [],
+      "version_no": null,
+      "added_lines": 3,
+      "removed_lines": 0,
+      "restore_version_no": 1,
+      "document_language": null,
+      "has_original": true
+    },
+    {
+      "id": "46ae737",
+      "document_id": 1,
+      "document_title": "내가 고친 제목",
+      "seq": 1,
+      "is_head": false,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "user",
+        "login_id": "owner"
+      },
+      "action": "created",
+      "fields": [],
+      "version_no": null,
+      "added_lines": 7,
+      "removed_lines": 0,
+      "restore_version_no": 1,
+      "document_language": null,
+      "has_original": true
+    }
+  ],
+  "next_cursor": null
+}
