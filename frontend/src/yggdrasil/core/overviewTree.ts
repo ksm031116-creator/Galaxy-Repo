@@ -163,6 +163,15 @@ interface Leaf {
 const fmt = (n: number) => Math.max(0, Math.round(n)).toLocaleString("en-US");
 
 /**
+ * 칸 크기에 맞춘 계산 좌표의 폭(680~1100). step 을 주면 그 단위로 반올림한다(창 크기를 끄는 동안 다시 계산을 줄인다).
+ * 배치는 이 폭에만 달려 있으므로, 같은 폭이면 그림도 같다.
+ */
+export function overviewWidth(box: { width: number; height: number }, step = 1): number {
+  const ratio = box.width > 0 && box.height > 0 ? box.width / box.height : MIN_W / BH;
+  return Math.max(MIN_W, Math.min(MAX_W, Math.round((BH * ratio) / step) * step));
+}
+
+/**
  * 카테고리 목록(아래 카테고리까지 합친 documents·commits)과 칸 크기로 나무의 모든 자리를 계산한다.
  * 같은 입력이면 항상 같은 결과다(씨앗 난수). 좌표는 높이 620 고정, 폭은 칸 비율에 맞춘 680~1100 의 계산 좌표계다.
  */
@@ -181,8 +190,7 @@ export function layoutOverview(categories: YggOverviewCategory[], box: { width: 
     return Number.isFinite(w) && w > 0 ? w : estimateText(t, px);
   };
 
-  const ratio = box.width > 0 && box.height > 0 ? box.width / box.height : MIN_W / BH;
-  const BW = Math.max(MIN_W, Math.min(MAX_W, Math.round(BH * ratio)));
+  const BW = overviewWidth(box);
   const sx = BW / MIN_W;
   const cx = BW / 2;
   const O: P = [cx, 396];

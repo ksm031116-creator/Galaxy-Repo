@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { YggOverviewCategory } from "../../shared/api/types";
-import { hitOverview, layoutOverview, type MeasureText, type OverviewLabel, type OverviewLayout } from "../core/overviewTree";
+import { BH, hitOverview, layoutOverview, overviewWidth, type MeasureText, type OverviewLabel, type OverviewLayout } from "../core/overviewTree";
 import { drawHot, drawOverview } from "./drawOverview";
 
 export interface OverviewCanvasProps {
@@ -15,6 +15,8 @@ export interface OverviewCanvasProps {
 /** 확대 움직임 길이(ms) */
 export const ZOOM_MS = 450;
 const ZOOM_SCALE = 1.6; // 끝에서 2.6배
+/** 계산 좌표 폭을 묶는 단위 */
+const WIDTH_STEP = 10;
 
 interface View {
   k: number;
@@ -52,7 +54,9 @@ export function OverviewCanvas({ categories, onEnterCategory, reducedMotion }: O
   }, []);
 
   const box = size.w > 0 && size.h > 0 ? size : { w: 800, h: 560 };
-  const layout = useMemo(() => layoutOverview(categories, { width: box.w, height: box.h }, measure), [categories, box.w, box.h, measure]);
+  // 배치는 계산 좌표의 폭에만 달려 있다. 폭을 10 단위로 묶어, 창 크기를 끄는 동안 폭이 실제로 달라질 때만 다시 계산한다
+  const bw = overviewWidth({ width: box.w, height: box.h }, WIDTH_STEP);
+  const layout = useMemo(() => layoutOverview(categories, { width: bw, height: BH }, measure), [categories, bw, measure]);
   const view = viewOf(layout, box.w, box.h);
   const info = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
 
