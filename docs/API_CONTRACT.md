@@ -195,12 +195,15 @@
 ```json
 {
   "layout_version": 1,
-  "categories": [ { "id": 3, "parent_id": 1, "name": "브랜드", "color_index": 2, "center": [12.5, 0.0, -40.1], "document_count": 14 } ],
+  "categories": [ { "id": 3, "parent_id": 1, "name": "브랜드", "color_index": 2, "center": [12.5, 0.0, -40.1], "document_count": 14, "total_document_count": 31, "radius": 58.2 } ],
   "stars": [ { "document_id": 12, "title": "브랜드 리뉴얼 사례 모음", "category_id": 3, "position": [14.1, 2.3, -38.0], "pending": false, "status": "done", "created_at": "2026-11-30T12:00:00Z" } ]
 }
 ```
 
 - `pending`이 `true`인 별은 아직 분류 전이라 "처리 중" 자리에 임시로 놓인 것이다.
+- `document_count`는 그 카테고리에 **바로** 든 자료 수, `total_document_count`는 아래 카테고리까지 합친 자료 수다(휴지통 제외, FR118).
+- `radius`는 그 카테고리 묶음(자기 별과 아래 카테고리 전부)을 감싸는 공의 반지름이다. 저장된 별 자리와 아래 카테고리 중심에서 계산하므로 화면은 `center`와 `radius`로 카메라를 맞춘다. 별이 없어도 0보다 크다.
+- 카테고리 중심은 나무 구조대로 놓인다(설계 §9.1-10): 아래 카테고리는 부모 묶음 안에, 형제 묶음끼리는 겹치지 않는다. 이것은 `POST /api/galaxy/relayout` 뒤에 보장되고, 그 사이에 새로 생긴 카테고리는 부모 둘레의 다음 자리에 놓인다.
 
 ## 상태
 
@@ -413,7 +416,7 @@
 - `GET /api/status`의 `ai.reason`: `null` | `ai.no_token` | `ai.quota` | `ai.login_failed` | `ai.member_disabled`. 토큰이 없으면 항상 `ai.no_token`이 먼저다.
 - 화면은 이 주소를 **한 곳에서만** 4초마다 묻고(여러 화면이 구독해도 요청은 하나), 탭이 숨겨져 있으면 쉰다.
 - `GET /api/galaxy`: `layout_version`은 별 자리 중 가장 큰 값(없으면 1, 다시 배치하면 올라간다). 아직 자리가 없는 별은 `pending: true`이고
-  분류된 별에서 아주 먼 고리(반지름 약 1000)에 자료 번호로 정한 자리에 놓인다. `color_index`는 0~9(팔레트 10색)이다.
+  분류된 별 전체 묶음 바깥의 고리(반지름은 묶음 반지름에 맞춰 정하고 최소 약 1000)에 자료 번호로 정한 자리에 놓인다. `color_index`는 0~9(팔레트 10색)이다.
 - `Category.color_index`와 `CategoryRef.color_index`도 0~9다.
 
 ### 서버가 돌려줄 수 있는 오류 코드 전체
