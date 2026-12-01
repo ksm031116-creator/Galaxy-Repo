@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ko from "../../src/locales/ko/common.json";
 import { FakeApi } from "../../src/shared/api/fake";
 import { layoutTree } from "../../src/yggdrasil/core/layout";
+import { treeQuery } from "../../src/yggdrasil/core/treeQuery";
 import { fitView, toScreen } from "../../src/yggdrasil/core/view";
 import { makeFake, renderApp } from "../helpers";
 
@@ -28,13 +29,14 @@ async function seed() {
   const b = api.seedDocument({ title: "Galaxy notes", category_id: sci.id, body_markdown: "alpha\nbeta" });
   await api.updateDocument(a.id, { row_version: a.row_version, title: "Brand plan v2", body_markdown: "one\nTWO\nthree\nfour" });
   api.seedChangeSet("analyze", [b.id], (d) => void (d.summary = "AI wrote this"));
-  return { api, a, b };
+  return { api, a, b, mkt, sci };
 }
 
 async function open(api: FakeApi, path = "/yggdrasil") {
   renderApp(api, path);
   await screen.findByTestId("ygg-page");
-  await screen.findByTestId("ygg-canvas");
+  // 첫 화면은 카테고리 나무(ygg-overview), 카테고리를 고르면 변경 마디 나무(ygg-canvas)
+  await screen.findByTestId(path.includes("category=") ? "ygg-canvas" : "ygg-overview");
   await screen.findAllByRole("button", { name: /^[0-9a-f]{7}/ });
 }
 
@@ -43,8 +45,8 @@ function pointer(el: Element, type: "pointerdown" | "pointermove" | "pointerup",
   fireEvent(el, new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true }));
 }
 
-async function nodePos(api: FakeApi, commitId: string) {
-  const l = layoutTree(await api.getYggTree());
+async function nodePos(api: FakeApi, commitId: string, categoryId: number) {
+  const l = layoutTree(await api.getYggTree(treeQuery(categoryId)));
   const v = fitView(l.bounds, 800, 600);
   for (const b of l.branches) for (const n of b.nodes) if (n.commit.id === commitId) return toScreen(v, n);
   throw new Error("node not found");
@@ -73,11 +75,22 @@ describe("Yggdrasil Diff page", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Yggdrasil Diff" })).toBeInTheDocument();
   });
 
-  it("draws the tree from the API: one node per commit, category labels, legend and storage card", async () => {
+  it("first view: the category tree without commit nodes or the node legend, and the storage card", async () => {
     const { api } = await seed();
     await open(api);
-    expect(screen.getByTestId("ygg-canvas")).toHaveAttribute("data-nodes", "4");
-    expect(screen.getAllByTestId("ygg-bough-label").map((x) => x.textContent)).toEqual(["Marketing", "Science"]);
+    expect(screen.queryByTestId("ygg-canvas")).toBeNull();
+    expect(screen.queryByRole("list", { name: ko.yggdrasil.legend.title })).toBeNull();
+    expect(screen.getByTestId("ygg-overview")).toHaveAttribute("data-orbs", "2");
+    expect([...document.querySelectorAll("button[data-category]")].map((x) => x.getAttribute("aria-label")?.split(" ")[0]).sort()).toEqual(["Marketing", "Science"]);
+    expect(api.calls.filter((c) => c.method === "getYggTree")).toHaveLength(1);
+    expect(await screen.findByTestId("ygg-storage")).toBeInTheDocument();
+  });
+
+  it("inside a category draws one node per commit, the bough label, legend and storage card", async () => {
+    const { api, mkt } = await seed();
+    await open(api, `/yggdrasil?category=${mkt.id}`);
+    expect(screen.getByTestId("ygg-canvas")).toHaveAttribute("data-nodes", "2");
+    expect(screen.getAllByTestId("ygg-bough-label").map((x) => x.textContent)).toEqual(["Marketing"]);
     const legend = screen.getByRole("list", { name: ko.yggdrasil.legend.title });
     expect(within(legend).getByText(ko.yggdrasil.legend.person)).toBeInTheDocument();
     expect(within(legend).getByText(ko.yggdrasil.legend.ai)).toBeInTheDocument();
@@ -90,10 +103,10 @@ describe("Yggdrasil Diff page", () => {
   });
 
   it("says so, and points to the category filter, when not every document is drawn", async () => {
-    const { api } = await seed();
+    const { api, mkt } = await seed();
     const real = api.getYggTree.bind(api);
     api.getYggTree = async (q) => ({ ...(await real(q)), total_documents: 450, shown_documents: 200 });
-    await open(api);
+    await open(api, `/yggdrasil?category=${mkt.id}`);
     const note = screen.getByTestId("ygg-partial");
     expect(note).toHaveTextContent("200");
     expect(note).toHaveTextContent("450");
@@ -161,11 +174,11 @@ describe("Yggdrasil Diff page", () => {
   });
 
   it("shares the selection both ways between the tree and the log", async () => {
-    const { api, a } = await seed();
-    await open(api);
+    const { api, a, mkt } = await seed();
+    await open(api, `/yggdrasil?category=${mkt.id}`);
     const canvas = screen.getByTestId("ygg-canvas");
     const first = (await api.getYggLog({ document_id: a.id })).items[1]; // created
-    const p = await nodePos(api, first.id);
+    const p = await nodePos(api, first.id, mkt.id);
     pointer(canvas, "pointerdown", p.x, p.y);
     pointer(canvas, "pointerup", p.x, p.y);
     expect(await screen.findByTestId("ygg-diffpanel")).toHaveTextContent(first.id);
@@ -181,11 +194,11 @@ describe("Yggdrasil Diff page", () => {
   });
 
   it("shows the document title on hover over a branch and the commit summary over a node", async () => {
-    const { api, a } = await seed();
-    await open(api);
+    const { api, a, mkt } = await seed();
+    await open(api, `/yggdrasil?category=${mkt.id}`);
     const canvas = screen.getByTestId("ygg-canvas");
     const item = (await api.getYggLog({ document_id: a.id })).items[0];
-    const p = await nodePos(api, item.id);
+    const p = await nodePos(api, item.id, mkt.id);
     pointer(canvas, "pointermove", p.x, p.y);
     const tip = await screen.findByTestId("ygg-tooltip");
     expect(tip).toHaveTextContent("Brand plan v2");
@@ -195,8 +208,8 @@ describe("Yggdrasil Diff page", () => {
   });
 
   it("reset button and zoom buttons exist and work", async () => {
-    const { api } = await seed();
-    await open(api);
+    const { api, mkt } = await seed();
+    await open(api, `/yggdrasil?category=${mkt.id}`);
     await userEvent.click(screen.getByRole("button", { name: ko.yggdrasil.tree.zoomIn }));
     await userEvent.click(screen.getByRole("button", { name: ko.yggdrasil.tree.zoomOut }));
     await userEvent.click(screen.getByRole("button", { name: ko.yggdrasil.tree.reset }));
@@ -204,9 +217,9 @@ describe("Yggdrasil Diff page", () => {
   });
 
   it("opens a deep link: ?doc=&commit= selects both, ?doc= alone selects its HEAD", async () => {
-    const { api, a } = await seed();
+    const { api, a, mkt } = await seed();
     const items = (await api.getYggLog({ document_id: a.id })).items;
-    renderApp(api, `/yggdrasil?doc=${a.id}&commit=${items[1].id}`);
+    renderApp(api, `/yggdrasil?category=${mkt.id}&doc=${a.id}&commit=${items[1].id}`);
     expect(await screen.findByTestId("ygg-diffpanel")).toHaveTextContent(items[1].id);
     expect(screen.getByTestId("ygg-canvas")).toHaveAttribute("data-selected-doc", String(a.id));
   });
@@ -220,10 +233,10 @@ describe("Yggdrasil Diff page", () => {
   });
 
   it("stops the flowing light under prefers-reduced-motion", async () => {
-    const { api } = await seed();
+    const { api, mkt } = await seed();
     motion(true);
     const raf = vi.spyOn(window, "requestAnimationFrame");
-    await open(api);
+    await open(api, `/yggdrasil?category=${mkt.id}`);
     expect(screen.getByTestId("ygg-canvas")).toHaveAttribute("data-motion", "off");
     await new Promise((r) => setTimeout(r, 150));
     const still = raf.mock.calls.length;
@@ -232,10 +245,10 @@ describe("Yggdrasil Diff page", () => {
   });
 
   it("keeps animating when motion is allowed", async () => {
-    const { api } = await seed();
+    const { api, mkt } = await seed();
     motion(false);
     const raf = vi.spyOn(window, "requestAnimationFrame");
-    await open(api);
+    await open(api, `/yggdrasil?category=${mkt.id}`);
     expect(screen.getByTestId("ygg-canvas")).toHaveAttribute("data-motion", "on");
     const n = raf.mock.calls.length;
     await act(async () => {
@@ -248,8 +261,8 @@ describe("Yggdrasil Diff page", () => {
     const api = makeFake();
     renderApp(api, "/yggdrasil?demo=200");
     const badge = await screen.findByTestId("ygg-demo");
-    const canvas = await screen.findByTestId("ygg-canvas");
-    expect(Number(canvas.getAttribute("data-nodes"))).toBeGreaterThan(2500);
+    expect(await screen.findByTestId("ygg-overview")).toHaveAttribute("data-orbs", "8"); // 첫 화면은 카테고리 나무
+    await waitFor(() => expect(badge.textContent).toMatch(/변경 (2[5-9]|[3-9]\d)\d{2}개/)); // 약 3,000 개(2,500 넘게)를 받아 두었다
     expect(badge).toHaveTextContent("200");
     expect(api.calls.filter((c) => c.method.startsWith("getYgg"))).toEqual([]);
   });

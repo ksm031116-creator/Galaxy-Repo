@@ -16,6 +16,7 @@ import { treeQuery } from "./core/treeQuery";
 import { DiffPanel } from "./ui/DiffPanel";
 import { Legend } from "./ui/Legend";
 import { LogList, type LogFilters } from "./ui/LogList";
+import { OverviewCanvas } from "./ui/OverviewCanvas";
 import { StorageCard } from "./ui/StorageCard";
 import { TreeCanvas } from "./ui/TreeCanvas";
 import "./yggdrasil.css";
@@ -63,6 +64,10 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
   const categoryId = filters.categoryId;
   const tree = useLoad(() => api.getYggTree(treeQuery(categoryId)), [api, refresh, categoryId]);
   const categoryList = useLoad(() => api.listCategories(), [api, refresh]);
+  // 첫 화면(카테고리를 고르지 않았을 때)은 카테고리 나무 한 그루. 변경 이력 나무(tree)를 기다리지 않는다
+  const atTop = categoryId === null;
+  const overview = useLoad(() => (atTop ? api.getYggOverview() : Promise.resolve(null)), [api, refresh, atTop]);
+  const overviewCats = useMemo(() => overview.data?.categories.filter((c) => c.documents > 0) ?? null, [overview.data]);
   const changeFilters = (f: LogFilters) => {
     setFilters(f);
     if (f.categoryId === filters.categoryId) return;
@@ -182,7 +187,7 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
         )}
       </header>
 
-      {partial && tree.data && (
+      {partial && tree.data && !atTop && (
         <p role="status" data-testid="ygg-partial" className="mb-3 flex items-center gap-2 rounded-[var(--radius-sm)] bg-info-soft px-3 py-2 text-[13px] text-info">
           <Info className="size-4 shrink-0" aria-hidden />
           <span>{t("yggdrasil.partial", { shown: tree.data.shown_documents, total: tree.data.total_documents })}</span>
@@ -192,6 +197,26 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
       <div className="ygg-grid">
           <div className="ygg-treebox">
             <CategoryTrail items={trail} onSelect={enter} className="ygg-trail" />
+            {atTop ? (
+              <>
+                {!!overview.error && !overview.data && (
+                  <p role="alert" className="absolute inset-x-0 top-4 z-10 text-center text-sm text-danger">
+                    {t(errorKey(codeOf(overview.error)))}
+                  </p>
+                )}
+                {overview.loading && !overview.data && <p className="absolute inset-0 grid place-items-center text-sm text-t3">{t("common.loading")}</p>}
+                {overviewCats && overviewCats.length === 0 && (
+                  <p className="absolute inset-0 z-10 grid place-items-center text-sm text-t3">{t("yggdrasil.tree.empty")}</p>
+                )}
+                {overviewCats && overviewCats.length > 0 && (
+                  <>
+                    <OverviewCanvas categories={overviewCats} onEnterCategory={(id) => enter(id)} reducedMotion={reduced} />
+                    <p className="ygg-overview-hint">{t("yggdrasil.overview.hint")}</p>
+                  </>
+                )}
+              </>
+            ) : (
+              <>
             {!!tree.error && !tree.data && (
               <p role="alert" className="absolute inset-x-0 top-4 z-10 text-center text-sm text-danger">
                 {t(errorKey(codeOf(tree.error)))}
@@ -214,6 +239,8 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
               />
             )}
             <Legend />
+              </>
+            )}
             {tree.data && <StorageCard storage={tree.data.storage} />}
           </div>
           <div className="ygg-area-log min-w-0">

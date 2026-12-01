@@ -45,7 +45,7 @@ async function seed() {
 async function open(api: FakeApi, path = "/yggdrasil") {
   renderApp(api, path);
   await screen.findByTestId("ygg-page");
-  await screen.findByTestId("ygg-canvas");
+  await screen.findByTestId(path.includes("category=") ? "ygg-canvas" : "ygg-overview");
   await screen.findAllByRole("button", { name: /^[0-9a-f]{7}/ });
 }
 
@@ -91,7 +91,7 @@ describe("Yggdrasil page tree filter", () => {
     const Probe = () => <output data-testid="loc">{useLocation().search}</output>;
     const router = createMemoryRouter([{ path: "/yggdrasil", element: <><YggdrasilPage /><Probe /></> }], { initialEntries: ["/yggdrasil"] });
     render(<AppProviders api={api}><RouterProvider router={router} /></AppProviders>);
-    await screen.findByTestId("ygg-canvas");
+    await screen.findByTestId("ygg-overview"); // 첫 화면은 카테고리 나무
     await screen.findAllByRole("button", { name: /^[0-9a-f]{7}/ });
     expect(treeCalls(api)).toEqual([{ max_documents: 80 }]);
     await userEvent.selectOptions(screen.getByLabelText(ko.yggdrasil.log.filterCategory), String(genai.id));
@@ -122,11 +122,12 @@ describe("Yggdrasil page tree filter", () => {
     void empty;
   });
 
+  // 첫 화면(카테고리 나무)에는 자료를 그리지 않아 이 안내가 없다. 카테고리 안에서 자료가 잘릴 때 보인다
   it("explains a cut tree: the N with the most changes, and that a category shows the rest", async () => {
-    const { api } = await seed();
+    const { api, study } = await seed();
     const real = api.getYggTree.bind(api);
     api.getYggTree = async (q) => ({ ...(await real(q)), total_documents: 1250, shown_documents: 200 });
-    await open(api);
+    await open(api, `/yggdrasil?category=${study.id}`);
     const note = screen.getByTestId("ygg-partial");
     expect(note).toHaveTextContent("자료 1250개 중 변경이 많은 200개를 그렸습니다. 카테고리를 고르면 그 안의 자료를 볼 수 있습니다");
     expect(en.yggdrasil.partial).toContain("{{shown}}");

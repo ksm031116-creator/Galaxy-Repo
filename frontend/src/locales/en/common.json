@@ -831,6 +831,11 @@
       "empty": "No history yet. The tree grows when you add documents.",
       "enterCategory": "Go into {{name}}"
     },
+    "overview": {
+      "label": "Category tree: {{tops}} big branches (top categories) and {{orbs}} glowing orbs (their sub-categories). Click a branch to see its change history.",
+      "hint": "Click a branch to see its change history",
+      "enter": "Go into the {{name}} branch, {{commits}} changes"
+    },
     "legend": {
       "title": "Node legend",
       "person": "Made by a person (white circle)",

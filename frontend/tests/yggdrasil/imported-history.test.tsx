@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import en from "../../src/locales/en/common.json";
 import ko from "../../src/locales/ko/common.json";
 import { layoutTree } from "../../src/yggdrasil/core/layout";
+import { treeQuery } from "../../src/yggdrasil/core/treeQuery";
 import { fitView, toScreen } from "../../src/yggdrasil/core/view";
 import type { FakeApi } from "../../src/shared/api/fake";
 import { makeFake, renderApp } from "../helpers";
@@ -37,7 +38,7 @@ async function seed() {
 }
 
 async function open(api: FakeApi) {
-  renderApp(api, "/yggdrasil");
+  renderApp(api, "/yggdrasil?category=1"); // 변경 마디는 카테고리(여기서는 미분류) 안에서만 보인다
   await screen.findByTestId("ygg-canvas");
   await screen.findAllByRole("button", { name: /^[0-9a-f]{7}/ });
 }
@@ -75,7 +76,7 @@ describe("imported history on Yggdrasil Diff", () => {
   it("adds the note to the tree hover text", async () => {
     const { api, marked } = await seed();
     await open(api);
-    const l = layoutTree(await api.getYggTree());
+    const l = layoutTree(await api.getYggTree(treeQuery(1)));
     const v = fitView(l.bounds, 800, 600);
     const node = l.branches.flatMap((b) => b.nodes).find((n) => n.commit.id === marked)!;
     const p = toScreen(v, node);

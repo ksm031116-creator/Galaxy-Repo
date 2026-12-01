@@ -22,6 +22,12 @@
 /* 길 표시(FR118): 나무 칸 왼쪽 위. 나무 칸은 늘 어두운 바탕이라 밝은 글자를 쓴다 */
 .ygg-trail { position: absolute; left: 10px; top: 10px; z-index: 6; max-width: calc(100% - 200px); padding: 2px 6px; color: #e9fbff; background: rgb(3 6 10 / 0.7); border: 1px solid rgb(160 220 255 / 0.14); border-radius: var(--radius-md); }
 @media (max-width: 640px) { .ygg-trail { top: 52px; max-width: calc(100% - 20px); } }
+/* 첫 화면 카테고리 나무: 카테고리마다 투명한 진짜 버튼을 이름표(또는 구슬) 자리에 겹쳐 둔다 */
+.ygg-canvas.ygg-overview { cursor: default; }
+.ygg-ovw-hit { position: absolute; z-index: 4; padding: 0; background: transparent; border: 0; border-radius: 999px; cursor: zoom-in; }
+.ygg-ovw-hit:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.ygg-overview-hint { position: absolute; left: 10px; bottom: 10px; z-index: 6; max-width: calc(100% - 270px); padding: 4px 10px; font-size: 12px; color: #cfeefa; background: rgb(3 6 10 / 0.7); border: 1px solid rgb(160 220 255 / 0.14); border-radius: var(--radius-md); }
+@media (max-width: 640px) { .ygg-overview-hint { bottom: auto; top: 10px; left: auto; right: 10px; max-width: calc(100% - 20px); } }
 .ygg-tip { position: absolute; z-index: 5; max-width: 320px; padding: 4px 8px; font-size: 12px; color: var(--text-1); background: var(--bg-2); border: 1px solid var(--border); border-radius: var(--radius-sm); pointer-events: none; box-shadow: var(--shadow-md); }
 .ygg-zoom { position: absolute; right: 10px; top: 10px; display: flex; gap: 6px; z-index: 6; }
 .ygg-legend { position: absolute; left: 10px; bottom: 10px; z-index: 6; display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; font-size: 12px; color: var(--text-2); background: rgb(3 6 10 / 0.7); border: 1px solid rgb(160 220 255 / 0.14); border-radius: var(--radius-md); }
