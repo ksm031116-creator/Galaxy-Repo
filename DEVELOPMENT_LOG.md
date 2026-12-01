@@ -408,3 +408,15 @@
 ### 남은 것
 
 - `record-fixtures` 로 실제 서버 응답 fixture 를 다시 기록하고 `server-fixtures` 시험으로 맞춰 보는 일(소유자가 따로 한다).
+
+## Yggdrasil 요청을 "서버 응답 기록 → 화면 테스트" 안전망에 넣음 (test/yggdrasil-contract-fixtures)
+
+### 한 것
+
+- `backend/tests/integration/test_contract_fixtures.py` 의 흐름 맨 뒤에 Yggdrasil 장면을 더했다: 코드 파일(`greet.py`) 올리기 → 사람이 제목·본문 고치기 → 새 버전 올리기(200) → 같은 파일 다시(409 `revision.unchanged`) → 나무·변경 목록(전체/자료별)·차이 4가지(사람 편집, 새 버전, AI 정리, HEAD)·저장 공간·없는 번호(404 `commit.not_found`).
+- 새 기록 파일 11개(`ygg_*.json`)와 `_index.json` 에 항목 추가. 평소 모드(모양 검사)가 같은 흐름에서 새 기록도 견준다.
+- `frontend/tests/server-fixtures-yggdrasil.test.tsx`: 기록을 진짜 클라이언트(`httpApi`)와 화면에 먹인다(목록의 7글자·`+N −M`, 차이의 `−`/`+` 줄과 "전 → 후", HEAD 에는 되돌리기 없음, 저장 공간 숫자, 409·404 문장).
+
+### 알아 둘 것
+
+- `record-fixtures` 를 main 그대로(내 장면 없이) 돌려도 기존 파일 30여 개의 값이 바뀐다(작업 번호·처리 대기 수 등, 모양은 같음). main 이 기록 뒤로 움직였기 때문이라 이번 커밋에는 넣지 않았다.
