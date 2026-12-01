@@ -12,6 +12,7 @@ import type { Api, Commit } from "../shared/api/types";
 import { categoryOptions } from "./core/categoryOptions";
 import { createDemoMethods } from "./core/demo";
 import { layoutTree } from "./core/layout";
+import { treeQuery } from "./core/treeQuery";
 import { DiffPanel } from "./ui/DiffPanel";
 import { Legend } from "./ui/Legend";
 import { LogList, type LogFilters } from "./ui/LogList";
@@ -60,7 +61,7 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
 
   // 카테고리 고르기는 목록과 나무에 함께 쓰이고 주소(?category=)에 남는다
   const categoryId = filters.categoryId;
-  const tree = useLoad(() => (categoryId === null ? api.getYggTree() : api.getYggTree({ category_id: categoryId })), [api, refresh, categoryId]);
+  const tree = useLoad(() => api.getYggTree(treeQuery(categoryId)), [api, refresh, categoryId]);
   const categoryList = useLoad(() => api.listCategories(), [api, refresh]);
   const changeFilters = (f: LogFilters) => {
     setFilters(f);

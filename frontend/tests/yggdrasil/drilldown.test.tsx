@@ -56,7 +56,7 @@ describe("Yggdrasil drill-down", () => {
     await screen.findByTestId("ygg-canvas");
     const label = await screen.findByRole("button", { name: ko.yggdrasil.tree.enterCategory.replace("{{name}}", "연구") });
     await userEvent.click(label);
-    await waitFor(() => expect(treeCalls(api)).toContainEqual({ category_id: research.id }));
+    await waitFor(() => expect(treeCalls(api)).toContainEqual({ category_id: research.id, max_documents: 80 }));
     await waitFor(() => expect(boughNames()).toEqual(["연구", "자율 지게차"].sort()));
     expect(screen.getByTestId("loc").textContent).toContain(`category=${research.id}`);
     expect(screen.getByLabelText(ko.yggdrasil.log.filterCategory)).toHaveValue(String(research.id));
@@ -64,7 +64,7 @@ describe("Yggdrasil drill-down", () => {
 
     // 한 단계 더: 자율 지게차
     await userEvent.click(screen.getByRole("button", { name: ko.yggdrasil.tree.enterCategory.replace("{{name}}", "자율 지게차") }));
-    await waitFor(() => expect(treeCalls(api)).toContainEqual({ category_id: forklift.id }));
+    await waitFor(() => expect(treeCalls(api)).toContainEqual({ category_id: forklift.id, max_documents: 80 }));
     expect(within(trail()).getAllByRole("button").map((b) => b.textContent)).toEqual([ko.categoryTrail.all, "연구"]);
     expect(within(trail()).getByText("자율 지게차")).toHaveAttribute("aria-current", "page");
   });
@@ -76,7 +76,7 @@ describe("Yggdrasil drill-down", () => {
     await waitFor(() => expect(within(trail()).getByText("자율 지게차")).toHaveAttribute("aria-current", "page"));
     await userEvent.click(within(trail()).getByRole("button", { name: "연구" }));
     await waitFor(() => expect(screen.getByLabelText(ko.yggdrasil.log.filterCategory)).toHaveValue(String(research.id)));
-    await waitFor(() => expect(treeCalls(api).at(-1)).toEqual({ category_id: research.id }));
+    await waitFor(() => expect(treeCalls(api).at(-1)).toEqual({ category_id: research.id, max_documents: 80 }));
 
     // select 로 바꾸면 길 표시도 바뀐다
     await userEvent.selectOptions(screen.getByLabelText(ko.yggdrasil.log.filterCategory), "");
@@ -91,7 +91,7 @@ describe("Yggdrasil drill-down", () => {
     await userEvent.click(screen.getByRole("button", { name: ko.legendToggle.collapse }));
     expect(screen.queryByRole("list", { name: ko.yggdrasil.legend.title })).toBeNull();
     await userEvent.click(await screen.findByRole("button", { name: ko.yggdrasil.tree.enterCategory.replace("{{name}}", "연구") }));
-    await waitFor(() => expect(treeCalls(api)).toContainEqual({ category_id: research.id }));
+    await waitFor(() => expect(treeCalls(api)).toContainEqual({ category_id: research.id, max_documents: 80 }));
     cleanup();
     renderPage(api);
     await screen.findByTestId("ygg-canvas");

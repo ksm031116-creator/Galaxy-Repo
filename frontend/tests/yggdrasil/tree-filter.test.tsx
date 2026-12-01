@@ -93,9 +93,9 @@ describe("Yggdrasil page tree filter", () => {
     render(<AppProviders api={api}><RouterProvider router={router} /></AppProviders>);
     await screen.findByTestId("ygg-canvas");
     await screen.findAllByRole("button", { name: /^[0-9a-f]{7}/ });
-    expect(treeCalls(api)).toEqual([{}]);
+    expect(treeCalls(api)).toEqual([{ max_documents: 80 }]);
     await userEvent.selectOptions(screen.getByLabelText(ko.yggdrasil.log.filterCategory), String(genai.id));
-    await waitFor(() => expect(treeCalls(api)).toContainEqual({ category_id: genai.id }));
+    await waitFor(() => expect(treeCalls(api)).toContainEqual({ category_id: genai.id, max_documents: 80 }));
     await waitFor(() => expect(screen.getAllByTestId("ygg-bough-label").map((x) => x.textContent).sort()).toEqual(["기말 과제", "생성형 AI와 서비스개발"].sort()));
     expect(screen.getByTestId("loc").textContent).toContain(`category=${genai.id}`);
     expect(api.calls.some((c) => c.method === "getYggLog" && (c.args[0] as { category_id?: number }).category_id === genai.id)).toBe(true);
@@ -104,7 +104,7 @@ describe("Yggdrasil page tree filter", () => {
   it("opens with ?category= already applied to the tree and the log", async () => {
     const { api, other } = await seed();
     await open(api, `/yggdrasil?category=${other.id}`);
-    expect(treeCalls(api)).toEqual([{ category_id: other.id }]);
+    expect(treeCalls(api)).toEqual([{ category_id: other.id, max_documents: 80 }]);
     expect(screen.getByLabelText(ko.yggdrasil.log.filterCategory)).toHaveValue(String(other.id));
     expect(screen.getAllByTestId("ygg-bough-label").map((x) => x.textContent)).toEqual(["다른 과목"]);
   });
