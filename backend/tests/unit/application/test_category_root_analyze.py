@@ -162,8 +162,8 @@ def test_a_category_that_is_a_root_is_not_merged_away():
 
 def test_only_the_offending_action_is_skipped_the_rest_applies():
     rename = {"type": "rename", "category_ids": [5], "into_id": None, "new_name": "연구 분야", "reason": "더 정확"}
-    store = review([merge(4, 6), rename, merge(6, 5)], doc_roots={4: {22: 3}}, roots_used={3})
-    assert 4 not in store.merged and store.categories[5].name == "연구 분야" and store.merged == {6: 5}
+    store = review([merge(4, 6), rename, merge(2, 3)], doc_roots={4: {22: 3}}, roots_used={3})
+    assert 4 not in store.merged and store.categories[5].name == "연구 분야" and store.merged == {2: 3}
 
 
 def test_merge_of_rootless_documents_is_unchanged():
