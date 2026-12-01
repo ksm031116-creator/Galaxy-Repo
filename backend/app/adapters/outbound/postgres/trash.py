@@ -1,6 +1,7 @@
 """휴지통 저장소, 카테고리 나무 읽기, 변경 로그 읽기 (PostgreSQL)."""
 from psycopg.rows import dict_row
 
+from app.adapters.outbound.postgres.analysis_store import CATEGORY_LOCK_KEY
 from app.adapters.outbound.postgres.documents import _COLS, PgDocumentRepository
 
 
@@ -42,6 +43,28 @@ class PgCategoryTreeRepository:
             "SELECT c.id FROM categories c JOIN d ON c.parent_id = d.id WHERE c.deleted_at IS NULL) "
             "SELECT id FROM d", (category_id,)).fetchall()
         return sorted({r[0] for r in rows} | {category_id})
+
+    def live_info(self, category_id: int) -> dict | None:
+        """살아 있는 카테고리의 이름·경로. 지우는 흐름의 첫 읽기라서 카테고리 잠금도 여기서 잡는다
+        (AI 정리가 자료를 그 카테고리로 옮기는 중에 지워지지 않게)."""
+        self._c.execute("SELECT pg_advisory_xact_lock(%s)", (CATEGORY_LOCK_KEY,))
+        row = self._c.execute(
+            "SELECT name, (description = 'uncategorized' AND created_by_kind = 'system') FROM categories "
+            "WHERE id = %s AND deleted_at IS NULL", (category_id,)).fetchone()
+        if row is None:
+            return None
+        path = self._c.execute(
+            "WITH RECURSIVE up AS (SELECT id, parent_id, name, 0 AS lvl FROM categories WHERE id = %s "
+            "UNION ALL SELECT c.id, c.parent_id, c.name, up.lvl + 1 FROM categories c JOIN up ON c.id = up.parent_id) "
+            "SELECT name FROM up ORDER BY lvl DESC", (category_id,)).fetchall()
+        return {"id": category_id, "name": row[0], "is_uncategorized": bool(row[1]), "path": [p[0] for p in path]}
+
+    def live_document_count(self, ids: list[int]) -> int:
+        return self._c.execute("SELECT count(*) FROM documents WHERE category_id = ANY(%s) AND deleted_at IS NULL",
+                               (ids,)).fetchone()[0]
+
+    def soft_delete(self, ids: list[int]) -> None:
+        self._c.execute("UPDATE categories SET deleted_at = now() WHERE id = ANY(%s) AND deleted_at IS NULL", (ids,))
 
 
 class PgAuditReadRepository:
