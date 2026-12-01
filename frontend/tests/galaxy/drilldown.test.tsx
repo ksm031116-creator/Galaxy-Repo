@@ -148,6 +148,25 @@ describe("drilling into a category in the 3D galaxy", () => {
     await waitFor(() => expect(window.location.search).toBe(`?category=${top.id}`));
   });
 
+  it("범례를 접어도 이름표와 길 표시로 들어가고 나올 수 있다", async () => {
+    const { api, createEngine, engine } = setup();
+    const { top } = await topAndChild(api);
+    render(<GalaxyPage api={api} createEngine={createEngine} />);
+    const toggle = within(await screen.findByRole("region", { name: ko.galaxy.legend.title })).getByRole("button", { name: ko.legendToggle.collapse });
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(within(legend()).queryByRole("button", { name: /안으로 들어가기/ })).toBeNull();
+    await waitFor(() => expect(engine()).not.toBeNull());
+    engine().emitLabels([{ key: `c${top.id}`, text: `${top.name} · 3`, x: 10, y: 10, kind: "category", depth: 0, categoryId: top.id }]);
+    const labels = document.querySelector(".galaxy-labels") as HTMLElement;
+    fireEvent.click(await within(labels).findByRole("button", { name: ko.galaxy.drill.enter.replace("{{name}}", top.name) }));
+    await waitFor(() => expect(window.location.search).toBe(`?category=${top.id}`));
+    fireEvent.click(within(trail()).getByRole("button", { name: ko.categoryTrail.all }));
+    await waitFor(() => expect(window.location.search).toBe(""));
+    // 접힌 상태는 그대로다
+    expect(within(legend()).getByRole("button", { name: ko.legendToggle.expand })).toHaveAttribute("aria-expanded", "false");
+  });
+
   it("small clusters ask the engine to label every star title", async () => {
     const { api, createEngine, engine } = setup(120);
     const g = await api.getGalaxy();

@@ -926,5 +926,9 @@
   "categoryTrail": {
     "label": "Category location",
     "all": "All"
+  },
+  "legendToggle": {
+    "collapse": "Collapse legend",
+    "expand": "Expand legend"
   }
 }

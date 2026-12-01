@@ -1,13 +1,16 @@
 // 나무 배치(순수 계산). 같은 입력이면 언제나 같은 그림이 나오고, 화면·시간·무작위에 기대지 않는다.
 //
-// 배치 규칙(안정성):
-//  - 큰 가지(카테고리)는 카테고리 번호 순으로 부채꼴을 똑같이 나눈 칸의 한가운데로 뻗는다. 칸은 서로 겹치지 않는다.
-//    부채꼴은 위쪽으로 모은다: 가장 바깥 가지도 위에서 약 72° 이상 눕지 않고, 바깥 가지일수록 끝이 위로 휘어 오른다.
-//    (카테고리가 새로 생기면 칸이 다시 나뉜다. 자료만 늘 때는 큰 가지가 움직이지 않는다.)
-//  - 자료 가지는 자료 번호의 해시에서 출발 위치·각도·휘어짐이 정해진다. 칸 안에서의 각도는 "몇 번째 자료인가"의 황금비 수열이라
-//    새 자료(번호가 가장 큰 것)는 기존 가지를 움직이지 않고 끼어든다.
-//  - 가지는 일정한 휘어짐의 호(arc)라서 길이로 자리를 정한다: 마디 k(그 자료 안의 순서 seq)는 항상 같은 거리 d0 + (seq-1)*step 에 있다.
-//    변경이 생기면 가지 끝에 마디가 하나 더 붙을 뿐 앞의 마디는 그대로다.
+// 배치 규칙: "자료마다 자기 각도 칸을 받는 부채꼴"(방사형 덴드로그램, D3 radial tree/cluster 와 같은 생각).
+//  - 부채꼴: 줄기 꼭대기(CROWN)를 중심으로 위쪽 ±85°(FAN_HALF). 어떤 가지도 수평보다 아래로 눕지 않는다.
+//  - 칸 나누기: 부채꼴을 큰 가지(카테고리 번호 순) 구역으로 나누되 자료 수에 비례하게(큰 가지마다 최소 몫이 있다),
+//    구역 사이에는 칸 1.5개 폭의 틈을 둔다. 구역 안에서 자료마다 같은 폭의 각도 칸을 자료 번호 순으로 받는다.
+//    그래서 자료가 새로 생기면 칸이 다시 나뉘어 기존 가지가 조금 움직인다. 순서(자료 번호)와 큰 가지는 그대로다.
+//  - 고리 반지름 ring: 이웃한 두 칸의 가운데가 ring 에서 SLOT_GAP 이상 떨어지게 정한다(최소 MIN_RING). 자료가 많을수록 나무가 커진다.
+//  - 자료 가지 = (가) 큰 가지 위의 붙는 자리 P 에서 칸의 고리 위 자리 S 까지의 곡선 + (나) S 부터 CROWN 에서 바깥으로 뻗는 곧은 방사선.
+//    곡선은 CROWN 기준 극좌표에서 반지름은 고르게, 각도는 부드러운 계단(smoothstep)으로 바뀐다: 큰 가지와 방사선이 모두 CROWN 에서
+//    뻗는 직선이라 양 끝에서 그 방향으로 닿는다. 붙는 자리는 깃털 순서(가운데에서 먼 칸일수록 줄기 쪽)라 같은 쪽의 곡선끼리 엇갈리지 않는다.
+//  - 마디는 (나) 위에만 놓인다: 마디 k(그 자료 안의 순서 seq)는 S 에서 NODE_START + (seq-1)*NODE_STEP 바깥. 방사선끼리는 바깥으로
+//    갈수록 멀어지므로 마디가 겹치지 않는다. 변경이 생기면 가지 끝에 마디가 하나 더 붙을 뿐 앞의 마디는 그대로다.
 import type { Commit, YggTree, YggTreeDocument } from "../../shared/api/types";
 
 export interface Pt {
@@ -18,13 +21,22 @@ export interface Pt {
 export const NODE_START = 34;
 export const NODE_STEP = 15;
 export const TRUNK_HEIGHT = 170;
-export const BOUGH_LENGTH = 300;
-/** 가장 바깥 큰 가지가 위쪽에서 벌어지는 최대 각도(라디안, 약 72°). 이보다 벌어지면 가지 끝이 아래로 처져 보인다. */
-export const MAX_OUTER_ANGLE = 1.26;
-/** 바깥 가지일수록 끝이 위로 휘어 오르는 정도(가장 바깥 가지가 끝에서 약 22° 더 일어선다) */
-const UPSWEEP = 0.0013;
-/** 자료 가지도 옆으로 누울수록 위로 휘어 오른다. 변경이 많아 긴 가지가 옆으로만 길게 뻗는 것을 막는다 */
-const DOC_UPSWEEP = 0.0017;
+/** 부채꼴 반폭(위에서 잰 각도, 라디안). 85°: 가장 바깥 자료 가지도 수평보다 위를 향한다 */
+export const FAN_HALF = (85 * Math.PI) / 180;
+/** 고리 반지름의 최솟값(자료가 적을 때의 나무 크기) */
+export const MIN_RING = 230;
+/** 이웃한 두 자료 칸의 가운데가 고리에서 떨어지는 최소 거리(px). 마디는 고리보다 바깥이라 이보다 더 떨어진다 */
+export const SLOT_GAP = 16;
+/** 큰 가지 구역 사이의 틈(칸 몇 개 폭) */
+const ZONE_GAP = 1.5;
+/** 큰 가지마다 받는 최소 몫(칸 수): max(2, 전체 자료의 4%) */
+const MIN_SHARE = 2;
+const MIN_SHARE_RATIO = 0.04;
+/** 큰 가지 길이 = ring 의 90% */
+const BOUGH_REACH = 0.9;
+/** 자료 가지가 큰 가지에 붙는 자리(큰 가지 길이의 비율) */
+const ATTACH_FROM = 0.3;
+const ATTACH_TO = 0.95;
 export const MAX_ROOTS = 24;
 
 export interface LaidNode {
@@ -56,8 +68,9 @@ export interface LaidBough {
   tip: Pt;
   /** 위쪽(0)에서 잰 각도(라디안). 오른쪽이 +. */
   angle: number;
-  /** 가지가 휘는 정도. 자료 가지가 붙는 자리를 구할 때 같은 값을 써야 한다 */
+  /** 가지가 휘는 정도. 지금 배치는 CROWN 에서 뻗는 곧은 가지라 0 이다 */
   curvature: number;
+  /** 이 큰 가지 구역(자료 칸들이 놓이는 각도 범위). 앞뒤 구역과는 틈을 두고 떨어져 있다 */
   sectorStart: number;
   sectorEnd: number;
 }
@@ -68,6 +81,8 @@ export interface TreeLayout {
   branches: LaidBranch[];
   roots: Pt[][];
   ringRadii: number[];
+  /** 마디가 놓이기 시작하는 고리의 반지름(CROWN 기준) */
+  ring: number;
   nodeCount: number;
   bounds: { minX: number; minY: number; maxX: number; maxY: number };
 }
@@ -83,17 +98,11 @@ export function hash01(n: number, salt = 0): number {
   return (h >>> 0) / 4294967296;
 }
 
-const PHI = 0.6180339887498949;
-
 /** 일정하게 휘는 호 위의 점. 각도는 위쪽에서 잰 값(오른쪽 +), 화면 y 는 아래가 +. */
 export function arcPoint(origin: Pt, heading: number, curvature: number, s: number): Pt {
   if (Math.abs(curvature) < 1e-7) return { x: origin.x + Math.sin(heading) * s, y: origin.y - Math.cos(heading) * s };
   const th = heading + curvature * s;
   return { x: origin.x + (Math.cos(heading) - Math.cos(th)) / curvature, y: origin.y - (Math.sin(th) - Math.sin(heading)) / curvature };
-}
-
-export function arcHeading(heading: number, curvature: number, s: number): number {
-  return heading + curvature * s;
 }
 
 function sampleArc(origin: Pt, heading: number, curvature: number, length: number, step = 9): Pt[] {
@@ -105,6 +114,11 @@ function sampleArc(origin: Pt, heading: number, curvature: number, length: numbe
 
 /** 줄기 윗끝(왕관) 자리 */
 export const CROWN: Pt = { x: 0, y: -TRUNK_HEIGHT };
+
+/** CROWN 에서 angle 방향으로 r 만큼 떨어진 점 */
+function polar(angle: number, r: number): Pt {
+  return { x: CROWN.x + Math.sin(angle) * r, y: CROWN.y - Math.cos(angle) * r };
+}
 
 /** 저장 객체 수에 따른 뿌리 가닥 수(최대 24) */
 export function rootCount(objects: number): number {
@@ -127,69 +141,79 @@ function layoutRoots(count: number): Pt[][] {
   return roots;
 }
 
-function docBranch(doc: YggTreeDocument, categoryId: number, bough: LaidBough, index: number): LaidBranch {
+/** 한 자료 가지: 큰 가지 위 along 거리의 P 에서 고리 위 slot 각도의 S 까지 곡선, 그 뒤로 곧은 방사선. */
+function docBranch(doc: YggTreeDocument, categoryId: number, bough: LaidBough, slot: number, along: number, ring: number): LaidBranch {
   const id = doc.document.id;
-  const half = (bough.sectorEnd - bough.sectorStart) / 2;
-  // 칸 안의 각도: 황금비 수열이라 새 자료가 늘어도 앞의 값은 그대로다
-  const u = ((index * PHI) % 1) * 2 - 1;
-  const t = 0.22 + 0.7 * ((index * 0.7548776662466927 + hash01(id, 1) * 0.15) % 1);
-  const along = BOUGH_LENGTH * t;
-  const origin = arcPoint(CROWN, bough.angle, bough.curvature, along);
-  const boughHeading = arcHeading(bough.angle, bough.curvature, along);
-  const heading = boughHeading + u * half * 0.85 + (hash01(id, 2) - 0.5) * 0.12;
-  // 흔들림은 작게(가지가 길어도 방향이 뒤집히지 않게), 누운 만큼 위로 휘어 오르게
-  const curvature = (hash01(id, 3) - 0.5) * 0.0014 - (heading / MAX_OUTER_ANGLE) * DOC_UPSWEEP;
-  const maxSeq = doc.commits.reduce((m, c) => Math.max(m, c.seq), doc.total_commits);
-  const length = NODE_START + Math.max(1, maxSeq) * NODE_STEP + 10;
-  const path = sampleArc(origin, heading, curvature, length);
-  const nodes: LaidNode[] = doc.commits.map((commit) => {
-    const s = NODE_START + (commit.seq - 1) * NODE_STEP;
-    const p = arcPoint(origin, heading, curvature, s);
-    return { commit, x: p.x, y: p.y, s };
-  });
-  // 번개처럼 가는 곁가지(자료 번호에서 정해진 자리, 갯수는 길이에 따라 달라지지만 앞의 것은 그대로)
-  const twigs: Pt[][] = [];
-  const twigCount = Math.min(3, 1 + Math.floor(length / 120));
-  for (let k = 0; k < twigCount; k++) {
-    const at = (0.3 + 0.55 * hash01(id, 20 + k)) * Math.min(length, 140);
-    const base = arcPoint(origin, heading, curvature, at);
-    const dir = arcHeading(heading, curvature, at) + (hash01(id, 30 + k) < 0.5 ? -1 : 1) * (0.5 + 0.6 * hash01(id, 40 + k));
-    const pts: Pt[] = [base];
-    let cur = base;
-    let d = dir;
-    for (let j = 0; j < 4; j++) {
-      d += (hash01(id, 50 + k * 7 + j) - 0.5) * 1.1;
-      cur = { x: cur.x + Math.sin(d) * 9, y: cur.y - Math.cos(d) * 9 };
-      pts.push(cur);
-    }
-    twigs.push(pts);
+  // (가) 곡선: 반지름은 고르게, 각도는 smoothstep 으로 큰 가지 각도 -> 칸 각도. 양 끝에서 방사 방향으로 닿는다.
+  const turn = slot - bough.angle;
+  const steps = Math.max(8, Math.ceil((ring - along + ring * Math.abs(turn)) / 10));
+  const path: Pt[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const u = i / steps;
+    path.push(polar(bough.angle + turn * u * u * (3 - 2 * u), along + (ring - along) * u));
   }
-  return { documentId: id, title: doc.document.title, categoryId, path, length, nodes, twigs, phase: hash01(id, 5), width: 1.2 };
+  let curveLength = 0;
+  for (let i = 1; i < path.length; i++) curveLength += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
+  // (나) 방사선: 마디는 여기에만 놓인다
+  const maxSeq = doc.commits.reduce((m, c) => Math.max(m, c.seq), doc.total_commits);
+  const rayLength = NODE_START + Math.max(1, maxSeq) * NODE_STEP + 10;
+  const raySteps = Math.max(2, Math.ceil(rayLength / NODE_STEP));
+  for (let i = 1; i <= raySteps; i++) path.push(polar(slot, ring + (rayLength * i) / raySteps));
+  const nodes: LaidNode[] = doc.commits.map((commit) => {
+    const d = NODE_START + (commit.seq - 1) * NODE_STEP;
+    const p = polar(slot, ring + d);
+    return { commit, x: p.x, y: p.y, s: curveLength + d };
+  });
+  // 장식 곁가지는 두지 않는다: 전에는 자료마다 1~3개가 옆으로 뻗어 이웃 가지와 마디를 덮었다.
+  return { documentId: id, title: doc.document.title, categoryId, path, length: curveLength + rayLength, nodes, twigs: [], phase: hash01(id, 5), width: 1.2 };
 }
 
-/** 카테고리 번호에서 정해지는 작은 흔들림. 위로 휘어 오르는 성분은 가지의 각도에서 따로 더한다. */
-function boughWobble(categoryId: number): number {
-  return (hash01(categoryId, 7) - 0.5) * 0.0012;
+/**
+ * 한 구역의 칸들(왼쪽부터)이 큰 가지에 붙는 자리(큰 가지 길이의 비율). 깃털 순서: 가운데 기준 같은 쪽에서
+ * 가운데에서 먼 칸일수록 줄기에 가깝게 붙는다. 그래야 같은 쪽 곡선끼리 엇갈리지 않는다.
+ */
+function featherAttach(count: number): number[] {
+  const out = new Array<number>(count);
+  const mid = (count - 1) / 2;
+  const left: number[] = [];
+  const right: number[] = [];
+  for (let j = 0; j < count; j++) (j < mid ? left : right).push(j);
+  right.reverse(); // 둘 다 "가운데에서 먼 칸" 부터
+  for (const side of [left, right]) {
+    side.forEach((j, rank) => {
+      out[j] = side.length === 1 ? ATTACH_TO : ATTACH_FROM + ((ATTACH_TO - ATTACH_FROM) * rank) / (side.length - 1);
+    });
+  }
+  return out;
 }
-
 
 export function layoutTree(tree: YggTree): TreeLayout {
   const branches = [...tree.branches].sort((a, b) => a.category.id - b.category.id);
-  const n = Math.max(1, branches.length);
-  // 전체 부채꼴 폭(라디안). 가지가 적을 때는 좁게, 많아도 가장 바깥 가지의 가운데가 MAX_OUTER_ANGLE 을 넘지 않게 한다.
-  // (전에는 258°까지 벌어져, 가지가 6개를 넘으면 양 끝 가지가 수평보다 아래를 향했다.)
-  const natural = 0.9 + n * 0.6;
-  const outer = n === 1 ? 0 : Math.min(MAX_OUTER_ANGLE, (natural / 2) * (1 - 1 / n));
-  const span = n === 1 ? natural : (outer * 2 * n) / (n - 1);
-  const sector = span / n;
+  const n = branches.length;
+  const counts = branches.map((b) => b.documents.length);
+  const total = counts.reduce((s, c) => s + c, 0);
+  // 구역 폭은 자료 수에 비례(최소 몫 보장), 구역 사이에는 칸 ZONE_GAP 개 폭의 틈
+  const minShare = Math.max(MIN_SHARE, Math.ceil(total * MIN_SHARE_RATIO));
+  const weights = counts.map((c) => Math.max(c, minShare));
+  const units = weights.reduce((s, w) => s + w, 0) + ZONE_GAP * Math.max(0, n - 1);
+  const unit = units > 0 ? (FAN_HALF * 2) / units : 0;
+  // 가장 좁은 자료 칸이 고리에서 SLOT_GAP 이상 되도록 고리 반지름을 정한다
+  let narrowest = Infinity;
+  weights.forEach((w, i) => {
+    if (counts[i] > 0) narrowest = Math.min(narrowest, (w * unit) / counts[i]);
+  });
+  const ring = Number.isFinite(narrowest) ? Math.max(MIN_RING, SLOT_GAP / narrowest) : MIN_RING;
+  const boughLength = ring * BOUGH_REACH;
+
   const boughs: LaidBough[] = [];
   const laid: LaidBranch[] = [];
+  let cursor = -FAN_HALF;
   branches.forEach((b, i) => {
-    const center = -span / 2 + sector * (i + 0.5);
-    const angle = n === 1 ? 0 : center;
-    // 바깥으로 누운 가지일수록 끝이 위쪽(각도 0)으로 휘어 오른다
-    const curvature = boughWobble(b.category.id) - (angle / MAX_OUTER_ANGLE) * UPSWEEP;
-    const path = sampleArc(CROWN, angle, curvature, BOUGH_LENGTH);
+    const start = cursor;
+    const end = start + weights[i] * unit;
+    cursor = end + ZONE_GAP * unit;
+    const angle = (start + end) / 2;
+    const path = sampleArc(CROWN, angle, 0, boughLength);
     const bough: LaidBough = {
       categoryId: b.category.id,
       name: b.category.name,
@@ -197,14 +221,15 @@ export function layoutTree(tree: YggTree): TreeLayout {
       path,
       tip: path[path.length - 1],
       angle,
-      curvature,
-      sectorStart: center - sector / 2,
-      sectorEnd: center + sector / 2,
+      curvature: 0,
+      sectorStart: start,
+      sectorEnd: end,
     };
     boughs.push(bough);
-    [...b.documents]
-      .sort((x, y) => x.document.id - y.document.id)
-      .forEach((doc, index) => laid.push(docBranch(doc, b.category.id, bough, index)));
+    const docs = [...b.documents].sort((x, y) => x.document.id - y.document.id);
+    const width = (end - start) / Math.max(1, docs.length);
+    const attach = featherAttach(docs.length);
+    docs.forEach((doc, j) => laid.push(docBranch(doc, b.category.id, bough, start + width * (j + 0.5), boughLength * attach[j], ring)));
   });
 
   const trunk = sampleArc({ x: 0, y: 0 }, 0, 0, TRUNK_HEIGHT, 12);
@@ -224,5 +249,5 @@ export function layoutTree(tree: YggTree): TreeLayout {
   boughs.forEach((b) => b.path.forEach(grow));
   laid.forEach((b) => b.path.forEach(grow));
   roots.forEach((r) => r.forEach((p) => grow({ x: p.x * 0.5, y: p.y })));
-  return { trunk, boughs, branches: laid, roots, ringRadii, nodeCount: laid.reduce((m, b) => m + b.nodes.length, 0), bounds: { minX, minY, maxX, maxY } };
+  return { trunk, boughs, branches: laid, roots, ringRadii, ring, nodeCount: laid.reduce((m, b) => m + b.nodes.length, 0), bounds: { minX, minY, maxX, maxY } };
 }

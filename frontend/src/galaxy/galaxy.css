@@ -275,6 +275,16 @@
   margin: 0 0 6px;
   font-size: 13px;
   font-weight: 600;
+  color: var(--g-text1);
+}
+/* 접힌 범례: 제목 한 줄의 작은 알약 */
+.galaxy-legend.is-collapsed {
+  width: auto;
+  padding: 4px 12px;
+  border-radius: var(--radius-full, 9999px);
+}
+.galaxy-legend.is-collapsed h2 {
+  margin: 0;
 }
 .galaxy-legend ul {
   list-style: none;

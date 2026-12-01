@@ -21,6 +21,14 @@ export function nodeKind(c: Pick<Commit, "actor" | "action">): NodeKind {
   return "person";
 }
 
+/** 마디 한가운데 점의 화면 지름(px)이 이보다 작아지지 않는다(전체 보기에서 점 하나로 뭉개지지 않게) */
+export const MIN_NODE_PX = 3;
+
+/** 마디 한가운데 점의 화면 지름(px). 확대 배율 k 의 제곱근을 따라 커지되(최대 1.8배), 작게 볼 때도 MIN_NODE_PX 밑으로 줄지 않는다. */
+export function nodeScreenPx(size: number, k: number): number {
+  return Math.max(MIN_NODE_PX, size * 0.9 * Math.min(1.8, Math.sqrt(k)));
+}
+
 export function nodeStyle(c: Pick<Commit, "actor" | "action" | "is_head">): NodeStyle {
   const kind = nodeKind(c);
   return { kind, shape: NODE_SHAPES[kind], color: NODE_COLORS[kind], size: c.is_head ? 10 : c.action === "created" ? 7 : 6 };

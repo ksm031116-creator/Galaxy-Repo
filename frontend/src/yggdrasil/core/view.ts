@@ -33,6 +33,20 @@ export function zoomAt(v: View, factor: number, cx: number, cy: number): View {
   return { k, tx: cx - (cx - v.tx) * f, ty: cy - (cy - v.ty) * f };
 }
 
+/**
+ * 왼쪽부터 놓인 이름표들(화면 x)의 높이 단(0 이 가장 낮다). 같은 단의 앞 이름표와 minGap 보다 가까우면 한 단 위로 올린다(최대 3단).
+ */
+export function labelLevels(xs: number[], minGap: number): number[] {
+  const lastX: number[] = [];
+  return xs.map((x, i) => {
+    let level = 0;
+    while (level < 3 && lastX[level] !== undefined && x - lastX[level] < minGap) level++;
+    if (level === 3) level = i % 3;
+    lastX[level] = x;
+    return level;
+  });
+}
+
 export function distToSegment(p: Pt, a: Pt, b: Pt): number {
   const dx = b.x - a.x;
   const dy = b.y - a.y;

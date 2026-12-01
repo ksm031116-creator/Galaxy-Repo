@@ -926,5 +926,9 @@
   "categoryTrail": {
     "label": "카테고리 위치",
     "all": "전체"
+  },
+  "legendToggle": {
+    "collapse": "범례 접기",
+    "expand": "범례 펼치기"
   }
 }

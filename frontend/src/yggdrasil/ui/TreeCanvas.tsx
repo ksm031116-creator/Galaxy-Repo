@@ -5,7 +5,7 @@ import { Button } from "../../components/ui/button";
 import type { Commit } from "../../shared/api/types";
 import { commitSentence } from "../core/commitText";
 import type { LaidBranch, Pt, TreeLayout } from "../core/layout";
-import { distToSegment, fitView, toWorld, zoomAt, type View } from "../core/view";
+import { distToSegment, fitView, labelLevels, toWorld, zoomAt, type View } from "../core/view";
 import { drawFlow, drawHover, drawStatic, nodeWorldSize } from "./drawTree";
 
 export interface TreeCanvasProps {
@@ -26,6 +26,10 @@ export interface TreeCanvasProps {
 type Hover = { kind: "node"; commit: Commit; x: number; y: number; at: Pt } | { kind: "branch"; branch: LaidBranch; x: number; y: number } | null;
 
 const DRAG_PX = 4;
+/** 이름표 가운데 사이가 이보다 가까우면(화면 px) 겹친다고 보고 높낮이를 준다. 이름표는 최대 너비(.ygg-label)에서 말줄임한다 */
+const LABEL_GAP = 120;
+/** 이름표 한 단의 높이(화면 px) */
+const LABEL_STEP = 22;
 
 export function findHit(layout: TreeLayout, view: View, screen: Pt): Hover {
   const w = toWorld(view, screen);
@@ -266,9 +270,14 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
         }}
         onKeyDown={onKeyDown}
       />
-      {layout.boughs.map((b) => (
-        <BoughLabel key={b.categoryId} bough={b} view={view.current} onEnter={onEnterCategory} />
-      ))}
+      {(() => {
+        // 이름표가 화면에서 서로 가까우면 번갈아 높낮이를 준다(큰 가지는 왼쪽부터 놓여 있다)
+        const levels = labelLevels(
+          layout.boughs.map((b) => b.tip.x * view.current.k + view.current.tx),
+          LABEL_GAP,
+        );
+        return layout.boughs.map((b, i) => <BoughLabel key={b.categoryId} bough={b} view={view.current} level={levels[i]} onEnter={onEnterCategory} />);
+      })()}
       {tip && hover && (
         <div role="tooltip" data-testid="ygg-tooltip" className="ygg-tip" style={{ left: hover.x + 14, top: hover.y + 14 }}>
           {tip}
@@ -291,13 +300,13 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
 }
 
 /** 큰 가지 끝의 카테고리 이름표(HTML 이라 글자가 또렷하다). 위치는 확대·이동에 따라 바뀐다. 누르면 그 카테고리로 들어간다. */
-function BoughLabel({ bough, view: v, onEnter }: { bough: TreeLayout["boughs"][number]; view: View; onEnter?: (categoryId: number) => void }) {
+function BoughLabel({ bough, view: v, level, onEnter }: { bough: TreeLayout["boughs"][number]; view: View; level: number; onEnter?: (categoryId: number) => void }) {
   const { t } = useTranslation();
   const x = bough.tip.x * v.k + v.tx;
-  const y = bough.tip.y * v.k + v.ty;
+  const y = bough.tip.y * v.k + v.ty - level * LABEL_STEP;
   if (!onEnter) {
     return (
-      <span className="ygg-label" data-testid="ygg-bough-label" style={{ left: x, top: y - 10 }}>
+      <span className="ygg-label" data-testid="ygg-bough-label" title={bough.name} style={{ left: x, top: y - 10 }}>
         {bough.name}
       </span>
     );
