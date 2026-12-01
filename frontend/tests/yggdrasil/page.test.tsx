@@ -1,3 +1,4 @@
+import "./slow";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -138,9 +139,10 @@ describe("Yggdrasil Diff page", () => {
     for (let i = 0; i < 59; i++) await api.updateDocument(d.id, { row_version: (await api.getDocument(d.id)).row_version, body_markdown: `x${i}` });
     await open(api);
     const list = () => screen.getByRole("list", { name: ko.yggdrasil.log.listLabel });
-    expect(within(list()).getAllByRole("button")).toHaveLength(50);
+    const count = () => list().querySelectorAll("button[data-row]").length; // 역할 조회는 느려서 직접 센다
+    expect(count()).toBe(50);
     await userEvent.click(screen.getByRole("button", { name: ko.yggdrasil.log.more }));
-    await waitFor(() => expect(within(list()).getAllByRole("button")).toHaveLength(60));
+    await waitFor(() => expect(count()).toBe(60));
     expect(screen.queryByRole("button", { name: ko.yggdrasil.log.more })).not.toBeInTheDocument();
   });
 
