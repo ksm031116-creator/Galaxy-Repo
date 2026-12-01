@@ -35,7 +35,8 @@ class PgAnalysisStore:
         row = self._conn.execute(
             "SELECT d.id, d.kind, d.original_name, d.title, d.summary, d.keywords, d.category_id, d.category_reason,"
             " d.title_locked, d.summary_locked, d.category_locked, d.status, d.status_detail, d.partial_summary,"
-            " d.row_version, d.deleted_at IS NOT NULL, t.markdown, d.doc_embedding::text, d.uploaded_by"
+            " d.row_version, d.deleted_at IS NOT NULL, t.markdown, d.doc_embedding::text, d.uploaded_by,"
+            " d.category_root_id"
             " FROM documents d LEFT JOIN document_texts t ON t.document_id = d.id WHERE d.id = %s"
             + (" FOR UPDATE OF d" if for_update else ""),
             (document_id,),
@@ -47,7 +48,7 @@ class PgAnalysisStore:
             keywords=tuple(row[5] or ()), category_id=row[6], category_reason=row[7], title_locked=row[8],
             summary_locked=row[9], category_locked=row[10], status=row[11], status_detail=row[12],
             partial_summary=row[13], row_version=row[14], deleted=row[15], markdown=row[16],
-            embedding=_floats(row[17]), uploaded_by=row[18],
+            embedding=_floats(row[17]), uploaded_by=row[18], category_root_id=row[19],
         )
 
     def write_analysis(self, document_id: int, changes: Mapping[str, object], status: str,
@@ -136,6 +137,19 @@ class PgAnalysisStore:
             "SELECT count(*) FROM documents WHERE category_id = %s AND category_locked AND deleted_at IS NULL",
             (category_id,),
         ).fetchone()[0]
+
+    def document_roots_in(self, category_id: int) -> dict[int, int]:
+        rows = self._conn.execute(
+            "SELECT id, category_root_id FROM documents WHERE category_id = %s AND category_root_id IS NOT NULL"
+            " AND deleted_at IS NULL AND NOT category_locked", (category_id,),
+        ).fetchall()
+        return {r[0]: r[1] for r in rows}
+
+    def category_roots_in_use(self) -> set[int]:
+        rows = self._conn.execute(
+            "SELECT DISTINCT category_root_id FROM documents WHERE category_root_id IS NOT NULL AND deleted_at IS NULL"
+        ).fetchall()
+        return {r[0] for r in rows}
 
     def list_category_documents(self, category_id: int, limit: int) -> list[tuple[int, str]]:
         rows = self._conn.execute(

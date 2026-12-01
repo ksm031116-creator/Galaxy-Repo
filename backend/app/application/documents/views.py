@@ -46,5 +46,6 @@ def detail_view(row: dict) -> dict:
         paper=row.get("paper"),
         converter=row.get("converter"),
         quality_note=row.get("quality_note"),
+        category_root=row.get("category_root"),
     )
     return out

@@ -31,6 +31,7 @@ class AnalysisDocument:
     markdown: str | None  # 변환된 글이 없으면 None
     embedding: tuple[float, ...] | None
     uploaded_by: int | None
+    category_root_id: int | None = None  # 소유자가 정한 분류 뿌리(FR116). 살아 있는지는 부르는 쪽이 본다
 
 
 @dataclass(frozen=True)
@@ -87,6 +88,12 @@ class AnalysisStore(Protocol):
         """잠기지 않은 자료만 옮기고 row_version을 올린다. 옮긴 (번호, 제목) 목록."""
         ...
     def count_locked_documents(self, category_id: int) -> int: ...
+    def document_roots_in(self, category_id: int) -> dict[int, int]:
+        """그 카테고리에 바로 든, 잠기지 않은 자료 중 분류 뿌리가 있는 것의 {자료 번호: 뿌리 번호}(FR116)."""
+        ...
+    def category_roots_in_use(self) -> set[int]:
+        """어떤 자료(지워지지 않은)의 분류 뿌리로 쓰이는 카테고리 번호(FR116)."""
+        ...
     def list_category_documents(self, category_id: int, limit: int) -> list[tuple[int, str]]:
         """그 카테고리에 바로 든, 잠기지 않은 자료의 (번호, 제목). 최근 것부터."""
         ...

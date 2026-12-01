@@ -20,6 +20,18 @@ def test_migration_creates_exactly_the_14_step1_tables(conn):
     assert names == STEP1_TABLES | {"sessions", "papers", "objects", "object_stats", "change_marks"} and len(STEP1_TABLES) == 14  # sessions(0010)와 papers·objects·object_stats·change_marks 는 뒤 단계에서 더한다
 
 
+def test_0015_adds_category_root_id_with_a_set_null_foreign_key_and_head_is_0015(conn):
+    col = conn.execute("SELECT data_type, is_nullable FROM information_schema.columns "
+                       "WHERE table_name='documents' AND column_name='category_root_id'").fetchone()
+    assert col == ("bigint", "YES")
+    fk = conn.execute("SELECT confdeltype, confrelid::regclass::text FROM pg_constraint "
+                      "WHERE conrelid = 'documents'::regclass AND contype = 'f' AND "
+                      "conkey = ARRAY[(SELECT attnum FROM pg_attribute WHERE attrelid = 'documents'::regclass "
+                      "AND attname = 'category_root_id')]").fetchone()
+    assert fk == ("n", "categories")  # ON DELETE SET NULL
+    assert conn.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0015"
+
+
 def test_vector_extension_and_gin_index_exist(conn):
     assert conn.execute("SELECT 1 FROM pg_extension WHERE extname='vector'").fetchone()
     idx = conn.execute("SELECT indexdef FROM pg_indexes WHERE indexname='chunks_bigrams_gin'").fetchone()
