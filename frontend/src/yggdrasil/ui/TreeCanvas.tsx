@@ -11,7 +11,7 @@ import { commitSentence } from "../core/commitText";
 import { layoutBranch, type BranchLabel, type BranchLayout, type LaidBranch, type Pt } from "../core/layout";
 import type { MeasureText, RGB } from "../core/overviewTree";
 import { distToSegment, fitView, toScreen, toWorld, zoomAt, type View } from "../core/view";
-import { drawFlow, drawHover, drawStatic, nodeWorldSize } from "./drawTree";
+import { drawFlow, drawHover, drawStatic, nodeWorldSize, screenLabels } from "./drawTree";
 
 /** 들어온 화면의 움직임: in = 더 안쪽으로 들어옴, out = 위 단계로 나옴(from = 방금 있던 가지) */
 export type Arrival = { kind: "in" } | { kind: "out"; from: number } | null;
@@ -390,7 +390,8 @@ export function TreeCanvas({ scene, tree, selectedDoc, selectedCommit, onSelectC
 
   // 곁가지마다 진짜 버튼(이름표 자리, 최소 24px)
   const v = view.current;
-  const buttons = layout.labels.filter((a): a is BranchLabel => a.kind !== "mini");
+  // 이름표가 숨었으면(자리가 모자람) 버튼은 구슬 자리(마지막 단계 곁가지면 이름표 자리)에 그대로 둔다
+  const buttons = screenLabels(layout, v).filter((sp) => sp.label.kind !== "mini");
   const info = new Map(scene.kids.map((k) => [k.id, k]));
   const side = scene.heading < 0 ? "right" : "left";
   return (
@@ -421,11 +422,14 @@ export function TreeCanvas({ scene, tree, selectedDoc, selectedCommit, onSelectC
         }}
         onKeyDown={onKeyDown}
       />
-      {buttons.map((a) => {
+      {buttons.map((sp) => {
+        const a = sp.label;
         const k = info.get(a.categoryId);
-        const p = toScreen(v, { x: a.x, y: a.y });
-        const w = Math.max(24, a.w * v.k);
-        const h = Math.max(24, a.h * v.k);
+        const orb = sp.hidden ? layout.boughs.find((b) => b.categoryId === a.categoryId)?.orb : null;
+        const at = orb ? toScreen(v, orb) : null;
+        const w = at ? 24 : Math.max(24, sp.w);
+        const h = at ? 24 : Math.max(24, sp.h);
+        const p = at ? { x: at.x - 12, y: at.y - 12 } : { x: sp.x - (w - sp.w) / 2, y: sp.y - (h - sp.h) / 2 };
         const name = k?.name ?? a.text;
         const commits = (k?.commits ?? 0).toLocaleString("en-US");
         return (
@@ -435,7 +439,8 @@ export function TreeCanvas({ scene, tree, selectedDoc, selectedCommit, onSelectC
             className="ygg-ovw-hit"
             data-testid="ygg-bough"
             data-category={a.categoryId}
-            style={{ left: p.x + (a.w * v.k - w) / 2, top: p.y + (a.h * v.k - h) / 2, width: w, height: h, pointerEvents: zoom ? "none" : undefined }}
+            data-hidden={sp.hidden ? "true" : "false"}
+            style={{ left: p.x, top: p.y, width: w, height: h, pointerEvents: zoom ? "none" : undefined }}
             aria-label={t("yggdrasil.overview.enter", { name, commits })}
             title={`${name} · ${commits}`}
             onMouseEnter={() => !zoom && setHot(a.categoryId)}
