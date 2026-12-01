@@ -1,7 +1,7 @@
 // 가지 화면(2D 캔버스): 첫 화면에서 누른 가지가 그대로 확대된 모습. 확대·이동·선택은 이 안에서만 다뤄 화면 전체가 다시 그려지지 않게 한다.
 // 곁가지(카테고리)마다 진짜 버튼을 그 이름표 자리에 겹쳐 두고, 누르면 그쪽으로 커지며(0.45초) 한 단계 더 들어간다.
 // 들어온 화면은 살짝 작은 상태에서 제자리로(0.2초), 위 단계로 나온 화면은 방금 있던 가지 자리를 중심으로 크게 시작해 줄어든다(0.3초).
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Minus, Plus, RotateCcw } from "lucide-react";
 import { Button } from "../../components/ui/button";
@@ -86,9 +86,9 @@ export const initialView = (l: BranchLayout, w: number, h: number) => fitBox(l.b
 /**
  * 칸 크기에 맞춘 배치: 한 번 놓아 보고, 처음 보기에서 많이 줄어들면 이름표·작은 마디를 그만큼 키워(최대 3배) 다시 놓는다.
  * 크게 줄여 보는 가지에서도 글자가 읽히고 마디가 한 알씩 보이게 한다.
+ * base(기본 배치)는 칸 크기와 무관하니, 화면은 한 번 만들어 둔 것을 넘겨 칸 크기가 바뀔 때 다시 돌지 않게 한다.
  */
-export function layoutFor(scene: BranchScene, tree: YggTree | null, box: { w: number; h: number }, measure: MeasureText): BranchLayout {
-  const base = layoutBranch(scene, tree, { measure });
+export function layoutFor(scene: BranchScene, tree: YggTree | null, box: { w: number; h: number }, measure: MeasureText, base = layoutBranch(scene, tree, { measure })): BranchLayout {
   if (box.w <= 0 || box.h <= 0) return base;
   const k1 = initialView(base, box.w, box.h).k;
   const unit = Math.max(1, Math.min(3, Math.round((1 / k1) * 10) / 10));
@@ -98,6 +98,11 @@ export function layoutFor(scene: BranchScene, tree: YggTree | null, box: { w: nu
   const k2 = initialView(first, box.w, box.h).k;
   return Math.abs(k2 - k1) / k1 < 0.08 ? first : layoutBranch(scene, tree, { measure, unit, girth: want / k2 });
 }
+
+/** 칸 크기를 알기 전(아무것도 그리지 않는다) */
+const EMPTY_LAYOUT: BranchLayout = { final: false, heading: 0, trunk: [], trunkWidths: [], boughs: [], limbs: [], branches: [], labels: [], minis: [], deco: [], dots: [], nodeCount: 0, bounds: { minX: 0, minY: 0, maxX: 0, maxY: 0 }, unit: 1 };
+/** 창 크기를 끄는 동안에는 배율만 맞추고, 이만큼 멈춘 뒤 한 번만 다시 배치한다 */
+export const RESIZE_SETTLE_MS = 150;
 
 /** 글자 폭을 잴 수 없을 때(캔버스가 없는 환경)의 어림 */
 export const guessText: MeasureText = (text, px) => px * 0.6 * text.length;
@@ -115,6 +120,9 @@ export function TreeCanvas({ scene, tree, selectedDoc, selectedCommit, onSelectC
   const view = useRef<View>({ k: 1, tx: 0, ty: 0 });
   const size = useRef({ w: 0, h: 0 });
   const [box, setBox] = useState({ w: 0, h: 0 });
+  const boxRef = useRef(box);
+  boxRef.current = box;
+  const settle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const touched = useRef(false);
   const cache = useRef<HTMLCanvasElement | null>(null);
   const dirty = useRef(true);
@@ -142,7 +150,10 @@ export function TreeCanvas({ scene, tree, selectedDoc, selectedCommit, onSelectC
     const w = measureText(text, px);
     return Number.isFinite(w) && w > 0 ? w : guessText(text, px);
   }, [measureText]);
-  const layout = useMemo(() => layoutFor(scene, tree, box, safeMeasure), [scene, tree, box, safeMeasure]);
+  // 칸 크기를 알기 전에는 배치하지 않는다. 기본 배치는 칸 크기와 무관하므로 자료가 바뀔 때만 다시 돈다
+  const known = box.w > 0 && box.h > 0;
+  const base = useMemo(() => (known ? layoutBranch(scene, tree, { measure: safeMeasure }) : null), [scene, tree, safeMeasure, known]);
+  const layout = useMemo(() => (base ? layoutFor(scene, tree, box, safeMeasure, base) : EMPTY_LAYOUT), [scene, tree, box, safeMeasure, base]);
 
   const [hot, setHot] = useState<number | null>(null);
   const state = useMemo(() => ({ selectedDoc, selectedCommit, tint, hotCategory: hot, font: font.current }), [selectedDoc, selectedCommit, tint, hot]);
@@ -157,8 +168,15 @@ export function TreeCanvas({ scene, tree, selectedDoc, selectedCommit, onSelectC
     if (!el) return;
     font.current = getComputedStyle(el).fontFamily || "sans-serif";
     const r = el.getBoundingClientRect();
-    size.current = { w: Math.round(r.width), h: Math.round(r.height) };
-    setBox((b) => (Math.abs(b.w - r.width) < 20 && Math.abs(b.h - r.height) < 20 ? b : { w: Math.round(r.width), h: Math.round(r.height) }));
+    const next = { w: Math.round(r.width), h: Math.round(r.height) };
+    size.current = next;
+    // 처음 크기를 알면 바로 배치하고, 그다음 크기 변화는 멈춘 뒤(RESIZE_SETTLE_MS) 한 번만 다시 배치한다(그동안은 아래에서 배율만 맞춘다)
+    clearTimeout(settle.current);
+    const b = boxRef.current;
+    if (!(Math.abs(b.w - next.w) < 20 && Math.abs(b.h - next.h) < 20)) {
+      if (b.w <= 0 || b.h <= 0 || next.w <= 0 || next.h <= 0) setBox(next);
+      else settle.current = setTimeout(() => setBox(next), RESIZE_SETTLE_MS);
+    }
     const dpr = window.devicePixelRatio || 1;
     el.width = Math.max(1, Math.round(r.width * dpr));
     el.height = Math.max(1, Math.round(r.height * dpr));
@@ -267,11 +285,15 @@ export function TreeCanvas({ scene, tree, selectedDoc, selectedCommit, onSelectC
     };
   }, [reducedMotion, onFps]);
 
-  useEffect(() => {
+  // 크기는 그리기 전에(useLayoutEffect) 재서 첫 화면부터 칸에 맞춘 배치로 그린다
+  useLayoutEffect(() => {
     measure();
     const ro = new ResizeObserver(measure);
     if (wrap.current) ro.observe(wrap.current);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      clearTimeout(settle.current);
+    };
   }, [measure]);
 
   // 배치가 바뀌면(자료가 새로 오거나 이름표 배율이 바뀌면) 사용자가 움직이기 전이라면 처음 위치로 맞춘다
@@ -282,17 +304,18 @@ export function TreeCanvas({ scene, tree, selectedDoc, selectedCommit, onSelectC
     redraw.current();
   }, [layout, state]);
 
-  // 화면에 들어온 움직임(한 번만). 움직임 줄이기면 바로 보인다
+  // 화면에 들어온 움직임(한 번만, 칸 크기를 알아 처음 배치한 뒤). 움직임 줄이기면 바로 보인다
   const arrivalRef = useRef(arrival);
   useEffect(() => {
     const a = arrivalRef.current;
-    if (reducedMotion || !a) return;
+    if (reducedMotion || !a || layout === EMPTY_LAYOUT) return;
+    arrivalRef.current = null;
     if (a.kind === "in") anim.current = { kind: "in", start: performance.now(), focus: { x: 0, y: 0 } };
     else {
       const b = layoutRef.current.boughs.find((x) => x.categoryId === a.from);
       if (b) anim.current = { kind: "out", start: performance.now(), focus: b.focus };
     }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [layout]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 들어가기 확대: 확대 상태에만 묶는다. 끝나면 들어간다(그리기는 ref 로 읽어 도중에 자료가 와도 처음부터 다시 하지 않는다)
   const enterRef = useRef(onEnterCategory);
