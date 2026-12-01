@@ -48,7 +48,7 @@ describe("new revision upload (FR103)", () => {
   it("explains 413 upload.too_large", async () => {
     const { api, d } = seedCode();
     renderApp(api, `/documents/${d.id}`);
-    await upload(file("huge.py", 101 * 1024 * 1024));
+    await upload(file("huge.py", 201 * 1024 * 1024));
     expect(await screen.findByTestId("revision-outcome")).toHaveTextContent(ko.yggdrasil.revision.tooLarge);
   });
 

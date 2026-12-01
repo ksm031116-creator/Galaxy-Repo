@@ -167,7 +167,7 @@ describe("fake Yggdrasil API follows the contract", () => {
     const f = (name: string, size: number) => Object.defineProperty(new File(["x"], name), "size", { value: size });
     await expect(api.uploadRevision(d.id, f("main.py", 100))).rejects.toMatchObject({ status: 409, code: "revision.unchanged" });
     await expect(api.uploadRevision(d.id, f("other.py", 55))).rejects.toMatchObject({ status: 409, code: "document.duplicate" });
-    await expect(api.uploadRevision(d.id, f("big.py", 101 * 1024 * 1024))).rejects.toMatchObject({ status: 413, code: "upload.too_large" });
+    await expect(api.uploadRevision(d.id, f("big.py", 201 * 1024 * 1024))).rejects.toMatchObject({ status: 413, code: "upload.too_large" });
     const res = await api.uploadRevision(d.id, f("main.py", 120));
     expect(res.id).toBe(d.id);
     expect(res.status).toBe("queued");

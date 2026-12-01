@@ -76,7 +76,7 @@
     "network": "서버에 연결할 수 없습니다.",
     "upload": {
       "empty": "내용이 없는 파일이라 받지 않았습니다.",
-      "too_large": "파일이 너무 큽니다. 하나당 100MB까지 받습니다."
+      "too_large": "파일이 너무 큽니다. 하나당 200MB까지 받습니다."
     },
     "url": {
       "invalid": "주소 형식이 올바르지 않습니다. http:// 또는 https:// 로 시작하는 주소를 넣어 주세요.",
@@ -212,7 +212,7 @@
     "searchHint": "/ 키로 이동",
     "drop": {
       "title": "파일을 여기에 끌어다 놓으세요",
-      "formats": "PDF, HWP, Word, Markdown, 텍스트, 코드 파일(.py .js .ts .json 등)",
+      "formats": "PDF, HWP, Word, PowerPoint, Excel, Markdown, 텍스트, 코드·로그 파일(.py .js .ts .json .log 등)",
       "pick": "파일 선택",
       "pickLabel": "올릴 파일 고르기",
       "overlay": "놓으면 추가됩니다",
@@ -897,7 +897,7 @@
       "done": "새 버전을 올렸습니다. 처리하는 중입니다.",
       "unchanged": "지금 내용과 같은 파일이라 새 버전을 만들지 않았습니다.",
       "duplicate": "다른 자료와 내용이 같은 파일이라 올리지 않았습니다.",
-      "tooLarge": "파일이 너무 큽니다. 하나당 100MB까지 받습니다."
+      "tooLarge": "파일이 너무 큽니다. 하나당 200MB까지 받습니다."
     },
     "branchLink": "Yggdrasil Diff에서 이 자료의 가지 보기",
     "code": {

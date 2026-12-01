@@ -51,7 +51,7 @@ import type {
   UploadResult,
 } from "./types";
 
-const MAX_BYTES = 100 * 1024 * 1024;
+const MAX_BYTES = 200 * 1024 * 1024;
 const PROCESSING_ORDER: DocumentStatus[] = ["queued", "converting", "indexing", "analyzing", "done"];
 const UNSUPPORTED_EXT = [".exe", ".zip", ".bin"];
 
