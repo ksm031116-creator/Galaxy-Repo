@@ -10,6 +10,8 @@
   버전의 시각은 커밋 시각, 메모는 "커밋 번호 7글자 + 커밋 제목"이다.
 - 꺼낸 내용은 `내보낼폴더/blobs/` 에, 목록은 `내보낼폴더/manifest.json` 에 쓴다. 이 목록을 `import_folder.py` 에 준다.
 - 문서(md, txt, pdf, docx, pptx, xlsx, hwp)는 마지막 버전을 AI 가 정리하고, 코드·설정 파일은 AI 정리 없이 분류 뿌리에 둔다.
+- 아주 큰 파일(기본 300KB 넘는 버전이 있는 파일)은 이력 없이 마지막 버전만 넣는다. 버전마다 검색 색인을 다시 만들기 때문에,
+  2MB 짜리 파일의 버전 15개가 다른 자료의 처리를 한 시간 넘게 막은 적이 있다(BUGFIX_LOG 2026-12-01).
 """
 from __future__ import annotations
 
@@ -87,6 +89,7 @@ def main() -> int:
     parser.add_argument("--label", default=None, help="자료 제목 뒤에 붙일 저장소 이름(기본: 폴더 이름)")
     parser.add_argument("--max-versions", type=int, default=40, help="파일 하나에서 가져올 최근 버전 수")
     parser.add_argument("--max-depth", type=int, default=4, help="카테고리 최대 깊이")
+    parser.add_argument("--max-history-kb", type=int, default=300, help="이보다 큰 버전이 있는 파일은 마지막 버전만 넣는다")
     parser.add_argument("--exclude", action="append", default=[], help="빼고 싶은 경로의 앞부분(여러 번 쓸 수 있다)")
     args = parser.parse_args()
 
@@ -97,7 +100,7 @@ def main() -> int:
     root_parts = [p.strip() for p in args.category_root.split(">") if p.strip()]
     files = [p for p in text(git(repo, "ls-files", "-z")).split("\0") if p and wanted(p, args.exclude)]
 
-    items, n_versions, skipped = [], 0, {"큰 파일": 0, "빈 파일": 0, "오래된 버전 생략": 0}
+    items, n_versions, skipped = [], 0, {"큰 파일": 0, "빈 파일": 0, "오래된 버전 생략": 0, "커서 이력을 뺀 파일": 0}
     for index, path in enumerate(sorted(files)):
         name = path.rsplit("/", 1)[-1]
         ext = name.rsplit(".", 1)[-1].lower()
@@ -130,6 +133,13 @@ def main() -> int:
             versions.append({"path": rel, "name": name, "authored_at": c["at"], "note": short(note, NOTE_MAX)})
         if not versions:
             continue
+        if len(versions) > 1 and max((out / v["path"]).stat().st_size for v in versions) > args.max_history_kb * 1024:
+            last = versions[-1]
+            last["note"] = short(f"(파일이 커서 이전 변경 {len(versions) - 1}개 생략) " + last["note"], NOTE_MAX)
+            for v in versions[:-1]:
+                (out / v["path"]).unlink()
+            versions = [last]
+            skipped["커서 이력을 뺀 파일"] += 1
         top = path.split("/", 1)[0] if "/" in path else None
         parts = list(root_parts)
         if top and len(parts) < args.max_depth:
