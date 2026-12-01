@@ -309,27 +309,73 @@ function near(ax: number, ay: number, bx: number, by: number, cx: number, cy: nu
   return pd2(ax, ay, cx, cy, dx, dy) < t2 || pd2(bx, by, cx, cy, dx, dy) < t2 || pd2(cx, cy, ax, ay, bx, by) < t2 || pd2(dx, dy, ax, ay, bx, by) < t2;
 }
 
-/** 옆 가지(c)와, (dx,dy) 만큼 밀어 올린 위쪽(r)이 닿는가. leadW > 0 이면 옆 가지가 이어지는 줄기(0,0)-(lx,ly)와도 떨어져야 한다 */
-function collide(cT: number[], cL: number[], rT: number[], rL: number[], dx: number, dy: number, leadW: number, lx: number, ly: number): boolean {
-  for (let i = 0; i < cT.length; i += 4) {
-    const a = cT[i];
-    const b = cT[i + 1];
-    const c = cT[i + 2];
-    const d = cT[i + 3];
-    for (let j = 0; j < rT.length; j += 4) if (near(a, b, c, d, rT[j] + dx, rT[j + 1] + dy, rT[j + 2] + dx, rT[j + 3] + dy, TWIG_GAP)) return true;
-    for (let j = 0; j < rL.length; j += 5) if (near(a, b, c, d, rL[j] + dx, rL[j + 1] + dy, rL[j + 2] + dx, rL[j + 3] + dy, 9 + rL[j + 4] / 2)) return true;
-    if (leadW > 0 && near(a, b, c, d, 0, 0, lx, ly, 5 + leadW / 2)) return true;
+/** 선분 목록(stride 개씩)의 둘레 상자 */
+function boxOf(list: number[], stride: number): [number, number, number, number] {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (let i = 0; i < list.length; i += stride) {
+    x0 = Math.min(x0, list[i], list[i + 2]);
+    x1 = Math.max(x1, list[i], list[i + 2]);
+    y0 = Math.min(y0, list[i + 1], list[i + 3]);
+    y1 = Math.max(y1, list[i + 1], list[i + 3]);
   }
-  for (let i = 0; i < cL.length; i += 5) {
-    const a = cL[i];
-    const b = cL[i + 1];
-    const c = cL[i + 2];
-    const d = cL[i + 3];
-    const w = cL[i + 4];
-    for (let j = 0; j < rT.length; j += 4) if (near(a, b, c, d, rT[j] + dx, rT[j + 1] + dy, rT[j + 2] + dx, rT[j + 3] + dy, 9 + w / 2)) return true;
-    for (let j = 0; j < rL.length; j += 5) if (near(a, b, c, d, rL[j] + dx, rL[j + 1] + dy, rL[j + 2] + dx, rL[j + 3] + dy, (w + rL[j + 4]) / 2 + 4)) return true;
-  }
-  return false;
+  return [x0, y0, x1, y1];
+}
+
+/**
+ * 옆 가지(c)와 위쪽(r)이 닿는지 보는 도구. 위쪽을 (dx,dy) 만큼 밀어 올린 상태에서 검사한다.
+ * leadW > 0 이면 옆 가지가 이어지는 줄기 (0,0)-(dx,dy) 와도 떨어져야 한다.
+ * 밀어 올리는 동안 같은 짝이 계속 닿는 일이 많으므로, 마지막에 닿은 짝을 먼저 본다.
+ */
+function collider(cT: number[], cL: number[], rT: number[], rL: number[], leadW: number) {
+  const PAD = 9 + 40; // 가장 큰 거리 기준(가지 굵기 반 포함)의 넉넉한 값
+  const cb = boxOf([...cT, ...cL.filter((_, i) => i % 5 !== 4)], 4);
+  const rb = boxOf([...rT, ...rL.filter((_, i) => i % 5 !== 4)], 4);
+  let hk = -1;
+  let hi = 0;
+  let hj = 0;
+  // 짝 종류 k: 0 자료-자료, 1 자료-큰 가지, 2 자료-이어지는 줄기, 3 큰 가지-자료, 4 큰 가지-큰 가지
+  const pair = (k: number, i: number, j: number, dx: number, dy: number): boolean => {
+    if (k === 0) return near(cT[i], cT[i + 1], cT[i + 2], cT[i + 3], rT[j] + dx, rT[j + 1] + dy, rT[j + 2] + dx, rT[j + 3] + dy, TWIG_GAP);
+    if (k === 1) return near(cT[i], cT[i + 1], cT[i + 2], cT[i + 3], rL[j] + dx, rL[j + 1] + dy, rL[j + 2] + dx, rL[j + 3] + dy, 9 + rL[j + 4] / 2);
+    if (k === 2) return near(cT[i], cT[i + 1], cT[i + 2], cT[i + 3], 0, 0, dx, dy, 5 + leadW / 2);
+    if (k === 3) return near(cL[i], cL[i + 1], cL[i + 2], cL[i + 3], rT[j] + dx, rT[j + 1] + dy, rT[j + 2] + dx, rT[j + 3] + dy, 9 + cL[i + 4] / 2);
+    return near(cL[i], cL[i + 1], cL[i + 2], cL[i + 3], rL[j] + dx, rL[j + 1] + dy, rL[j + 2] + dx, rL[j + 3] + dy, (cL[i + 4] + rL[j + 4]) / 2 + 4);
+  };
+  const hit = (k: number, i: number, j: number) => {
+    hk = k;
+    hi = i;
+    hj = j;
+    return true;
+  };
+  return (dx: number, dy: number): boolean => {
+    if (hk >= 0 && pair(hk, hi, hj, dx, dy)) return true;
+    // 이어지는 줄기는 밀수록 길어지므로 상자 검사와 따로 본다
+    if (leadW > 0) for (let i = 0; i < cT.length; i += 4) if (pair(2, i, 0, dx, dy)) return hit(2, i, 0);
+    if (cb[0] - PAD > rb[2] + dx || cb[2] + PAD < rb[0] + dx || cb[1] - PAD > rb[3] + dy || cb[3] + PAD < rb[1] + dy) return false;
+    // 상대 쪽 둘레 상자에 닿을 수 있는 선분만 골라 짝을 맞춘다
+    const out = (x0: number, y0: number, x1: number, y1: number, b: number[], ox: number, oy: number) =>
+      Math.min(x0, x1) - PAD > b[2] + ox || Math.max(x0, x1) + PAD < b[0] + ox || Math.min(y0, y1) - PAD > b[3] + oy || Math.max(y0, y1) + PAD < b[1] + oy;
+    const iT: number[] = [];
+    const iL: number[] = [];
+    const jT: number[] = [];
+    const jL: number[] = [];
+    for (let i = 0; i < cT.length; i += 4) if (!out(cT[i], cT[i + 1], cT[i + 2], cT[i + 3], rb, dx, dy)) iT.push(i);
+    for (let i = 0; i < cL.length; i += 5) if (!out(cL[i], cL[i + 1], cL[i + 2], cL[i + 3], rb, dx, dy)) iL.push(i);
+    for (let j = 0; j < rT.length; j += 4) if (!out(rT[j] + dx, rT[j + 1] + dy, rT[j + 2] + dx, rT[j + 3] + dy, cb, 0, 0)) jT.push(j);
+    for (let j = 0; j < rL.length; j += 5) if (!out(rL[j] + dx, rL[j + 1] + dy, rL[j + 2] + dx, rL[j + 3] + dy, cb, 0, 0)) jL.push(j);
+    for (const i of iT) {
+      for (const j of jT) if (pair(0, i, j, dx, dy)) return hit(0, i, j);
+      for (const j of jL) if (pair(1, i, j, dx, dy)) return hit(1, i, j);
+    }
+    for (const i of iL) {
+      for (const j of jT) if (pair(3, i, j, dx, dy)) return hit(3, i, j);
+      for (const j of jL) if (pair(4, i, j, dx, dy)) return hit(4, i, j);
+    }
+    return false;
+  };
 }
 
 interface Plan {
@@ -396,7 +442,8 @@ function buildLimb(node: LimbSpec, h0: number, lo: number, hi: number): Shape {
     // 갈림 사이 최소 간격: 너무 붙으면 작은 가지에서 자료 가지가 한 점에서 뻗는 빗자루처럼 보인다
     let ell = node.depth === 0 ? MIN_FORK_TRUNK : p.c.kind === "limb" ? MIN_FORK_LIMB : MIN_FORK_TWIG;
     // 위쪽 전체를 이어지는 방향으로 밀어 올려 옆 가지와 닿지 않는 가장 가까운 자리
-    for (; ell < PUSH_MAX; ell += PUSH_STEP) if (!collide(cT, cL, rT, rL, ell * vx, ell * vy, p.c.kind === "limb" ? w : -1, ell * vx, ell * vy)) break;
+    const collides = collider(cT, cL, rT, rL, p.c.kind === "limb" ? w : -1);
+    for (; ell < PUSH_MAX; ell += PUSH_STEP) if (!collides(ell * vx, ell * vy)) break;
     translate(rest, ell * vx, ell * vy);
     rest.lim.push({ x1: 0, y1: 0, x2: ell * vx, y2: ell * vy, w, owner: node, k });
     rest.tw.push(...child.tw);

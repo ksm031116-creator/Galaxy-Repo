@@ -213,6 +213,15 @@ describe("layoutTree: 골라 들어간 카테고리 하나를 크게 본 가지"
     expect(one.nodeCount).toBe(1);
   });
 
+  it("긴 자료 가지가 많은 나무(곁가지 2개·자료 80개·변경 6~40개)도 1초 안에 배치한다", () => {
+    // 고치기 전에는 3.4초 걸려 화면이 멈췄다(밀어 올릴 때마다 모든 선분 짝을 다시 검사)
+    const t = createDemoTree(80, { tops: 1, boughs: 2, levels: 2, commits: [6, 40] });
+    layoutTree(t);
+    const t0 = performance.now();
+    layoutTree(t);
+    expect(performance.now() - t0).toBeLessThan(1000);
+  });
+
   it("lays out the 80-document demo quickly", () => {
     const t0 = performance.now();
     const l = layoutTree(createDemoTree(80, { tops: 1, boughs: 11, levels: 3 }));
