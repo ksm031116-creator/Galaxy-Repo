@@ -1,4 +1,5 @@
 """Yggdrasil 첫 화면의 카테고리별 자료 수·변경 수 (`GET /api/yggdrasil/overview`, PostgreSQL + 진짜 앱)."""
+import psycopg
 from fastapi.testclient import TestClient
 
 from app.adapters.inbound.http.app import create_app
@@ -12,6 +13,11 @@ KEYS = {"id", "parent_id", "name", "color_index", "documents", "commits"}
 def _category(ygg, name, parent=None, depth=1):
     return ygg.q("INSERT INTO categories (parent_id, name, depth, created_by_kind, color_index) "
                  "VALUES (%s, %s, %s, 'user', 3) RETURNING id", parent, name, depth)[0][0]
+
+
+def _move(ygg, category_id, doc_ids):
+    with psycopg.connect(ygg.url) as c:
+        c.execute("UPDATE documents SET category_id = %s WHERE id = ANY(%s)", (category_id, doc_ids))
 
 
 def _log_count(client, category_id):
@@ -39,9 +45,9 @@ def test_overview_counts_three_levels_and_matches_the_log(ygg):
     mid = _category(ygg, "생성형 AI", top, 2)
     leaf = _category(ygg, "기말 과제", mid, 3)
     empty = _category(ygg, "빈 칸", top, 2)
-    ygg.q("UPDATE documents SET category_id = %s WHERE id = ANY(%s)", leaf, [a, gone])
-    ygg.q("UPDATE documents SET category_id = %s WHERE id = %s", mid, b)
-    ygg.q("UPDATE documents SET category_id = %s WHERE id = %s", top, c)
+    _move(ygg, leaf, [a, gone])
+    _move(ygg, mid, [b])
+    _move(ygg, top, [c])
     assert ygg.client.delete(f"/api/documents/{gone}", headers=POST).status_code == 204
 
     r = ygg.client.get("/api/yggdrasil/overview", headers=GET)

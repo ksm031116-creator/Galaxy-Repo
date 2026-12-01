@@ -39,6 +39,11 @@ class PgYggdrasilRepository:
             out[cid] = {"id": cid, "name": row["name"], "color_index": row["color_index"] or 0, "path": path}
         return out
 
+    def live_categories(self) -> list[dict]:
+        """지워지지 않은 카테고리(id 순): id, parent_id, name, color_index."""
+        return self._q("SELECT id, parent_id, name, COALESCE(color_index, 0) AS color_index FROM categories "
+                       "WHERE deleted_at IS NULL ORDER BY id").fetchall()
+
     def live_documents(self, *, document_id: int | None = None, category_ids: list[int] | None = None,
                        limit: int | None = None, order: str = "recent") -> tuple[list[dict], int]:
         """(고른 자료들, 조건에 맞는 전체 수). 휴지통의 자료는 없다. 본문 글 대신 `body_hash` 를 담는다.

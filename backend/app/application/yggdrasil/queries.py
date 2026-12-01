@@ -1,4 +1,4 @@
-"""Yggdrasil Diff 읽기: 나무, 변경 목록, 차이, 저장 공간 (FR100~FR102, FR106).
+"""Yggdrasil Diff 읽기: 첫 화면 카테고리 수, 나무, 변경 목록, 차이, 저장 공간 (FR100~FR102, FR106).
 
 목록과 나무는 본문 글을 꺼내지 않는다(본문 지문으로 번호를 만들고, 줄 수는 저장해 둔 것을 읽는다). 본문 글은 차이
 보기 한 건의 두 본문과, 아직 세지 않은 줄 수를 셀 때만 꺼낸다(`line_stats`).
@@ -150,6 +150,31 @@ class YggdrasilQueries:
         body = body_diff(old_text, new_text, first=before is None)
         return {"document_id": document_id, "from": public(before) if before else None, "to": public(target),
                 "fields": fields, "body": body}
+
+    def overview(self) -> dict:
+        """첫 화면: 지워지지 않은 모든 카테고리(id 순)와, 그 카테고리·아래 카테고리에 든 자료 수와 변경 수의 합.
+
+        변경 수는 나무·목록과 같은 `commits_of`(본문 지문만으로 만든 변경)의 개수다. 본문도 줄 수도 읽지 않는다.
+        자료는 자기 카테고리에서 살아 있는 위 카테고리를 따라 올라가며 더한다(지운 카테고리에서 끊긴다:
+        `category_tree.descendants` 가 지운 카테고리 아래로 내려가지 않는 것과 같다).
+        """
+        with self._uow() as uow:
+            cats = uow.yggdrasil.live_categories()
+            docs, _ = uow.yggdrasil.live_documents()
+            histories = commits_of(uow, docs)
+        parent = {c["id"]: c["parent_id"] for c in cats}
+        counts = {c["id"]: [0, 0] for c in cats}
+        for doc in docs:
+            cid, seen = doc["category_id"], set()
+            while cid in parent and cid not in seen:
+                seen.add(cid)
+                counts[cid][0] += 1
+                counts[cid][1] += len(histories[doc["id"]])
+                cid = parent[cid]
+        return {"generated_at": iso(self._clock()),
+                "categories": [{"id": c["id"], "parent_id": c["parent_id"], "name": c["name"],
+                                "color_index": c["color_index"], "documents": counts[c["id"]][0],
+                                "commits": counts[c["id"]][1]} for c in sorted(cats, key=lambda c: c["id"])]}
 
     def storage(self) -> dict:
         with self._uow() as uow:

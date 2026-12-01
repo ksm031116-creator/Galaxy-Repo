@@ -1,4 +1,4 @@
-"""Yggdrasil Diff API (API_CONTRACT "Yggdrasil Diff"): 나무, 변경 목록, 차이, 저장 공간, 새 버전 올리기, 시점별 원본."""
+"""Yggdrasil Diff API (API_CONTRACT "Yggdrasil Diff"): 첫 화면 카테고리 수, 나무, 변경 목록, 차이, 저장 공간, 새 버전 올리기, 시점별 원본."""
 from fastapi import APIRouter, File, Form, Query, UploadFile
 from fastapi.responses import FileResponse
 
@@ -12,6 +12,10 @@ def build_router(container) -> APIRouter:
     queries = container.get("yggdrasil_queries")
     revisions = container.get("revision_service")
     actor_of = container.get("current_actor")
+
+    @router.get("/api/yggdrasil/overview")
+    def overview():
+        return queries.overview()
 
     @router.get("/api/yggdrasil/tree")
     def tree(limit_per_document: int | None = None, max_documents: int | None = None, category_id: int | None = None):
