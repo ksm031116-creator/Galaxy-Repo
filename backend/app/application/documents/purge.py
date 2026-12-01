@@ -4,6 +4,7 @@ from collections.abc import Callable
 
 from app.application.audit.writer import SYSTEM_ACTOR, record
 from app.application.ports.ingest import BlobStore
+from app.application.ports.objects import KIND_GC_OBJECTS
 
 log = logging.getLogger("ingest")
 
@@ -27,4 +28,7 @@ class PurgeService:
                 except OSError:
                     log.exception("could not delete original %s", doc["content_hash"])
             purged += 1
+        if purged:
+            with self._uow() as uow:
+                uow.jobs.enqueue(KIND_GC_OBJECTS, "ingest", {})  # 안 쓰는 객체 정리(FR108)
         return purged

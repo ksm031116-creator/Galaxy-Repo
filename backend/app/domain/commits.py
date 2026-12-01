@@ -67,7 +67,7 @@ def _states(doc: dict, versions: list[dict]) -> list[dict]:
         snap = versions[k]["snapshot"]
         if isinstance(snap.get("body_markdown"), str):
             body = snap["body_markdown"]
-        if isinstance(snap.get("original"), dict):
+        if "original" in snap:
             original = snap["original"]
         states[k] = {"title": snap.get("title"), "summary": snap.get("summary"),
                      "keywords": list(snap.get("keywords") or []), "category_id": snap.get("category_id"),

@@ -13,6 +13,7 @@ from app.application.documents.views import detail_view, iso, summary_view
 from app.application.errors import AppError
 from app.application.ports.ingest import BlobStore
 from app.application.ports.jobs import KIND_REINDEX
+from app.application.ports.objects import KIND_GC_OBJECTS
 from app.domain import permissions
 from app.domain.trash import purge_at, resolve_restore_category
 
@@ -60,6 +61,7 @@ class TrashService:
                 raise AppError("document.not_found")
             uow.documents.delete_permanently(doc_id)
             record(uow, actor, "document.purged", doc, {"original_name": doc["original_name"]})
+            uow.jobs.enqueue(KIND_GC_OBJECTS, "ingest", {})  # 안 쓰는 객체 정리(FR108)
         if doc["content_hash"]:
             try:
                 self._blobs.delete(doc["content_hash"])
