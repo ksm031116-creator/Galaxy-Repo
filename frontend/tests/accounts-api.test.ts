@@ -22,6 +22,7 @@ describe("http api: accounts, audit and trash follow the contract", () => {
     ["reject", () => httpApi.rejectAccount(2), "POST", "/api/admin/accounts/2/reject"],
     ["restore", () => httpApi.restoreTrash(5), "POST", "/api/trash/5/restore"],
     ["purge", () => httpApi.purgeTrash(5), "DELETE", "/api/trash/5"],
+    ["delete category", () => httpApi.deleteCategory(5), "DELETE", "/api/categories/5"],
   ])("%s uses %s %s with the required header", async (_n, call, method, path) => {
     const fn = stub(new Response(null, { status: 204 }));
     await call();
