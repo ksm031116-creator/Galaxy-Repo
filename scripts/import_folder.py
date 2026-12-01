@@ -244,12 +244,17 @@ class Importer:
                 fields = {**fields, "analyze": "false"}
             if doc_id is None:
                 result, doc_id, code = self._upload_new(file, {**fields, **self._first_fields(entry)}, v.get("name"))
-                if result != "created":
-                    print(f"    ! 첫 버전을 새로 만들지 못함: {result} {code or ''} — 이 사슬은 건너뜁니다")
+                if result == "duplicate" and doc_id is not None and self._is_ours(doc_id, entry, v, file):
+                    outcome = "adopted"  # 지난번에 첫 버전을 올린 직후 끊긴 사슬이다. 그 자료에 이어서 올린다
+                elif result != "created":
+                    print(f"    ! 첫 버전을 새로 만들지 못함: {result} {code or ''} — 이 사슬은 건너뜁니다 ({title})")
                     self._save(key, {"done": result in ("duplicate", "in_trash"), "result": f"first:{result}",
                                      "document_id": doc_id, "error_code": code})
                     return self._count("사슬 건너뜀")
-                outcome = "created"
+                else:
+                    outcome = "created"
+                # 변환을 기다리는 동안 끊겨도 이어받을 수 있게, 자료 번호를 바로 적어 둔다
+                self._save(key, {"done": False, "document_id": doc_id, "steps": steps})
             else:
                 outcome = self._revise(doc_id, file, fields, v.get("name"))
             state = self._wait(doc_id)
@@ -264,6 +269,17 @@ class Importer:
             outcomes = "".join("+" if s["outcome"] in ("created", "revised") else "=" if s["outcome"] in ("same", "dup-other") else "!" for s in steps)
             print(f"  사슬 {title}  [{outcomes}] -> 자료 {doc_id}", flush=True)
         self.existing.add((last_name, last_file.stat().st_size))
+
+    def _is_ours(self, doc_id: int, entry: dict, version: dict, file: Path) -> bool:
+        """내용이 같다고 온 자료가 이 사슬이 만든 것인지: 제목이 같거나, 원본 이름과 분류 뿌리가 같으면 그렇다고 본다."""
+        status, doc = self.server.get(f"/api/documents/{doc_id}")
+        if status != 200 or not isinstance(doc, dict):
+            return False
+        if entry.get("doc_title") and doc.get("title") == entry["doc_title"][:120]:
+            return True
+        root = " > ".join(p.get("name", "") for p in (doc.get("category_root") or {}).get("path", []))
+        return bool(entry.get("category_root")) and root == entry["category_root"] \
+            and doc.get("original_name") == (version.get("name") or file.name)
 
     def _revise(self, doc_id: int, file: Path, fields: dict[str, str], name: str | None = None) -> str:
         for _ in range(600):
