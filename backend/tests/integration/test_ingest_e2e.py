@@ -108,7 +108,7 @@ def test_hwpx_pdf_docx_through_the_whole_path(system):
 
 def test_unsupported_and_failed_conversion_stay_findable_by_name(system):
     s = system
-    html = upload(s, "page.html", b"<html><script>alert(1)</script></html>")["document"]["id"]
+    html = upload(s, "page.svg", b"<svg><script>alert(1)</script></svg>")["document"]["id"]
     fake_hwp = upload(s, "옛문서.hwp", b"\xd0\xcf\x11\xe0" + b"\0" * 600)["document"]["id"]
     s.run_ingest()
     for doc_id, code in ((html, "convert.unsupported"), (fake_hwp, "convert.hwp_failed")):
@@ -175,7 +175,7 @@ def test_original_download_is_safe(system):
 
 def test_retry_and_reanalyze_and_missing(system):
     s = system
-    doc_id = upload(s, "x.html", b"<html></html>")["document"]["id"]
+    doc_id = upload(s, "x.svg", b"<svg></svg>")["document"]["id"]
     s.run_ingest()
     assert s.client.get(f"/api/documents/{doc_id}").json()["status"] == "convert_failed"
     r = s.client.post(f"/api/documents/{doc_id}/retry", headers=HEADERS)

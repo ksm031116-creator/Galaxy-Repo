@@ -117,7 +117,7 @@ def test_timeout_kills_child(tmp_path):
     slow = SubprocessRunner()
 
     class Slow(SubprocessConverter):
-        def _child(self, fmt, path):  # 자식 대신 오래 걸리는 프로그램을 돌려 시간 제한을 확인한다
+        def _child(self, fmt, path, file_name=""):  # 자식 대신 오래 걸리는 프로그램을 돌려 시간 제한을 확인한다
             res = self._runner.run([sys.executable, "-c", "import time; time.sleep(30)"], timeout=1)
             assert res.timed_out
             raise ConversionError("convert.timeout")
