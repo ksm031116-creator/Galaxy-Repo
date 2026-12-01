@@ -76,7 +76,8 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
     else p.delete("category");
     setParams(p); // 들어가기·나오기는 기록에 쌓아 뒤로 가기로 돌아올 수 있게 한다
   };
-  const layout = useMemo(() => (tree.data ? layoutTree(tree.data) : null), [tree.data]);
+  // 첫 화면은 변경 나무를 그리지 않으므로 무거운 배치(layoutTree)를 하지 않는다
+  const layout = useMemo(() => (tree.data && !atTop ? layoutTree(tree.data) : null), [tree.data, atTop]);
   // 확대 화면의 가지 색: 첫 화면에서 그 가지(고른 카테고리의 맨 위 조상)가 받은 얼음빛 색
   const tint = useMemo(() => {
     const idx = topColorIndex(categoryList.data?.items ?? [], categoryId);
@@ -137,21 +138,25 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
   );
   const pick = (c: Commit) => select(c.document_id, c.id);
 
+  // 자료의 가장 최근 변경: 나무 자료에서 바로 찾는다(변경은 오래된 것부터)
   const headOf = useCallback(
     (id: number): string | null => {
-      const b = layout?.branches.find((x) => x.documentId === id);
-      return b && b.nodes.length ? b.nodes[b.nodes.length - 1].commit.id : null;
+      for (const b of tree.data?.branches ?? []) {
+        const d = b.documents.find((x) => x.document.id === id);
+        if (d) return d.commits.length ? d.commits[d.commits.length - 1].id : null;
+      }
+      return null;
     },
-    [layout],
+    [tree.data],
   );
 
   // ?doc= 만 있으면 그 자료의 가장 최근 변경을 고른다
   useEffect(() => {
-    if (docId !== null && !commitId && layout) {
+    if (docId !== null && !commitId && tree.data) {
       const head = headOf(docId);
       if (head) select(docId, head);
     }
-  }, [docId, commitId, layout, headOf, select]);
+  }, [docId, commitId, tree.data, headOf, select]);
 
   const onRestored = async () => {
     setRefresh((n) => n + 1);
@@ -187,7 +192,7 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
         <p className="text-sm text-t3">{t("yggdrasil.subtitle")}</p>
         {demo && (
           <span data-testid="ygg-demo" className="ml-auto rounded-[var(--radius-xs)] bg-bg3 px-2 py-0.5 font-mono text-xs text-t2">
-            {t("yggdrasil.demo", { documents: demo, commits: layout?.nodeCount ?? 0 })} · {fps === null ? "—" : `${fps} fps`}
+            {t("yggdrasil.demo", { documents: demo, commits: tree.data?.branches.reduce((n, b) => n + b.documents.reduce((m, d) => m + d.commits.length, 0), 0) ?? 0 })} · {fps === null ? "—" : `${fps} fps`}
           </span>
         )}
       </header>
