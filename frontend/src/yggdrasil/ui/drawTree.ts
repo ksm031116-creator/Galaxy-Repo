@@ -286,10 +286,11 @@ export function drawStatic(g: Ctx, L: BranchLayout, view: View, w: number, h: nu
   big.forEach((s) => halo(g, s, 8, col(0.09)));
   big.forEach((s) => halo(g, s, 3, col(0.2)));
 
-  // 자료 잔가지: 선택이 있으면 나머지는 40%. 보이지 않는 오래된 변경이 있으면 밑동 쪽을 흐리게
-  const dimmed = state.selectedDoc !== null;
+  // 자료 잔가지: 고른 자료가 이 화면에 있으면 나머지는 40%. 보이지 않는 오래된 변경이 있으면 밑동 쪽을 흐리게
+  const selectedDoc = state.selectedDoc !== null && L.branches.some((b) => b.documentId === state.selectedDoc) ? state.selectedDoc : null;
+  const dimmed = selectedDoc !== null;
   for (const br of L.branches) {
-    const sel = br.documentId === state.selectedDoc;
+    const sel = br.documentId === selectedDoc;
     const alpha = dimmed && !sel ? 0.4 : 1;
     const lw = minW(sel ? 2.2 : br.small ? 1.1 : 1.3, sel ? 1.6 : 0.9);
     const cut = br.faded && br.nodes.length ? Math.max(0, br.nodes[0].s - (br.nodes[1] ? br.nodes[1].s - br.nodes[0].s : 8) * 0.6) : 0;
@@ -344,10 +345,10 @@ export function drawStatic(g: Ctx, L: BranchLayout, view: View, w: number, h: nu
 
   // 마디. 마지막 단계에 자료가 적으면 화면에서 반지름 4px 이상(빛 무늬의 점은 무늬 지름의 9/64)
   const minR = L.final && L.branches.length <= 12 ? 4 : 0;
-  if (k < CRISP_BELOW) drawCrispNodes(g, L.branches, k, state.selectedDoc, minR);
+  if (k < CRISP_BELOW) drawCrispNodes(g, L.branches, k, selectedDoc, minR);
   else
     for (const br of L.branches) {
-      g.globalAlpha = dimmed && br.documentId !== state.selectedDoc ? 0.4 : 1;
+      g.globalAlpha = dimmed && br.documentId !== selectedDoc ? 0.4 : 1;
       for (const n of br.nodes) {
         const st = nodeStyle(n.commit);
         const img = sprite(st.kind);

@@ -1,12 +1,12 @@
 // 가지 화면의 배치: 누른 가지가 그대로 확대된 모습. 겹치지 않고 처지지 않으며, 방향이 앞 화면에서 이어진다.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { YggOverviewCategory, YggTree } from "../../src/shared/api/types";
 import { branchScene, sceneQuery, type BranchScene } from "../../src/yggdrasil/core/branchScene";
 import { hash01, layoutBranch, SMALL_STEP, type BranchLayout, type Pt } from "../../src/yggdrasil/core/layout";
 import { createDemoMethods } from "../../src/yggdrasil/core/demo";
 import { topAngles } from "../../src/yggdrasil/core/overviewTree";
 import { fitBox, toScreen, toWorld, zoomAt } from "../../src/yggdrasil/core/view";
-import { LABEL_MIN_PX, screenLabels } from "../../src/yggdrasil/ui/drawTree";
+import { drawStatic, LABEL_MIN_PX, screenLabels } from "../../src/yggdrasil/ui/drawTree";
 import { doc } from "./helpers";
 
 type KidSpec = { docs: number; commits?: [number, number]; sub?: number };
@@ -205,6 +205,38 @@ describe("layoutBranch: 마지막 단계(곁가지 없이 큰 마디)", () => {
       expect(b.faded).toBe(b.nodes[0].commit.seq > 1);
     }
     expect(ms).toBeLessThan(2000);
+  });
+});
+
+describe("선택한 자료가 이 화면에 없을 때", () => {
+  // 버그: dimmed = selectedDoc !== null 이라, ?doc= 의 자료가 이 화면의 배치에 없어도 모든 잔가지가 40% 로 흐려졌다
+  const alphas = (L: BranchLayout, selectedDoc: number | null) => {
+    const seen: number[] = [];
+    const rec: Record<string, unknown> = {};
+    const g = new Proxy(rec, {
+      get: (t, p) => (p in t ? t[p as string] : p === "createRadialGradient" || p === "createLinearGradient" ? () => ({ addColorStop() {} }) : p === "measureText" ? () => ({ width: 10 }) : () => {}),
+      set: (t, p, v) => {
+        if (p === "globalAlpha") seen.push(v as number);
+        if (p === "strokeStyle" && typeof v === "string") {
+          const m = /rgba\(\d+,\d+,\d+,([\d.]+)\)/.exec(v);
+          if (m) seen.push(Number(m[1]));
+        }
+        t[p as string] = v;
+        return true;
+      },
+    }) as unknown as CanvasRenderingContext2D;
+    for (const k of [0.3, 1]) drawStatic(g, L, { k, tx: 400, ty: 500 }, 800, 600, 1, { selectedDoc, selectedCommit: null, tint: [120, 200, 160], hotCategory: null, font: "sans-serif" });
+    return seen;
+  };
+  it("고른 자료가 배치에 없으면 잔가지·마디를 흐리게 하지 않는다", () => {
+    const spy = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null); // 마디 무늬 그림은 없어도 된다
+    const { scene, tree } = world([], 5);
+    const L = layoutBranch(scene, tree);
+    const dim = (v: number[]) => v.some((a) => Math.abs(a - 0.4) < 1e-9 || Math.abs(a - 0.82 * 0.4) < 1e-6);
+    expect(dim(alphas(L, L.branches[0].documentId))).toBe(true); // 있으면 나머지는 흐리게
+    expect(dim(alphas(L, 999_999))).toBe(false);
+    expect(dim(alphas(L, null))).toBe(false);
+    spy.mockRestore();
   });
 });
 

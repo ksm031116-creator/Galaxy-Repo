@@ -141,6 +141,15 @@ describe("Yggdrasil page tree filter", () => {
     expect(ids()).toContain(busy.id);
   });
 
+  // 버그: ?doc= 의 자료가 가지 화면의 나무 자료에 없으면(구슬 곁가지 아래) 가장 최근 변경을 고르지 못했다
+  it("?doc= 의 자료가 이 화면에 그려지지 않아도 그 자료의 가장 최근 변경을 고른다", async () => {
+    const { api, study, busy } = await seed();
+    const head = (await api.getYggLog({ document_id: busy.id, limit: 1 })).items[0];
+    renderApp(api, `/yggdrasil?category=${study.id}&doc=${busy.id}`);
+    expect(await screen.findByTestId("ygg-diffpanel")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId("ygg-canvas")).toHaveAttribute("data-selected-commit", head.id));
+  });
+
   // 첫 화면(카테고리 나무)에는 자료를 그리지 않아 이 안내가 없다. 카테고리 안에서 자료가 잘릴 때 보인다
   it("explains a cut tree: the N with the most changes, and that a category shows the rest", async () => {
     const { api, study } = await seed();
