@@ -92,6 +92,8 @@
 
 - `result`: `created` | `duplicate` | `in_trash` | `rejected`
 - `duplicate`와 `in_trash`는 `document`에 이미 있는 자료를 담는다. `rejected`는 `error_code`에 `upload.too_large` | `upload.empty`를 담고 `document`는 `null`이다.
+- 받는 형식: PDF, HWP(HWPX 포함), Word(.docx), 발표 자료(.pptx), 엑셀(.xlsx), Markdown, 텍스트, 코드·설정 파일, 실행 기록(.log). 파일 하나는 200MB까지(넘으면 413 `upload.too_large`, 파일마다 `rejected`).
+- `.pptx`·`.xlsx`는 글이 든 XML만 읽어 Markdown으로 바꾼다(슬라이드마다 `## 슬라이드 N: 제목`, 시트마다 `## 시트 이름`과 표, 시트당 200행×30열까지). 암호 건 파일은 `convert.encrypted`, 깨진 파일은 `convert.corrupt`.
 - 지원하지 않는 형식도 `created`로 받는다(원본만 보관, 나중에 상태가 `convert_failed` + `convert.unsupported`).
 
 **PATCH 본문** (바꿀 것만 보낸다. `row_version`은 필수)

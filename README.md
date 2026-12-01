@@ -86,6 +86,7 @@ scripts/test.sh frontend          # 화면 시험이 새 파일로도 통과하�
 - `GA_TEST_MODELS_DIR=/models`를 주고 `tests/integration/test_ingest_e2e.py`를 돌리면 진짜 모델로 한 번 확인한다(수동).
 - `WORKER_NAME`(기본 `worker`)은 작업 표의 `locked_by` 이름이다. 켜질 때 이 이름으로 `running`인 작업을 되살린다.
 - HWP 5.x는 kordoc에 맡기고, 실패하면 "변환 실패" + 파일 이름 검색으로 둔다. 직접 만든 HWPX에서만 변환을 확인했다.
+- `.pptx`·`.xlsx`는 새 라이브러리 없이 ZIP 안의 글이 든 XML만 읽어 변환한다(영상이 든 큰 발표 자료도 메모리에 통째로 올리지 않는다). 파일 하나의 올리기 한도는 200MB다.
 - PyMuPDF는 AGPL 라이선스다(개인용 과제에는 문제가 없다). 걸리면 `pypdf`로 바꿀 수 있다.
 
 ## 백업과 복원
