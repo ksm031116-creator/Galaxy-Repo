@@ -126,6 +126,21 @@ describe("Yggdrasil page tree filter", () => {
     void empty;
   });
 
+  // 버그: 가지 화면의 나무 자료에는 X 와 마지막 단계 곁가지에 바로 든 자료만 있어(곁가지가 모두 구슬이면 0개) 자료 고르기 칸이
+  // 비거나 일부만 보였다. 목록은 카테고리 아래 전체의 변경을 보여 줘서 둘이 어긋났다
+  it("가지 화면의 자료 고르기는 불러온 변경 목록에 나온 자료까지 모두 보여 주고, 고른 자료가 그대로 남는다", async () => {
+    const { api, study, busy, direct, side } = await seed();
+    await open(api, `/yggdrasil?category=${study.id}`);
+    const select = screen.getByLabelText(ko.yggdrasil.log.filterDocument);
+    const ids = () => within(select).getAllByRole("option").map((o) => (o as HTMLOptionElement).value).filter(Boolean).map(Number).sort((a, b) => a - b);
+    await waitFor(() => expect(ids()).toEqual([busy.id, direct.id, side.id].sort((a, b) => a - b)));
+    expect(within(select).getByRole("option", { name: "Busy" })).toBeInTheDocument();
+    await userEvent.selectOptions(select, String(busy.id));
+    await waitFor(() => expect(screen.getAllByRole("button", { name: /^[0-9a-f]{7}/ })).toHaveLength(4));
+    expect(select).toHaveValue(String(busy.id));
+    expect(ids()).toContain(busy.id);
+  });
+
   // 첫 화면(카테고리 나무)에는 자료를 그리지 않아 이 안내가 없다. 카테고리 안에서 자료가 잘릴 때 보인다
   it("explains a cut tree: the N with the most changes, and that a category shows the rest", async () => {
     const { api, study } = await seed();
