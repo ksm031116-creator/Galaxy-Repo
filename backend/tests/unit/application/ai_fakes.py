@@ -16,6 +16,7 @@ def doc(id=10, **over) -> AnalysisDocument:
         category_id=None, category_reason=None, title_locked=False, summary_locked=False, category_locked=False,
         status="analyzing", status_detail=None, partial_summary=False, row_version=3, deleted=False,
         markdown="# 사례\n\n커피 회사가 브랜드를 바꾼 이야기", embedding=(0.1, 0.2, 0.3), uploaded_by=7,
+        category_root_id=None,
     )
     base.update(over)
     return AnalysisDocument(**base)
@@ -48,6 +49,8 @@ class MemoryAnalysisStore:
     status_calls: list = field(default_factory=list)
     listed: dict = field(default_factory=dict)  # category_id -> [(id, title)] 나누기 제안에 보여 줄 잠기지 않은 자료
     moved: list = field(default_factory=list)  # (from, to, [ids]) 나누기로 옮긴 기록
+    doc_roots: dict = field(default_factory=dict)  # category_id -> {자료 번호: 뿌리 번호} 잠기지 않은 자료
+    roots_used: set = field(default_factory=set)  # 어떤 자료의 뿌리인 카테고리 번호
 
     def load_document(self, document_id, for_update=False):
         if for_update and self.on_lock:
@@ -106,6 +109,12 @@ class MemoryAnalysisStore:
         moved = self.members.pop(from_id, [])
         self.members.setdefault(to_id, []).extend(moved)
         return moved
+
+    def document_roots_in(self, category_id):
+        return dict(self.doc_roots.get(category_id, {}))
+
+    def category_roots_in_use(self):
+        return set(self.roots_used)
 
     def count_locked_documents(self, category_id):
         return len(self.locked_docs.get(category_id, []))

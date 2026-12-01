@@ -15,7 +15,7 @@ reindex(meta) 넣기, 마지막 상태(final_status). row_version은 쓰기마�
 """
 import secrets
 from collections.abc import Callable, Mapping
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import datetime
 
 from app.application.analyze import prompts
@@ -31,20 +31,20 @@ from app.application.analyze.ai_lane import (
     load_context,
     record_usage,
 )
+from app.application.categories.ensure_path import category_center_of as _center, ensure_category_path
 from app.application.ports.ai_jobs import PRIORITY_REINDEX
 from app.application.ports.ai_runner import ANALYZE, AiBadOutput, AiCallError, AiCallRequest, AiRunner
 from app.application.ports.analysis_store import AnalysisDocument, AuditEntry, CategoryInfo
 from app.domain import quota as quota_rules
 from app.domain.ai_output import InvalidAiOutput, reason_copies_document, validate_analysis
-from app.domain.category_path import child_center, clamp_max_depth, resolve_path
+from app.domain.category_path import clamp_max_depth
+from app.domain.category_root import enforce_root, subtree_ids
 from app.domain.document_status import DocumentStatus, final_status
-from app.domain.galaxy_layout import category_center, star_position
+from app.domain.galaxy_layout import star_position
 from app.domain.versions import snapshot_of
 
 MAX_INPUT_CHARS = 20_000
 MAX_DEPTH_KEY = "category_max_depth"  # app_settings. 없으면 4단계(FR12)
-COLOR_COUNT = 10  # 화면 팔레트가 10색이다(color_index % 10). 0부터 센다
-SLOT_RETRIES = 5
 REVIEW_COUNTER_KEY = "docs_since_review"
 
 
@@ -54,12 +54,22 @@ def _convert_failed(d: AnalysisDocument, payload=None) -> bool:
     return d.markdown is None or (d.status_detail or "").startswith("convert.")
 
 
-def _center(c: CategoryInfo | None):
-    if c is None:
-        return category_center(0)
-    if c.center is not None:
-        return c.center
-    return category_center(c.slot_index or 0)
+@dataclass(frozen=True)
+class RootScope:
+    """자료의 분류 뿌리(FR116): 번호, 맨 위부터의 이름, 뿌리와 그 아래 카테고리 번호."""
+    id: int
+    path: tuple[str, ...]
+    subtree: frozenset[int]
+
+
+def root_scope(d: AnalysisDocument, categories) -> RootScope | None:
+    """뿌리가 있고 그 카테고리가 살아 있으면(지워졌거나 합쳐졌으면 목록에 없다) 범위, 아니면 None."""
+    root_id = d.category_root_id
+    live = {c.id: c for c in categories}
+    if root_id is None or root_id not in live or live[root_id].is_uncategorized:
+        return None
+    path = prompts.category_paths(categories)[root_id]
+    return RootScope(root_id, tuple(path), frozenset(subtree_ids(root_id, [(c.id, c.parent_id) for c in categories])))
 
 
 def _name_key(name: str) -> str:
@@ -114,7 +124,8 @@ class AnalyzeDocument:
             max_depth = clamp_max_depth(store.get_setting(MAX_DEPTH_KEY))
             language = prompts.language_name(store.get_setting(LANGUAGE_KEY, "ko"))
 
-        request, truncated = self._request(d, categories, language, max_depth, per_request)
+        scope = root_scope(d, categories)
+        request, truncated = self._request(d, categories, language, max_depth, per_request, scope)
         try:
             result = self._ai.run(request)
         except AiCallError as err:
@@ -128,25 +139,38 @@ class AnalyzeDocument:
             analysis = validate_analysis(result.data, {c.id: c.name for c in categories}, uncategorized, max_depth)
         except InvalidAiOutput as exc:
             return self._fail(ctx, d, AiBadOutput(str(exc)))
+        if scope is not None:  # 뿌리 안에 두는 것은 모델의 말이 아니라 서버가 강제한다(FR116)
+            analysis = self._keep_in_root(analysis, scope, max_depth)
         if reason_copies_document(analysis.reason, d.markdown):  # 문서 안의 글을 옮겨 적은 이유는 쓰지 않는다
             analysis = replace(analysis, reason="")
         return self._write(ctx, analysis, truncated, uncategorized, max_depth)
 
     # --- 보내기 ---
 
+    @staticmethod
+    def _keep_in_root(analysis, scope: RootScope, max_depth: int):
+        choice = enforce_root(analysis.category_id, analysis.new_path, root_id=scope.id, root_path=scope.path,
+                              subtree=scope.subtree, max_depth=max_depth)
+        description = analysis.new_category[1] if analysis.new_category else ""
+        new_category = (choice.new_path[-1], description) if choice.new_path else None
+        return replace(analysis, category_id=choice.category_id, new_path=choice.new_path, new_category=new_category)
+
     def _request(self, d: AnalysisDocument, categories, language: str, max_depth: int,
-                 per_request: int | None) -> tuple[AiCallRequest, bool]:
+                 per_request: int | None, scope: RootScope | None = None) -> tuple[AiCallRequest, bool]:
         """(요청, 일부만 보냈는가). 팀원은 요청 한 번의 예상 크기가 한도를 넘으면 본문을 잘라 맞춘다(AI04)."""
         token = self._marker()
         full = d.markdown or ""
         text = full[:MAX_INPUT_CHARS]
-        system = prompts.analyze_system_prompt(language, max_depth, token)
+        root_path = scope.path if scope is not None else None
+        system = prompts.analyze_system_prompt(language, max_depth, token, root_path)
         headings = prompts.headings(d.markdown)
+        offered = [c for c in categories if c.id in scope.subtree] if scope is not None else categories
 
         def build(body: str, cut: bool) -> AiCallRequest:
             return AiCallRequest(
                 purpose=ANALYZE, system_prompt=system,
-                input_text=prompts.analyze_input(d.original_name, d.kind, body, cut, headings, categories, token),
+                input_text=prompts.analyze_input(d.original_name, d.kind, body, cut, headings, offered, token,
+                                                 path_source=categories),
                 schema=prompts.ANALYZE_SCHEMA)
 
         request = build(text, len(full) > len(text))
@@ -269,36 +293,6 @@ class AnalyzeDocument:
 
     def _ensure_path(self, store, analysis, uncategorized: int | None,
                      max_depth: int) -> tuple[int | None, list[tuple[int, str, str, int | None, int]]]:
-        """경로를 위에서부터 따라가며 있는 노드는 다시 쓰고, 없는 노드는 만든다(이름 비교는 대소문자·띄어쓰기 무시).
-
-        새 노드: 부모 아래 깊이, 다음 자리 번호, 부모 중심 가까이의 저장된 중심, 부모의 색(맨 위 조상의 색).
-        """
-        store.lock_categories()
-        categories = {c.id: c for c in store.active_categories()}
-        nodes = [(c.id, c.parent_id, c.name) for c in categories.values()]
-        resolution = resolve_path(analysis.new_path, nodes, [uncategorized] if uncategorized is not None else [])
-        parent_id = resolution.parent_id
-        created: list[tuple[int, str, str, int | None, int]] = []
-        for i, name in enumerate(resolution.to_create):
-            parent = categories.get(parent_id) if parent_id is not None else None
-            depth = (parent.depth if parent else 0) + 1
-            if depth > max_depth:
-                break
-            description = (analysis.new_category[1] if analysis.new_category else "") \
-                if i == len(resolution.to_create) - 1 else ""
-            new_id = None
-            for _ in range(SLOT_RETRIES):
-                slot = store.next_slot_index()
-                if parent is None:
-                    center, color = category_center(slot), (slot - 1) % COLOR_COUNT
-                else:
-                    center, color = child_center(_center(parent), slot, depth), parent.color_index or 0
-                new_id = store.create_category(name, description or None, slot, center, color, parent_id, depth)
-                if new_id is not None:  # None이면 그 자리 번호가 이미 쓰였다
-                    break
-            if new_id is None:
-                raise RuntimeError("category slot allocation kept colliding")
-            created.append((new_id, name, description, parent_id, depth))
-            categories = {c.id: c for c in store.active_categories()}
-            parent_id = new_id
-        return parent_id, created
+        """경로를 위에서부터 따라가며 있는 노드는 다시 쓰고, 없는 노드는 만든다(`ensure_category_path`, 소유자의 분류 뿌리와 같은 코드)."""
+        description = analysis.new_category[1] if analysis.new_category else ""
+        return ensure_category_path(store, analysis.new_path, uncategorized, max_depth, description)

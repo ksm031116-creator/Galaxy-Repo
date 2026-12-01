@@ -65,15 +65,18 @@
   "row_version": 4,
   "has_original": true,
   "converter": "pymupdf",
-  "quality_note": null
+  "quality_note": null,
+  "category_root": null
 }
 ```
+
+- `category_root`: 소유자가 정한 분류 뿌리 `{ "id": 7, "name": "텍스트 처리", "path": [ { "id": 6, "name": "학습" }, { "id": 7, "name": "텍스트 처리" } ] }`. 정하지 않았거나 그 카테고리가 지워졌으면(합쳐졌어도) `null`이다. 목록(DocumentSummary)에는 없다.
 
 ## 자료
 
 | 요청 | 설명 | 응답 |
 |---|---|---|
-| `POST /api/documents/files` | 파일 여러 개 올리기. 폼 필드 이름은 `files`. 선택 폼 항목 `authored_at`, `note`, `analyze`(아래 "가져온 이력", 소유자만) | 200 `{ "items": [UploadResult] }` (파일마다 결과가 따로 온다) / 400 `request.invalid` / 403 `auth.forbidden` |
+| `POST /api/documents/files` | 파일 여러 개 올리기. 폼 필드 이름은 `files`. 선택 폼 항목 `authored_at`, `note`, `analyze`(아래 "가져온 이력"), `category_root`, `title`(아래 "분류 뿌리와 제목"). 모두 소유자만 | 200 `{ "items": [UploadResult] }` (파일마다 결과가 따로 온다) / 400 `request.invalid` / 403 `auth.forbidden` |
 | `POST /api/documents/url` | 기사 주소 넣기. `{ "url": "https://..." }` | 201 `{ "document": DocumentSummary }` / 400 `url.invalid`, `url.blocked` |
 | `POST /api/documents/memo` | 메모 넣기. `{ "title": "선택", "text": "내용" }` | 201 `{ "document": DocumentSummary }` / 400 `memo.empty` |
 | `GET /api/documents` | 목록(최근 것부터). 쿼리 `category_id`, `status`, `kind`, `limit`(기본 50, 최대 200), `cursor` | 200 `{ "items": [DocumentSummary], "next_cursor": "..." 또는 null, "total": 132 }` |
@@ -106,12 +109,14 @@
   "keywords": ["a", "b"],
   "category_id": 5,
   "body_markdown": "고친 본문",
-  "locks": { "title": true, "summary": true, "category": true }
+  "locks": { "title": true, "summary": true, "category": true },
+  "category_root": "학습 > 텍스트 처리"
 }
 ```
 
 - 사람이 `title`, `summary`, `category_id`를 고치면 서버가 그 항목의 잠금("직접 수정함")을 자동으로 켠다. `locks`에 `false`를 보내면 잠금을 풀어 다시 AI에 맡긴다.
 - `row_version`이 서버 값과 다르면 409 `document.conflict`이고 `detail.current`에 최신 DocumentDetail을 담는다.
+- `category_root`: 분류 뿌리(아래 "분류 뿌리와 제목")를 바꾼다. 같은 형식의 글이거나 `null`(뿌리를 없앤다). **소유자만**(팀원은 403 `auth.forbidden`), 형식 오류는 400 `request.invalid`. 뿌리를 바꾸는 것만으로는 버전이 생기지 않는다. 뿌리를 정했는데 자료의 지금 카테고리가 뿌리 밖이면(사람이 잠가 둔 자료는 제외) 뿌리로 옮기고, 이 이동은 다른 카테고리 변경처럼 이전 상태를 버전으로 남기지만 카테고리를 잠그지는 않는다. 그 뒤 `POST /api/documents/{id}/reanalyze`를 하면 뿌리 안에서 다시 분류된다.
 
 ## 검색과 AI 답변
 
@@ -441,6 +446,17 @@
 - `files` 요청에 주면 함께 올린 모든 파일에 똑같이 적용한다. 이미 있는 자료(`duplicate`·`in_trash`)에는 표시를 만들지 않는다.
 - 변경 로그(감사 기록)의 시각은 항상 실제 시각이다. `document.created`·`document.revision_uploaded`의 `detail`에 `authored_at`·`note`가 함께 남는다.
 - `analyze=false`로 끝난 자료는 `POST /api/documents/{id}/reanalyze`로 나중에 정리할 수 있다.
+
+**분류 뿌리와 제목 (FR116, FR117)**: `POST /api/documents/files`에만 더하는 선택 폼 항목 둘. **소유자만** 쓴다(팀원은 403 `auth.forbidden`). 빈 값은 주지 않은 것으로 본다. 설계는 `docs/IMPORT.md` 6절.
+
+| 항목 | 뜻 |
+|---|---|
+| `category_root` | 맨 위부터의 이름을 ` > `로 이은 글(예 `학습 > 텍스트 처리`). 이름마다 앞뒤 공백을 자르고 1~30자, 단계 수는 1 이상 `category_max_depth`(기본 4) 이하. 빈 단계나 "미분류"이면 400 `request.invalid`(`detail.field`=`category_root`). 없는 카테고리는 서버가 만든다 |
+| `title` | 자료의 제목. 제어 문자와 앞뒤 공백을 빼고 120자까지. 비거나 넘으면 400 `request.invalid`(`detail.field`=`title`). **한 요청의 파일이 둘 이상이면 400 `request.invalid`**(`detail.field`=`title`) |
+
+- 자료는 올리자마자 뿌리 카테고리에 놓인다(미분류가 아니다. `analyze=false`여도 같다). 카테고리는 잠기지 않으므로 AI 정리는 뿌리 **안에서** 더 아래로 옮길 수 있고, 뿌리 밖으로는 못 옮긴다(서버가 강제한다). 카테고리 자동 재정리도 뿌리를 넘기지 않는다.
+- `title`을 주면 처음부터 그 제목이다(변경 이력에 "제목을 고침"이 생기지 않는다). 잠그지 않으므로 AI 정리가 나중에 바꿀 수 있다.
+- 이미 있는 자료(`duplicate`·`in_trash`)는 아무것도 바꾸지 않는다. 틀린 값은 아무것도 저장하기 전에 거절한다.
 
 **Commit**
 

@@ -11,11 +11,11 @@ from app.adapters.outbound.postgres.snapshot_bodies import SnapshotBodies
 _COLS = (
     "id, kind, original_name, source_url, content_hash, mime, size_bytes, title, summary, keywords, category_id, "
     "category_reason, category_by, title_locked, summary_locked, category_locked, status, status_detail, "
-    "partial_summary, uploaded_by, row_version, deleted_at, purge_after, created_at, updated_at"
+    "partial_summary, uploaded_by, row_version, deleted_at, purge_after, created_at, updated_at, category_root_id"
 )
 _UPDATABLE = {
     "title", "summary", "keywords", "category_id", "category_reason", "category_by", "title_locked", "summary_locked",
-    "category_locked", "status", "status_detail", "partial_summary",
+    "category_locked", "status", "status_detail", "partial_summary", "category_root_id",
 }
 
 
@@ -57,6 +57,15 @@ class PgDocumentRepository:
                 }
         return self._cat_cache[category_id]
 
+    def _category_root(self, root_id: int | None) -> dict | None:
+        """살아 있는(지워지지도 합쳐지지도 않은) 뿌리 카테고리의 {id, name, path}. 아니면 None."""
+        if root_id is None:
+            return None
+        live = self._q("SELECT 1 FROM categories WHERE id = %s AND deleted_at IS NULL AND merged_into_id IS NULL",
+                       (root_id,)).fetchone()
+        cat = self._category(root_id) if live else None
+        return {"id": cat["id"], "name": cat["name"], "path": cat["path"]} if cat else None
+
     def _login(self, account_id: int | None) -> dict | None:
         if account_id is None:
             return None
@@ -67,6 +76,7 @@ class PgDocumentRepository:
         row["category"] = self._category(row["category_id"])
         row["uploader"] = self._login(row["uploaded_by"])
         if with_text:
+            row["category_root"] = self._category_root(row["category_root_id"])
             t = self._q("SELECT markdown, converter, quality_note FROM document_texts WHERE document_id = %s",
                         (row["id"],)).fetchone() or {}
             row["markdown"], row["converter"], row["quality_note"] = (

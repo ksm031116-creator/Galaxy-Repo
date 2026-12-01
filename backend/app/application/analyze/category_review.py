@@ -28,6 +28,7 @@ from app.application.ports.ai_runner import CATEGORY_REVIEW, AiBadOutput, AiCall
 from app.application.ports.analysis_store import AuditEntry
 from app.domain.ai_output import SPLIT_MIN_DOCUMENTS, InvalidAiOutput, validate_review
 from app.domain.category_path import child_center, clamp_max_depth, name_key
+from app.domain.category_root import merge_stays_in_root, stays_in_roots
 from app.domain.galaxy_layout import category_center
 
 
@@ -91,6 +92,9 @@ class ReviewCategories:
             store = uow.analysis_store
             store.lock_categories()
             current = {c.id: c for c in store.active_categories()}
+            # 분류 뿌리(FR116): 뿌리가 있는 자료를 그 뿌리 밖으로 보내는 동작만 건너뛴다. 살아 있는 카테고리만 뿌리로 친다.
+            parents = {cid: c.parent_id for cid, c in current.items()}
+            roots_in_use = store.category_roots_in_use()
             login = store.account_login(ctx.requested_by)
             change_set: int | None = None
 
@@ -108,6 +112,10 @@ class ReviewCategories:
                     for src in action.category_ids:
                         if src not in current:
                             continue
+                        if not merge_stays_in_root(src=src, into=action.into_id,
+                                                   doc_roots=set(store.document_roots_in(src).values()),
+                                                   roots_in_use=roots_in_use, parents=parents):
+                            continue  # 합치면 뿌리가 있는 자료가 뿌리 밖으로 가거나 뿌리가 사라진다
                         cs = change_set_id()
                         moved = store.move_category_documents(src, action.into_id)
                         for doc_id, _title in moved:
@@ -124,7 +132,7 @@ class ReviewCategories:
                             {"into_id": action.into_id, "moved_document_ids": [m[0] for m in moved],
                              "kept_locked": kept, "reason": action.reason}, cs))
                 elif action.type == "split":
-                    self._split(store, ctx, login, action, current, max_depth, change_set_id)
+                    self._split(store, ctx, login, action, current, max_depth, change_set_id, parents)
                 elif action.type == "rename":
                     cid = action.category_ids[0]
                     if cid not in current or current[cid].name == action.new_name:
@@ -137,7 +145,7 @@ class ReviewCategories:
                         "ai", ctx.requested_by, login, login, "category.renamed", "category", cid, action.new_name,
                         {"before": before, "after": action.new_name, "reason": action.reason}, cs))
 
-    def _split(self, store, ctx, login, action, current, max_depth: int, change_set_id) -> None:
+    def _split(self, store, ctx, login, action, current, max_depth: int, change_set_id, parents=None) -> None:
         """한 카테고리를 하위 카테고리로 나눈다. 잠긴 자료는 건드리지 않고, 별은 움직이지 않는다."""
         src = current.get(action.category_ids[0])
         if src is None or src.depth >= max_depth:
@@ -146,8 +154,14 @@ class ReviewCategories:
         children = {name_key(c.name): c for c in current.values() if c.parent_id == src.id}
         moved_all: list[int] = []
         created: list[int] = []
+        roots = store.document_roots_in(src.id)  # 뿌리가 있는 자료 -> 뿌리(FR116)
         for group in action.groups:
             child = children.get(name_key(group.name))
+            # 새 하위 카테고리는 src 바로 아래에 생기므로, 뿌리 안인지는 src 로 가늠한다
+            target = child.id if child is not None else src.id
+            ids = [i for i in group.document_ids if i not in roots or stays_in_roots(target, [roots[i]], parents or {})]
+            if not ids:
+                continue
             if child is None:
                 slot = store.next_slot_index()
                 depth = src.depth + 1
@@ -163,7 +177,7 @@ class ReviewCategories:
                 to_id = new_id
             else:
                 to_id = child.id
-            moved = store.move_documents(list(group.document_ids), src.id, to_id)
+            moved = store.move_documents(ids, src.id, to_id)
             for doc_id, _title in moved:
                 store.add_change_item(cs, "document", doc_id, "category_id", src.id, to_id)
             moved_all += [m[0] for m in moved]

@@ -8,6 +8,10 @@ from app.application.errors import AppError
 from app.application.ports.ingest import BlobStore
 from app.application.ports.papers import KIND_PAPER_FETCH
 from app.application.ports.jobs import KIND_ANALYZE, KIND_CONVERT, KIND_FETCH, KIND_REINDEX
+from app.application.ingest.import_mark import ACTION, MAX_DEPTH_KEY, create_root, reject_uncategorized
+from app.domain import permissions
+from app.domain.category_path import clamp_max_depth
+from app.domain.category_root import InvalidCategoryRoot, format_path, parse_category_root, subtree_ids
 from app.domain.document_status import DocumentStatus as S
 from app.domain.versions import snapshot_of
 
@@ -58,24 +62,56 @@ class DocumentService:
         version = body.get("row_version")
         if not isinstance(version, int):
             raise AppError("document.invalid", {"field": "row_version"})
+        if "category_root" in body and not permissions.can(actor.role, ACTION):
+            raise AppError("auth.forbidden")  # 분류 뿌리는 소유자만(FR116)
         with self._uow() as uow:
             doc = self._require(uow, doc_id, for_update=True)
             if doc["row_version"] != version:
                 raise AppError("document.conflict", {"current": detail_view(doc)})
             fields, changed = self._plan(uow, doc, body)
-            if not changed and "locks" not in body:
+            root_changed = "category_root" in body and self._plan_root(uow, actor, doc, body["category_root"], fields, changed)
+            if not changed and "locks" not in body and not root_changed:
                 return detail_view(doc)
-            uow.document_versions.add_snapshot(doc_id, snapshot_of(doc), "user", actor.account_id)
+            if changed or "locks" in body:  # 뿌리만 바꾸는 것은 내용이 아니라 정리 규칙이라 버전을 만들지 않는다
+                uow.document_versions.add_snapshot(doc_id, snapshot_of(doc), "user", actor.account_id)
             if "body_markdown" in body:
                 uow.document_texts.upsert(doc_id, body["body_markdown"], doc.get("converter"), doc.get("quality_note"))
             uow.documents.update(doc_id, fields, bump_version=True)
             after = self._require(uow, doc_id)
-            record(uow, actor, "document.updated", after, {"fields": sorted(changed)})
+            record(uow, actor, "document.updated", after,
+                   {"fields": sorted(changed | ({"category_root"} if root_changed else set()))})
             scope = "all" if "body_markdown" in changed else "meta" if changed & {"title", "summary", "keywords"} else None
             if scope:
                 uow.jobs.enqueue(KIND_REINDEX, "ingest", {"document_id": doc_id, "scope": scope},
                                  document_id=doc_id, requested_by=actor.account_id)
             return detail_view(after)
+
+    def _plan_root(self, uow, actor: Actor, doc: dict, raw, fields: dict, changed: set) -> bool:
+        """`category_root` 를 fields 에 반영한다. 뿌리가 바뀌면 True.
+
+        뿌리를 정했는데 지금 카테고리가 뿌리 밖이면 뿌리로 옮긴다(`category_id` 변경으로 쳐서 버전·감사 기록이 남는다).
+        옮겨도 잠그지 않는다. 사람이 이미 잠근 카테고리나 같은 요청에서 정한 카테고리는 그대로 둔다.
+        """
+        new_root = None
+        if raw is not None:
+            store = uow.analysis_store
+            max_depth = clamp_max_depth(store.get_setting(MAX_DEPTH_KEY))
+            try:
+                path = parse_category_root(raw, max_depth)
+                reject_uncategorized(store, path)
+            except InvalidCategoryRoot as exc:
+                raise AppError("request.invalid", {"field": exc.field}) from None
+            new_root = create_root(uow, actor, path, max_depth)
+        if new_root == doc.get("category_root_id"):
+            return False
+        fields["category_root_id"] = new_root
+        locked = fields.get("category_locked", doc["category_locked"])
+        if new_root is not None and "category_id" not in changed and not locked:
+            nodes = [(c.id, c.parent_id) for c in uow.analysis_store.active_categories()]
+            if doc["category_id"] not in subtree_ids(new_root, nodes):
+                fields["category_id"] = new_root
+                changed.add("category_id")
+        return True
 
     def _plan(self, uow, doc: dict, body: dict) -> tuple[dict, set]:
         fields: dict = {}

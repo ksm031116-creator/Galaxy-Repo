@@ -13,6 +13,22 @@
 ### 남은 것
 - 실제 서버(돌고 있는 컨테이너)에는 올리지 않았다. 합친 뒤 이미지를 다시 만들어야 화면에 나온다.
 
+## 분류 뿌리와 가져올 때 제목 (FR116, FR117, `feature/category-root`, 2026-12-01)
+
+### 한 것
+- 올리기(`POST /api/documents/files`)에 `category_root`(`학습 > 텍스트 처리`)와 `title`을 더했다(소유자만). 뿌리 경로는 AI 정리가 새 경로를 만들던 코드를 `ensure_category_path`로 꺼내 같이 쓴다. 자료는 올리자마자 뿌리에 놓이고 잠기지 않는다. `title`은 처음부터 자료의 제목이다(파일이 여럿이면 400).
+- 마이그레이션 0015: `documents.category_root_id`(카테고리가 지워지면 SET NULL). 지워지거나 합쳐진 뿌리는 "뿌리 없음"으로 본다.
+- AI 정리: 모델에게 뿌리와 그 아래만 보이고 지시문에 뿌리 경로 한 줄을 더했다. 답을 받은 뒤 서버(`domain/category_root.enforce_root`)가 뿌리 밖 선택을 뿌리로, 뿌리로 시작하지 않는 새 경로는 앞에 뿌리를 붙여(깊이 초과는 뒤를 잘라) 되돌린다.
+- 재정리: 뿌리가 있는 자료를 뿌리 밖으로 보내는 합치기와 뿌리인 카테고리 자체를 합쳐 없애는 것, 뿌리 밖 하위 카테고리로 자료를 옮기는 나누기는 그 동작(또는 그 자료)만 건너뛴다.
+- `PATCH /api/documents/{id}`의 `category_root`(글 또는 null, 소유자만): 버전은 만들지 않고, 현재 카테고리가 뿌리 밖이면(사람이 잠근 자료 제외) 뿌리로 옮기며 이때만 이전 상태 버전과 감사 기록이 남는다. `GET /api/documents/{id}`에 `category_root`.
+- 문서: PRD FR116·FR117, `docs/IMPORT.md` 6절, `docs/API_CONTRACT.md`.
+
+### 확인한 것
+- 단위·lint·통합은 보고서에 실제 출력을 적었다. 응답 모양 견주기(`test_contract_fixtures.py`)는 DocumentDetail 에 칸이 늘어 실패할 수 있다. 기록 파일은 다시 만들지 않았다.
+
+### 남은 것
+- 합친 뒤 `scripts/test.sh record-fixtures`로 기록을 한 번에 다시 만든다. 가져오기 도구(`scripts/import_folder.py`)가 새 항목을 보내게 하는 일은 하지 않았다.
+
 ## 새 파일 형식과 200MB 한도 (feature/import-formats, 2026-12-01)
 
 ### 한 것
