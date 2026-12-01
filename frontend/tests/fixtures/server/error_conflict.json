@@ -45,7 +45,8 @@
         "has_original": true,
         "paper": null,
         "converter": "text",
-        "quality_note": "convert.short"
+        "quality_note": "convert.short",
+        "category_root": null
       }
     }
   }

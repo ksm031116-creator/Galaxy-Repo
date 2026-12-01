@@ -222,6 +222,7 @@ export class FakeApi implements Api {
       has_original: true,
       converter: "pymupdf",
       quality_note: null,
+      category_root: null,
       paper: null,
       ...rest,
     };
@@ -469,8 +470,8 @@ export class FakeApi implements Api {
   }
 
   private summaryOf(d: DocumentDetail): DocumentSummary {
-    const { body_markdown, source_url, category_reason, category_by, locks, row_version, has_original, converter, quality_note, paper, ...s } = d;
-    void body_markdown; void source_url; void category_reason; void category_by; void locks; void row_version; void has_original; void converter; void quality_note; void paper;
+    const { body_markdown, source_url, category_reason, category_by, locks, row_version, has_original, converter, quality_note, category_root, paper, ...s } = d;
+    void body_markdown; void source_url; void category_reason; void category_by; void locks; void row_version; void has_original; void converter; void quality_note; void category_root; void paper;
     return structuredClone(s);
   }
 

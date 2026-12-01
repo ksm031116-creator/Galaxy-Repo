@@ -327,6 +327,7 @@
     "category": "카테고리",
     "reason": "분류 이유",
     "reasonEmpty": "분류 이유가 없습니다",
+    "categoryRoot": "분류 뿌리",
     "info": "정보",
     "kind": "종류",
     "size": "크기",

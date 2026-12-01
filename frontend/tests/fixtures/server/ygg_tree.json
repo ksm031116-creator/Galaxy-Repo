@@ -381,7 +381,7 @@
           "total_commits": 2,
           "commits": [
             {
-              "id": "e165c14",
+              "id": "ddf3000",
               "document_id": 5,
               "document_title": "교착 상태와 해결",
               "seq": 1,
@@ -403,7 +403,7 @@
               "has_original": true
             },
             {
-              "id": "49a4a89",
+              "id": "899be4e",
               "document_id": 5,
               "document_title": "교착 상태와 해결",
               "seq": 2,

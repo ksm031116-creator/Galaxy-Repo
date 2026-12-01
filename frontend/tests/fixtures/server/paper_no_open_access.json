@@ -61,5 +61,6 @@
     "open_access": false
   },
   "converter": "paper-metadata",
-  "quality_note": null
+  "quality_note": null,
+  "category_root": null
 }

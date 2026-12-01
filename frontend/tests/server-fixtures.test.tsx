@@ -93,7 +93,7 @@ function check<T>(label: string, value: unknown, required: readonly (keyof T)[],
 type Covers<T, R extends keyof T, O extends keyof T = never> = Exclude<keyof T, R | O> extends never ? true : never;
 
 const SUMMARY = ["id", "kind", "title", "original_name", "mime", "size_bytes", "status", "status_detail", "summary", "keywords", "partial_summary", "category", "uploaded_by", "created_at", "updated_at", "deleted_at"] as const;
-const DETAIL_ONLY = ["body_markdown", "source_url", "category_reason", "category_by", "locks", "row_version", "has_original", "converter", "quality_note"] as const;
+const DETAIL_ONLY = ["body_markdown", "source_url", "category_reason", "category_by", "locks", "row_version", "has_original", "converter", "quality_note", "category_root"] as const;
 const DETAIL_OPTIONAL = ["paper", "restore_notes", "restore_detail"] as const;
 const _detailCovers: Covers<DocumentDetail, (typeof SUMMARY)[number] | (typeof DETAIL_ONLY)[number], (typeof DETAIL_OPTIONAL)[number]> = true;
 const CATEGORY = ["id", "parent_id", "name", "description", "depth", "color_index", "document_count", "is_new", "is_uncategorized"] as const;

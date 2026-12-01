@@ -75,6 +75,8 @@ export interface DocumentDetail extends DocumentSummary {
   has_original: boolean;
   converter: string | null;
   quality_note: string | null;
+  /** 분류 뿌리: AI 가 이 카테고리 아래에서만 분류한다(가져올 때 정한다). 없으면 null */
+  category_root: { id: number; name: string; path: { id: number; name: string }[] } | null;
   /** 버전 되돌리기 응답에만 있다: 되돌리면서 생긴 알림 코드(예: `version.category_missing`) */
   restore_notes?: string[];
   /** 휴지통 복원 응답에만 있다: 분류가 바뀌었는지와 이유 */

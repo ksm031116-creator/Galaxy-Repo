@@ -42,5 +42,6 @@
   "paper": null,
   "converter": "text",
   "quality_note": "convert.short",
+  "category_root": null,
   "restore_notes": []
 }

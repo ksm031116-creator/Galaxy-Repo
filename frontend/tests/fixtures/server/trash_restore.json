@@ -49,6 +49,7 @@
   "paper": null,
   "converter": "text",
   "quality_note": "convert.short",
+  "category_root": null,
   "restore_detail": {
     "category_changed": false,
     "reason": null,

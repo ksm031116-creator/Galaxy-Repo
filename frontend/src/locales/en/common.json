@@ -327,6 +327,7 @@
     "category": "Category",
     "reason": "Why this category",
     "reasonEmpty": "No reason recorded",
+    "categoryRoot": "Filed under (import)",
     "info": "Details",
     "kind": "Type",
     "size": "Size",

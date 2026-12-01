@@ -48,5 +48,6 @@
   "has_original": true,
   "paper": null,
   "converter": "code",
-  "quality_note": "convert.short"
+  "quality_note": "convert.short",
+  "category_root": null
 }
