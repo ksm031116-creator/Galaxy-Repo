@@ -2,6 +2,7 @@
 //
 // 배치 규칙(안정성):
 //  - 큰 가지(카테고리)는 카테고리 번호 순으로 부채꼴을 똑같이 나눈 칸의 한가운데로 뻗는다. 칸은 서로 겹치지 않는다.
+//    부채꼴은 위쪽으로 모은다: 가장 바깥 가지도 위에서 약 72° 이상 눕지 않고, 바깥 가지일수록 끝이 위로 휘어 오른다.
 //    (카테고리가 새로 생기면 칸이 다시 나뉜다. 자료만 늘 때는 큰 가지가 움직이지 않는다.)
 //  - 자료 가지는 자료 번호의 해시에서 출발 위치·각도·휘어짐이 정해진다. 칸 안에서의 각도는 "몇 번째 자료인가"의 황금비 수열이라
 //    새 자료(번호가 가장 큰 것)는 기존 가지를 움직이지 않고 끼어든다.
@@ -18,6 +19,10 @@ export const NODE_START = 34;
 export const NODE_STEP = 15;
 export const TRUNK_HEIGHT = 170;
 export const BOUGH_LENGTH = 300;
+/** 가장 바깥 큰 가지가 위쪽에서 벌어지는 최대 각도(라디안, 약 72°). 이보다 벌어지면 가지 끝이 아래로 처져 보인다. */
+export const MAX_OUTER_ANGLE = 1.26;
+/** 바깥 가지일수록 끝이 위로 휘어 오르는 정도(가장 바깥 가지가 끝에서 약 22° 더 일어선다) */
+const UPSWEEP = 0.0013;
 export const MAX_ROOTS = 24;
 
 export interface LaidNode {
@@ -49,6 +54,8 @@ export interface LaidBough {
   tip: Pt;
   /** 위쪽(0)에서 잰 각도(라디안). 오른쪽이 +. */
   angle: number;
+  /** 가지가 휘는 정도. 자료 가지가 붙는 자리를 구할 때 같은 값을 써야 한다 */
+  curvature: number;
   sectorStart: number;
   sectorEnd: number;
 }
@@ -125,8 +132,8 @@ function docBranch(doc: YggTreeDocument, categoryId: number, bough: LaidBough, i
   const u = ((index * PHI) % 1) * 2 - 1;
   const t = 0.22 + 0.7 * ((index * 0.7548776662466927 + hash01(id, 1) * 0.15) % 1);
   const along = BOUGH_LENGTH * t;
-  const origin = arcPoint(CROWN, bough.angle, boughCurvature(categoryId), along);
-  const boughHeading = arcHeading(bough.angle, boughCurvature(categoryId), along);
+  const origin = arcPoint(CROWN, bough.angle, bough.curvature, along);
+  const boughHeading = arcHeading(bough.angle, bough.curvature, along);
   const heading = boughHeading + u * half * 0.85 + (hash01(id, 2) - 0.5) * 0.12;
   const curvature = (hash01(id, 3) - 0.5) * 0.0036;
   const maxSeq = doc.commits.reduce((m, c) => Math.max(m, c.seq), doc.total_commits);
@@ -157,22 +164,28 @@ function docBranch(doc: YggTreeDocument, categoryId: number, bough: LaidBough, i
   return { documentId: id, title: doc.document.title, categoryId, path, length, nodes, twigs, phase: hash01(id, 5), width: 1.2 };
 }
 
-function boughCurvature(categoryId: number): number {
-  return (hash01(categoryId, 7) - 0.5) * 0.0024;
+/** 카테고리 번호에서 정해지는 작은 흔들림. 위로 휘어 오르는 성분은 가지의 각도에서 따로 더한다. */
+function boughWobble(categoryId: number): number {
+  return (hash01(categoryId, 7) - 0.5) * 0.0012;
 }
 
 
 export function layoutTree(tree: YggTree): TreeLayout {
   const branches = [...tree.branches].sort((a, b) => a.category.id - b.category.id);
   const n = Math.max(1, branches.length);
-  const span = Math.min(Math.PI * 1.55, 0.9 + n * 0.6); // 전체 부채꼴 폭(라디안)
+  // 전체 부채꼴 폭(라디안). 가지가 적을 때는 좁게, 많아도 가장 바깥 가지의 가운데가 MAX_OUTER_ANGLE 을 넘지 않게 한다.
+  // (전에는 258°까지 벌어져, 가지가 6개를 넘으면 양 끝 가지가 수평보다 아래를 향했다.)
+  const natural = 0.9 + n * 0.6;
+  const outer = n === 1 ? 0 : Math.min(MAX_OUTER_ANGLE, (natural / 2) * (1 - 1 / n));
+  const span = n === 1 ? natural : (outer * 2 * n) / (n - 1);
   const sector = span / n;
   const boughs: LaidBough[] = [];
   const laid: LaidBranch[] = [];
   branches.forEach((b, i) => {
     const center = -span / 2 + sector * (i + 0.5);
     const angle = n === 1 ? 0 : center;
-    const curvature = boughCurvature(b.category.id);
+    // 바깥으로 누운 가지일수록 끝이 위쪽(각도 0)으로 휘어 오른다
+    const curvature = boughWobble(b.category.id) - (angle / MAX_OUTER_ANGLE) * UPSWEEP;
     const path = sampleArc(CROWN, angle, curvature, BOUGH_LENGTH);
     const bough: LaidBough = {
       categoryId: b.category.id,
@@ -181,6 +194,7 @@ export function layoutTree(tree: YggTree): TreeLayout {
       path,
       tip: path[path.length - 1],
       angle,
+      curvature,
       sectorStart: center - sector / 2,
       sectorEnd: center + sector / 2,
     };
