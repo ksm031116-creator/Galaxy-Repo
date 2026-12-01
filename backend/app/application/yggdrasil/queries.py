@@ -1,4 +1,8 @@
-"""Yggdrasil Diff 읽기: 나무, 변경 목록, 차이, 저장 공간 (FR100~FR102, FR106)."""
+"""Yggdrasil Diff 읽기: 나무, 변경 목록, 차이, 저장 공간 (FR100~FR102, FR106).
+
+목록과 나무는 본문 글을 꺼내지 않는다(본문 지문으로 번호를 만들고, 줄 수는 저장해 둔 것을 읽는다). 본문 글은 차이
+보기 한 건의 두 본문과, 아직 세지 않은 줄 수를 셀 때만 꺼낸다(`line_stats`).
+"""
 import base64
 from collections.abc import Callable
 from datetime import datetime, timezone
@@ -6,35 +10,18 @@ from datetime import datetime, timezone
 from app.application.documents.views import iso
 from app.application.errors import AppError
 from app.application.objects.store import ObjectStoreService
+from app.application.yggdrasil.history import commits_of, find_commit, public
+from app.application.yggdrasil.line_stats import ensure_line_counts
 from app.domain.code_files import language_for
-from app.domain.commits import build_commits, diff_texts
+from app.domain.commits import EMPTY_HASH, diff_texts
 from app.domain.text_diff import body_diff
+
+__all__ = ["YggdrasilQueries", "commits_of", "find_commit", "public"]
 
 DEFAULT_PER_DOCUMENT, MAX_PER_DOCUMENT = 30, 100
 DEFAULT_DOCUMENTS, MAX_DOCUMENTS = 200, 1000
 DEFAULT_LOG, MAX_LOG = 50, 200
 ACTORS = ("user", "ai", "system")
-
-
-def commits_of(uow, docs: list[dict]) -> dict[int, list[dict]]:
-    """자료 번호 -> 오래된 것부터의 커밋들(`state` 포함)."""
-    if not docs:
-        return {}
-    ids = [d["id"] for d in docs]
-    versions, audit = uow.yggdrasil.versions_for(ids), uow.yggdrasil.audit_for(ids)
-    marks = uow.change_marks.for_documents(ids)  # 가져온 이력(FR114)의 원래 시각과 메모
-    return {d["id"]: build_commits(d, versions[d["id"]], audit, marks.get(d["id"])) for d in docs}
-
-
-def public(commit: dict) -> dict:
-    return {k: v for k, v in commit.items() if k != "state"}
-
-
-def find_commit(commits: list[dict], commit_id: str) -> dict:
-    for c in commits:
-        if c["id"] == commit_id:
-            return c
-    raise AppError("commit.not_found")
 
 
 def _encode(commit: dict) -> str:
@@ -59,32 +46,51 @@ def _clamp(value: int | None, default: int, maximum: int) -> int:
     return min(max(value or default, 1), maximum)
 
 
+def _branch_of(cat: dict | None, anchor: int | None) -> tuple[int | None, str]:
+    """큰 가지. 필터가 없으면 맨 위 카테고리, 있으면 그 카테고리의 바로 아래 카테고리(바로 든 자료는 그 카테고리)."""
+    if not cat:
+        return None, ""
+    path = cat["path"]
+    at = next((i for i, p in enumerate(path) if p["id"] == anchor), None) if anchor is not None else None
+    node = path[0] if at is None else path[min(at + 1, len(path) - 1)]
+    return node["id"], node["name"]
+
+
 class YggdrasilQueries:
     def __init__(self, uow_factory: Callable, clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc)) -> None:
         self._uow = uow_factory
         self._clock = clock
 
-    def tree(self, limit_per_document: int | None = None, max_documents: int | None = None) -> dict:
+    def tree(self, limit_per_document: int | None = None, max_documents: int | None = None,
+             category_id: int | None = None) -> dict:
+        """자료가 max_documents 보다 많으면 변경이 많은 자료부터, 같으면 최근에 바뀐 것부터 고른다(FR106)."""
         per_doc = _clamp(limit_per_document, DEFAULT_PER_DOCUMENT, MAX_PER_DOCUMENT)
         with self._uow() as uow:
-            docs, total = uow.yggdrasil.live_documents(limit=_clamp(max_documents, DEFAULT_DOCUMENTS, MAX_DOCUMENTS))
+            cats = None
+            if category_id is not None:
+                cats = uow.category_tree.descendants(category_id)
+                if not cats:
+                    raise AppError("category.not_found")
+            docs, total = uow.yggdrasil.live_documents(
+                category_ids=cats, limit=_clamp(max_documents, DEFAULT_DOCUMENTS, MAX_DOCUMENTS), order="commits")
             histories = commits_of(uow, docs)
+            shown = {d["id"]: histories[d["id"]][-per_doc:] for d in docs}
+            ensure_line_counts(uow, [c for commits in shown.values() for c in commits])
             storage = self._storage(uow)
         branches: dict[int | None, dict] = {}
         for doc in sorted(docs, key=lambda d: d["id"]):
             cat = doc.get("category")
             path = [p["name"] for p in (cat or {}).get("path", [])]
-            top = cat["path"][0]["id"] if cat else None
-            branch = branches.setdefault(top, {
-                "category": {"id": top, "name": path[0] if path else "", "color_index": (cat or {}).get("color_index", 0)},
+            branch_id, branch_name = _branch_of(cat, category_id)
+            branch = branches.setdefault(branch_id, {
+                "category": {"id": branch_id, "name": branch_name, "color_index": (cat or {}).get("color_index", 0)},
                 "documents": []})
-            commits = histories[doc["id"]]
             branch["documents"].append({
                 "document": {"id": doc["id"], "title": doc.get("title") or doc.get("original_name"),
                              "kind": doc["kind"],
                              "language": language_for(doc.get("original_name")) if doc["kind"] in ("file", "paper") else None,
                              "category_path": path},
-                "total_commits": len(commits), "commits": [public(c) for c in commits[-per_doc:]]})
+                "total_commits": len(histories[doc["id"]]), "commits": [public(c) for c in shown[doc["id"]]]})
         ordered = sorted(branches.values(), key=lambda b: (b["category"]["id"] is None, b["category"]["id"] or 0))
         return {"generated_at": iso(self._clock()), "total_documents": total, "shown_documents": len(docs),
                 "branches": ordered, "storage": storage}
@@ -98,12 +104,13 @@ class YggdrasilQueries:
             cats = uow.category_tree.descendants(category_id) if category_id is not None else None
             docs, _ = uow.yggdrasil.live_documents(document_id=document_id, category_ids=cats)
             histories = commits_of(uow, docs)
-        rows = [c for h in histories.values() for c in h if actor is None or c["actor"]["kind"] == actor]
-        # 보여 주는 시각(at) 기준 최근 것부터. 같은 시각이면 자료 번호, seq 가 큰 것부터라서 순서가 하나로 정해진다.
-        rows.sort(key=lambda c: (c["at"], c["document_id"], c["seq"]), reverse=True)
-        if after is not None:
-            rows = [c for c in rows if (c["at"], c["document_id"], c["seq"]) < after]
-        page = rows[:n]
+            rows = [c for h in histories.values() for c in h if actor is None or c["actor"]["kind"] == actor]
+            # 보여 주는 시각(at) 기준 최근 것부터. 같은 시각이면 자료 번호, seq 가 큰 것부터라서 순서가 하나로 정해진다.
+            rows.sort(key=lambda c: (c["at"], c["document_id"], c["seq"]), reverse=True)
+            if after is not None:
+                rows = [c for c in rows if (c["at"], c["document_id"], c["seq"]) < after]
+            page = rows[:n]
+            ensure_line_counts(uow, page)  # 줄 수는 이 쪽의 변경만
         return {"items": [public(c) for c in page], "next_cursor": _encode(page[-1]) if len(rows) > n else None}
 
     def diff(self, document_id: int, to: str, from_: str | None = None) -> dict:
@@ -114,6 +121,13 @@ class YggdrasilQueries:
             commits = commits_of(uow, docs)[document_id]
             target = find_commit(commits, to)
             before = find_commit(commits, from_) if from_ else (commits[target["seq"] - 2] if target["seq"] > 1 else None)
+            pair = [c for c in (before, target) if c is not None]
+            ensure_line_counts(uow, pair)
+            hashes = sorted({c["state"]["body_hash"] for c in pair} - {None, EMPTY_HASH})
+            texts = {**(uow.yggdrasil.texts_for(hashes) if hashes else {}), EMPTY_HASH: ""}
+            for c in pair:
+                digest = c["state"]["body_hash"]
+                c["state"]["body"] = texts[digest] if digest is not None else None
             names = {}
             uncategorized = uow.versions_read.uncategorized_id()
             for c in (before, target):

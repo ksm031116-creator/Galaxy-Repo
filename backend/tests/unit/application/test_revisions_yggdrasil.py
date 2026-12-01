@@ -127,6 +127,8 @@ class Uow(FakeUow):
         self.objects = store.objects
         self.category_tree = _Tree()
         self.versions_read = _VersionsRead(store)
+        if not hasattr(store, "diff_stats"):
+            store.diff_stats = _DiffStats()
         self.diff_stats = store.diff_stats
 
 

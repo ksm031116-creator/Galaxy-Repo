@@ -136,9 +136,18 @@ class FakeRevisions:
         return {"files": 0, "bytes": 0}
 
 
+class FakeVersionsRead:
+    def uncategorized_id(self):
+        return None
+
+    def category_info(self, cid):
+        return {"id": cid, "path": path_of(cid)} if cid in CATS else None
+
+
 class FakeUow:
     def __init__(self, world):
         self.yggdrasil, self.diff_stats = world.ygg, world.stats
+        self.versions_read = FakeVersionsRead()
         self.category_tree, self.change_marks = FakeTree(), FakeMarks()
         self.objects, self.revisions = FakeObjects(), FakeRevisions()
 
