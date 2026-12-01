@@ -18,6 +18,14 @@ export function shortHash(input: string): string {
   return ((h2 >>> 0).toString(16).padStart(8, "0") + (h1 >>> 0).toString(16).padStart(8, "0")).slice(0, 7);
 }
 
+const LANGUAGES: Record<string, string> = { py: "python", js: "javascript", jsx: "javascript", ts: "typescript", tsx: "typescript", java: "java", c: "c", h: "c", cpp: "cpp", cs: "csharp", go: "go", rs: "rust", rb: "ruby", php: "php", sql: "sql", sh: "bash", json: "json", yml: "yaml", yaml: "yaml", toml: "toml", ini: "ini", xml: "xml", html: "html", css: "css" };
+
+/** 원본 파일 이름의 확장자로 본 언어 이름(코드·설정 파일이 아니면 null) */
+export function languageOfName(name: string | null | undefined): string | null {
+  const ext = name?.split(".").pop()?.toLowerCase();
+  return name && name.includes(".") && ext ? (LANGUAGES[ext] ?? null) : null;
+}
+
 export function splitLines(text: string): string[] {
   if (text === "") return [];
   return text.replace(/\r\n/g, "\n").split("\n");
@@ -56,6 +64,8 @@ function diffOps(a: string[], b: string[]): Op[] {
 }
 
 export interface BodyDiff {
+  old_total_lines: number;
+  new_total_lines: number;
   added: number;
   removed: number;
   truncated: boolean;
@@ -114,7 +124,7 @@ export function bodyDiff(before: string, after: string): BodyDiff {
     h.old_start = h.lines.find((l) => l.old_no !== null)?.old_no ?? 0;
     h.new_start = h.lines.find((l) => l.new_no !== null)?.new_no ?? 0;
   }
-  return { added, removed, truncated, hunks };
+  return { added, removed, truncated, old_total_lines: splitLines(before).length, new_total_lines: splitLines(after).length, hunks };
 }
 
 export function byteLength(text: string): number {

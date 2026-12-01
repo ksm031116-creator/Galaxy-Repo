@@ -63,24 +63,17 @@ describe("diff rows", () => {
   });
 
   it("shows no trailing gap when the last hunk reaches the end, or when the total is unknown", () => {
-    const tail = bodyDiff("a
-b
-c", "a
-b
-C");
+    const tail = bodyDiff("a\nb\nc", "a\nb\nC");
     expect(unifiedRows(tail.hunks, 3).some((r) => r.kind === "gap")).toBe(false);
     expect(unifiedRows(d.hunks).filter((r) => r.kind === "gap")).toHaveLength(2);
   });
 
   it("counts a pure insertion after the last line as having no trailing gap, and one in the middle correctly", () => {
     const lines = Array.from({ length: 20 }, (_, i) => `l${i + 1}`);
-    const mid = bodyDiff(lines.join("
-"), [...lines.slice(0, 10), "new", ...lines.slice(10)].join("
-"));
+    const mid = bodyDiff(lines.join("\n"), [...lines.slice(0, 10), "new", ...lines.slice(10)].join("\n"));
     // 앞 7줄 접힘, 바뀐 곳 앞뒤 3줄씩, 뒤 7줄 접힘
     expect(unifiedRows(mid.hunks, 20).filter((r) => r.kind === "gap").map((g) => (g.kind === "gap" ? g.hidden : 0))).toEqual([7, 7]);
-    const empty = bodyDiff("", "x
-y");
+    const empty = bodyDiff("", "x\ny");
     expect(unifiedRows(empty.hunks, 0).some((r) => r.kind === "gap")).toBe(false);
   });
 });

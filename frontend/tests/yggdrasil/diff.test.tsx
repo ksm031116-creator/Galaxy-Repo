@@ -146,7 +146,7 @@ async function seedEdited() {
 }
 
 describe("diff panel in the page", () => {
-  it("shows the header, the field change, the line change and the three actions", async () => {
+  it("shows the header, the field change, the line change and the actions", async () => {
     const { api, d, items } = await seedEdited();
     renderApp(api, `/yggdrasil?doc=${d.id}&commit=${items[0].id}`);
     const panel = await screen.findByTestId("ygg-diffpanel");
@@ -157,7 +157,7 @@ describe("diff panel in the page", () => {
     expect(panel.querySelector('[data-field="keywords"]')).not.toBeNull();
     expect(panel.querySelector('[data-op="-"]')).toHaveTextContent("d");
     expect(panel.querySelector('[data-op="+"]')).toHaveTextContent("D");
-    expect(within(panel).getByRole("button", { name: ko.yggdrasil.restore.button })).toBeInTheDocument();
+    expect(within(panel).queryByRole("button", { name: ko.yggdrasil.restore.button })).not.toBeInTheDocument(); // HEAD 는 되돌릴 것이 없다
     expect(within(panel).getByRole("link", { name: ko.yggdrasil.original })).toHaveAttribute("href", `/api/documents/${d.id}/revisions/${items[0].id}/original`);
     expect(within(panel).getByRole("link", { name: ko.yggdrasil.openDocument })).toHaveAttribute("href", `/documents/${d.id}`);
   });
