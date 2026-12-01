@@ -1,0 +1,224 @@
+// 2D 캔버스로 나무를 그린다. 그림자 번짐(shadowBlur) 대신 "넓고 옅은 선 + 가늘고 밝은 선" 두 겹과 미리 만든 빛 무늬(sprite)로 빛을 낸다.
+import type { LaidBranch, Pt, TreeLayout } from "../core/layout";
+import { nodeStyle, NODE_COLORS, type NodeKind } from "../core/nodeStyle";
+import type { View } from "../core/view";
+
+export interface DrawState {
+  /** 선택된 자료(없으면 null). 있으면 그 가지만 밝고 나머지는 40% */
+  selectedDoc: number | null;
+  selectedCommit: string | null;
+}
+
+const BG_EDGE = "#03060a";
+const BG_CENTER = "#0a1a24";
+
+function strokePath(ctx: CanvasRenderingContext2D, pts: Pt[]) {
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+}
+
+const sprites = new Map<string, HTMLCanvasElement>();
+
+/** 마디 하나의 빛 무늬(64px). 모양: 원 / 마름모 / 고리 */
+function sprite(kind: NodeKind): HTMLCanvasElement | null {
+  const hit = sprites.get(kind);
+  if (hit) return hit;
+  if (typeof document === "undefined") return null;
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const g = c.getContext("2d");
+  if (!g) return null;
+  const color = NODE_COLORS[kind];
+  const glow = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+  glow.addColorStop(0, `${color}cc`);
+  glow.addColorStop(0.35, `${color}44`);
+  glow.addColorStop(1, `${color}00`);
+  g.fillStyle = glow;
+  g.fillRect(0, 0, 64, 64);
+  g.fillStyle = color;
+  g.strokeStyle = color;
+  if (kind === "person") {
+    g.beginPath();
+    g.arc(32, 32, 9, 0, Math.PI * 2);
+    g.fill();
+  } else if (kind === "ai") {
+    g.beginPath();
+    g.moveTo(32, 20);
+    g.lineTo(44, 32);
+    g.lineTo(32, 44);
+    g.lineTo(20, 32);
+    g.closePath();
+    g.fill();
+  } else {
+    g.lineWidth = 4;
+    g.beginPath();
+    g.arc(32, 32, 9, 0, Math.PI * 2);
+    g.stroke();
+  }
+  sprites.set(kind, c);
+  return c;
+}
+
+/** 노드를 화면에서 거의 일정한 크기로 보이게 하는 세계 단위 크기 */
+export function nodeWorldSize(size: number, k: number): number {
+  return (size * Math.max(0.6, Math.min(1.8, Math.sqrt(k)))) / k;
+}
+
+export function drawBackground(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const g = ctx.createRadialGradient(w / 2, h * 0.55, 10, w / 2, h * 0.55, Math.max(w, h) * 0.75);
+  g.addColorStop(0, BG_CENTER);
+  g.addColorStop(1, BG_EDGE);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+}
+
+/** 움직이지 않는 부분 전체(바탕, 바닥 고리, 뿌리, 줄기, 가지, 마디). 확대·선택이 바뀔 때만 다시 그린다. */
+export function drawStatic(ctx: CanvasRenderingContext2D, layout: TreeLayout, view: View, w: number, h: number, dpr: number, state: DrawState) {
+  drawBackground(ctx, w * dpr, h * dpr);
+  ctx.setTransform(view.k * dpr, 0, 0, view.k * dpr, view.tx * dpr, view.ty * dpr);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  const px = 1 / view.k;
+
+  // 바닥의 동심원(위에서 비스듬히 본 타원)
+  ctx.strokeStyle = "rgba(160,220,255,0.10)";
+  ctx.lineWidth = px;
+  for (const r of layout.ringRadii) {
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r, r * 0.42, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // 뿌리
+  layout.roots.forEach((root, i) => {
+    ctx.beginPath();
+    strokePath(ctx, root);
+    ctx.strokeStyle = "rgba(58,160,216,0.14)";
+    ctx.lineWidth = 7 * px;
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(190,240,255,${0.5 - (i % 3) * 0.08})`;
+    ctx.lineWidth = 1.4 * px;
+    ctx.stroke();
+  });
+
+  const glowLine = (pts: Pt[], width: number, alpha: number) => {
+    ctx.beginPath();
+    strokePath(ctx, pts);
+    ctx.strokeStyle = `rgba(58,160,216,${0.16 * alpha})`;
+    ctx.lineWidth = (width + 9) * px;
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(143,233,255,${0.32 * alpha})`;
+    ctx.lineWidth = (width + 3.5) * px;
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(242,253,255,${alpha})`;
+    ctx.lineWidth = width * px;
+    ctx.stroke();
+  };
+
+  // 줄기: 아래가 굵고 위가 가늘다
+  const trunk = layout.trunk;
+  for (let i = 1; i < trunk.length; i++) {
+    const u = i / (trunk.length - 1);
+    glowLine([trunk[i - 1], trunk[i]], 12 - 6 * u, 1);
+  }
+  // 큰 가지
+  for (const b of layout.boughs) {
+    for (let i = 1; i < b.path.length; i += 1) {
+      const u = i / (b.path.length - 1);
+      glowLine([b.path[i - 1], b.path[i]], 5 - 3 * u, 0.95);
+    }
+  }
+
+  // 자료 가지: 선택이 있으면 나머지는 40%. 같은 밝기끼리 한 번에 그어 비용을 줄인다.
+  const dimmed = state.selectedDoc !== null;
+  const batch = (list: LaidBranch[], alpha: number, width: number) => {
+    if (!list.length) return;
+    ctx.beginPath();
+    for (const b of list) strokePath(ctx, b.path);
+    ctx.strokeStyle = `rgba(58,160,216,${0.14 * alpha})`;
+    ctx.lineWidth = (width + 5) * px;
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(143,233,255,${0.8 * alpha})`;
+    ctx.lineWidth = width * px;
+    ctx.stroke();
+    ctx.beginPath();
+    for (const b of list) for (const tw of b.twigs) strokePath(ctx, tw);
+    ctx.strokeStyle = `rgba(190,240,255,${0.35 * alpha})`;
+    ctx.lineWidth = 0.7 * px;
+    ctx.stroke();
+  };
+  const normal = layout.branches.filter((b) => b.documentId !== state.selectedDoc);
+  batch(normal, dimmed ? 0.4 : 1, 1.3);
+  const sel = layout.branches.filter((b) => b.documentId === state.selectedDoc);
+  batch(sel, 1, 2.4);
+
+  // 마디
+  for (const b of layout.branches) {
+    const isSel = b.documentId === state.selectedDoc;
+    ctx.globalAlpha = dimmed && !isSel ? 0.4 : 1;
+    for (const n of b.nodes) {
+      const st = nodeStyle(n.commit);
+      const img = sprite(st.kind);
+      if (!img) continue;
+      const size = nodeWorldSize(st.size * 2.6, view.k);
+      ctx.drawImage(img, n.x - size / 2, n.y - size / 2, size, size);
+    }
+  }
+  ctx.globalAlpha = 1;
+
+  // 선택한 마디의 고리
+  if (state.selectedCommit) {
+    for (const b of layout.branches) {
+      const n = b.nodes.find((x) => x.commit.id === state.selectedCommit);
+      if (!n) continue;
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, nodeWorldSize(9, view.k), 0, Math.PI * 2);
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.6 * px;
+      ctx.stroke();
+      break;
+    }
+  }
+}
+
+function pointAt(pts: Pt[], f: number): Pt {
+  const i = Math.max(0, Math.min(pts.length - 1, f * (pts.length - 1)));
+  const a = Math.floor(i);
+  const b = Math.min(pts.length - 1, a + 1);
+  const u = i - a;
+  return { x: pts[a].x + (pts[b].x - pts[a].x) * u, y: pts[a].y + (pts[b].y - pts[a].y) * u };
+}
+
+/** 뿌리에서 가지 끝으로 흐르는 빛(6초 주기). 단계마다 시간 창을 나눠 뿌리 -> 줄기 -> 큰 가지 -> 가지 순으로 이어진다. */
+export function drawFlow(ctx: CanvasRenderingContext2D, layout: TreeLayout, view: View, dpr: number, timeMs: number) {
+  const p = (timeMs % 6000) / 6000;
+  ctx.setTransform(view.k * dpr, 0, 0, view.k * dpr, view.tx * dpr, view.ty * dpr);
+  const img = sprite("person");
+  if (!img) return;
+  const dot = (pt: Pt, size: number, alpha: number) => {
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(img, pt.x - size / 2, pt.y - size / 2, size, size);
+  };
+  const stage = (lo: number, hi: number) => (p >= lo && p <= hi ? (p - lo) / (hi - lo) : -1);
+  const size = 16 / view.k;
+  const rootF = stage(0, 0.3);
+  if (rootF >= 0) for (const r of layout.roots) dot(pointAt([...r].reverse(), rootF), size, 0.7);
+  const trunkF = stage(0.25, 0.5);
+  if (trunkF >= 0) dot(pointAt(layout.trunk, trunkF), size * 1.3, 0.9);
+  const boughF = stage(0.45, 0.75);
+  if (boughF >= 0) for (const b of layout.boughs) dot(pointAt(b.path, boughF), size * 1.1, 0.8);
+  const branchF = stage(0.7, 1);
+  if (branchF >= 0) for (const b of layout.branches) dot(pointAt(b.path, branchF), size * 0.9, 0.7);
+  ctx.globalAlpha = 1;
+}
+
+export function drawHover(ctx: CanvasRenderingContext2D, view: View, dpr: number, p: Pt | null) {
+  if (!p) return;
+  ctx.setTransform(view.k * dpr, 0, 0, view.k * dpr, view.tx * dpr, view.ty * dpr);
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, nodeWorldSize(8, view.k), 0, Math.PI * 2);
+  ctx.strokeStyle = "rgba(143,233,255,0.9)";
+  ctx.lineWidth = 1.2 / view.k;
+  ctx.stroke();
+}
