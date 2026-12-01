@@ -39,3 +39,26 @@ def test_relayout_rewrites_centres_and_stars_with_a_new_version(own_db_url):
         assert (kind, lane) == ("relayout", "ingest")
         assert c.execute("SELECT count(*) FROM audit_log WHERE action = 'galaxy.relayout'").fetchone()[0] == 1
     assert RelayoutGalaxy(factory).run(job, {})["layout_version"] == 3  # 다시 해도 된다
+
+
+def test_relayout_gives_a_star_to_documents_that_finished_without_ai(own_db_url):
+    # AI 정리를 건너뛴 자료(가져오기의 analyze=false)는 star_positions 에 줄이 없다. 다시 배치가 자리를 만들어 준다.
+    # (이 파일의 시험들은 같은 데이터베이스를 쓰므로 앞 시험이 남긴 줄과 견주어 본다.)
+    with psycopg.connect(own_db_url) as c:
+        owner_id(c)
+        a = insert_category(c, "정리 없이 넣은 것", slot_index=40, center=(60.0, 0.0, 0.0))
+        done, _ = insert_document(c, "정리 없이 끝남", "x", category_id=a)
+        busy, _ = insert_document(c, "아직 변환 중", "y", category_id=a)
+        gone, _ = insert_document(c, "휴지통", "z", category_id=a, deleted=True)
+        c.execute("UPDATE documents SET status = 'done' WHERE id IN (%s, %s)", (done, gone))
+        c.execute("UPDATE documents SET status = 'converting' WHERE id = %s", (busy,))
+        before = c.execute("SELECT count(*) FROM star_positions").fetchone()[0]
+        c.commit()
+    factory = lambda: PostgresUnitOfWork(lambda: psycopg.connect(own_db_url), REPOSITORY_FACTORIES)  # noqa: E731
+    summary = RelayoutGalaxy(factory).run(RequestRelayout(factory).run(), {})
+    assert summary["stars"] == before + 1
+    with psycopg.connect(own_db_url) as c:
+        rows = dict(c.execute("SELECT document_id, layout_version FROM star_positions").fetchall())
+        assert done in rows and rows[done] == summary["layout_version"]
+        assert busy not in rows and gone not in rows
+    assert RelayoutGalaxy(factory).run(RequestRelayout(factory).run(), {})["stars"] == before + 1  # 다시 해도 줄이 늘지 않는다

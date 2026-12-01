@@ -271,6 +271,23 @@ def test_galaxy_reports_cluster_radius_and_totals_with_descendants(env):
     assert cats["미분류"]["total_document_count"] == 0
 
 
+def test_galaxy_places_documents_that_finished_without_ai_inside_their_category(env):
+    # 가져오기에서 AI 정리를 건너뛴 자료(analyze=false)는 별 자리를 받은 적이 없다. "처리 중" 고리가 아니라
+    # 자기 카테고리 묶음 안에 보여야 한다(실제 자료 1,229건 중 910건이 고리에 있던 문제, BUGFIX_LOG 2026-12-01).
+    store, _, intake, svc, uow = env
+    a, b = make(intake, 2)
+    svc.patch(ACTOR, a, {"row_version": 1, "category_id": 2})
+    store.docs[a]["status"] = "done"   # 정리 없이 끝남, 별 자리 없음
+    g = GalaxyQueries(uow).get()
+    stars = {s["document_id"]: s for s in g["stars"]}
+    brand = next(c for c in g["categories"] if c["name"] == "브랜드")
+    assert stars[a]["pending"] is False
+    dist = sum((p - q) ** 2 for p, q in zip(stars[a]["position"], brand["center"])) ** 0.5
+    assert dist <= brand["radius"] + 1e-6
+    assert stars[a]["position"] == GalaxyQueries(uow).get()["stars"][[s["document_id"] for s in g["stars"]].index(a)]["position"]
+    assert stars[b]["pending"] is True   # 아직 처리 중인 자료는 그대로 고리에
+
+
 def test_galaxy_excludes_trash_and_defaults_layout_version(env):
     store, _, intake, svc, uow = env
     (a,) = make(intake)
