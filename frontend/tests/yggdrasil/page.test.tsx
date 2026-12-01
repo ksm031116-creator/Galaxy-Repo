@@ -216,7 +216,8 @@ describe("Yggdrasil Diff page", () => {
     const items = (await api.getYggLog({ document_id: a.id })).items;
     renderApp(api, `/yggdrasil?category=${mkt.id}&doc=${a.id}&commit=${items[1].id}`);
     expect(await screen.findByTestId("ygg-diffpanel")).toHaveTextContent(items[1].id);
-    expect(screen.getByTestId("ygg-canvas")).toHaveAttribute("data-selected-doc", String(a.id));
+    // 가지 화면은 overview 와 나무 자료를 둘 다 받은 뒤에 나타난다(차이 칸보다 늦을 수 있다)
+    expect(await screen.findByTestId("ygg-canvas")).toHaveAttribute("data-selected-doc", String(a.id));
   });
 
   it("selects the HEAD for ?doc= without a commit", async () => {

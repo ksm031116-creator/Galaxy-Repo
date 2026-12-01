@@ -80,13 +80,13 @@ export function findHit(layout: BranchLayout, view: View, screen: Pt): Hover {
 export const initialView = (l: BranchLayout, w: number, h: number) => fitView(l.bounds, w, h, 48, FIT_MAX);
 
 /**
- * 칸 크기에 맞춘 배치: 한 번 놓아 보고, 처음 보기에서 많이 줄어들면 이름표·작은 마디를 그만큼 키워(최대 2.4배) 다시 놓는다.
+ * 칸 크기에 맞춘 배치: 한 번 놓아 보고, 처음 보기에서 많이 줄어들면 이름표·작은 마디를 그만큼 키워(최대 3배) 다시 놓는다.
  * 크게 줄여 보는 가지에서도 글자가 읽히고 마디가 한 알씩 보이게 한다.
  */
 export function layoutFor(scene: BranchScene, tree: YggTree | null, box: { w: number; h: number }, measure: MeasureText): BranchLayout {
   const base = layoutBranch(scene, tree, { measure });
   if (box.w <= 0 || box.h <= 0) return base;
-  const unit = Math.max(1, Math.min(2.4, Math.round((1 / initialView(base, box.w, box.h).k) * 10) / 10));
+  const unit = Math.max(1, Math.min(3, Math.round((1 / initialView(base, box.w, box.h).k) * 10) / 10));
   return unit === 1 ? base : layoutBranch(scene, tree, { measure, unit });
 }
 

@@ -338,6 +338,9 @@ interface Shape {
 
 const emptyShape = (): Shape => ({ tw: [], lim: [], pad: [], orbs: [], labels: [], minis: [] });
 
+/** 작은 마디 간격의 배율: 이름표 배율을 따르되 1.6배까지(더 키우면 가지가 길어져 화면이 다시 줄어든다) */
+const nodeUnit = (unit: number) => Math.min(unit, 1.6);
+
 interface Ctx {
   small: boolean;
   gap: number;
@@ -497,7 +500,7 @@ function collider(cT: number[], cL: number[], cP: number[], rT: number[], rL: nu
 
 function buildTwig(leaf: LeafSpec, h: number, lo: number, hi: number, cx: Ctx): Shape {
   // 작은 마디는 이름표 배율(unit)만큼 함께 키운다: 크게 줄여 보는 가지에서도 마디가 한 알씩 보이게
-  const u = cx.small ? cx.unit : 1;
+  const u = cx.small ? nodeUnit(cx.unit) : 1;
   const stem = cx.small ? 10 * u : 26;
   const total = cx.small ? (SMALL_START + (leaf.n - 1) * SMALL_STEP + 5) * u : NODE_START + (leaf.n - 1) * NODE_STEP + 6;
   const pts: number[][] = [[0, 0]];
@@ -714,7 +717,7 @@ export interface LayoutOptions {
 export function layoutBranch(scene: SceneInput, tree: YggTree | null, opts: LayoutOptions = {}): BranchLayout {
   const final = scene.kids.length === 0;
   const unit = opts.unit ?? 1;
-  const cx: Ctx = { small: !final, gap: final ? 18 : 14 * unit, unit, measure: opts.measure ?? estimateText };
+  const cx: Ctx = { small: !final, gap: final ? 18 : 14 * nodeUnit(unit), unit, measure: opts.measure ?? estimateText };
   const docsOf = (id: number) =>
     (tree?.branches.find((b) => b.category.id === id)?.documents ?? [])
       .slice()
@@ -772,7 +775,7 @@ export function layoutBranch(scene: SceneInput, tree: YggTree | null, opts: Layo
     let length = 0;
     for (let i = 1; i < path.length; i++) length += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
     const nodes: LaidNode[] = leaf.commits.map((commit, i) => {
-      const s = cx.small ? (SMALL_START + i * SMALL_STEP) * unit : NODE_START + (commit.seq - 1) * NODE_STEP;
+      const s = cx.small ? (SMALL_START + i * SMALL_STEP) * nodeUnit(unit) : NODE_START + (commit.seq - 1) * NODE_STEP;
       const p = along(path, s);
       return { commit, x: p.x, y: p.y, s };
     });
@@ -843,7 +846,16 @@ export function layoutBranch(scene: SceneInput, tree: YggTree | null, opts: Layo
     grow(a.x, a.y);
     grow(a.x + a.w, a.y + a.h);
   });
-  const labels = [...shape.labels].sort((a, b) => a.categoryId - b.categoryId || a.kind.localeCompare(b.kind) || a.x - b.x);
+  // 작은 가지 이름(덤)은 가지·잔가지 위에 얹히면 뺀다(구슬이 원가지에 붙어 자리 막대 검사를 늦춘 경우)
+  const lines = [trunkChain.path, ...boughs.map((b) => b.path), ...limbs.map((b) => b.path), ...laid.map((b) => b.path)];
+  const onLine = (a: BranchLabel) => {
+    const cxl = a.x + a.w / 2;
+    const cyl = a.y + a.h / 2;
+    for (const p of lines)
+      for (let i = 1; i < p.length; i++) if (near(p[i - 1].x, p[i - 1].y, p[i].x, p[i].y, cxl - a.w / 2 + a.h / 2, cyl, cxl + a.w / 2 - a.h / 2, cyl, a.h / 2 + 2)) return true;
+    return false;
+  };
+  const labels = shape.labels.filter((a) => a.kind !== "mini" || !onLine(a)).sort((a, b) => a.categoryId - b.categoryId || a.kind.localeCompare(b.kind) || a.x - b.x);
   return {
     final,
     heading: scene.heading,
