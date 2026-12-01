@@ -135,16 +135,18 @@ export function OverviewCanvas({ categories, onEnterCategory, reducedMotion }: O
     if (!zoom) paint(0, null, hot);
   }, [paint, hot, zoom]);
 
-  // 확대 움직임
+  // 확대 움직임: 확대 상태에만 묶는다. 그리기 함수는 ref 로 읽어, 도중에 자료가 새로 와도 처음부터 다시 하지 않는다
   const enterRef = useRef(onEnterCategory);
   enterRef.current = onEnterCategory;
+  const paintRef = useRef(paint);
+  paintRef.current = paint;
   useEffect(() => {
     if (!zoom) return;
     const start = performance.now();
     let raf = 0;
     const step = (now: number) => {
       const p = Math.min(1, (now - start) / ZOOM_MS);
-      paint(ease(p), zoom.focus, null);
+      paintRef.current(ease(p), zoom.focus, null);
       if (p < 1) raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
@@ -153,7 +155,7 @@ export function OverviewCanvas({ categories, onEnterCategory, reducedMotion }: O
       cancelAnimationFrame(raf);
       clearTimeout(done);
     };
-  }, [zoom, paint]);
+  }, [zoom]);
 
   const enter = (a: OverviewLabel) => {
     if (zoom) return;
