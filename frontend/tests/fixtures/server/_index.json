@@ -354,6 +354,11 @@
     "path": "/api/yggdrasil/log?document_id=7",
     "status": 200
   },
+  "ygg_overview": {
+    "method": "GET",
+    "path": "/api/yggdrasil/overview",
+    "status": 200
+  },
   "ygg_revision": {
     "method": "POST",
     "path": "/api/documents/7/revisions",

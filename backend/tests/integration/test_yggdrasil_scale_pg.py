@@ -107,6 +107,7 @@ def test_requests_stay_fast_after_precomputing(seeded):
     clog, timings["log?category_id"] = _timed(lambda: q.log(category_id=mid, limit=50))
     first = log["items"][-1]
     _, timings["diff"] = _timed(lambda: q.diff(first["document_id"], first["id"]))
+    overview, timings["overview"] = _timed(lambda: q.overview())
     print(f"\nYGGDRASIL TIMINGS ({docs} documents / {commits} changes): "
           + ", ".join(f"{k} {v:.3f}s" for k, v in timings.items()))
     assert len(log["items"]) == 50 and log["next_cursor"]
@@ -116,8 +117,15 @@ def test_requests_stay_fast_after_precomputing(seeded):
     assert sub["total_documents"] < docs and all(d["document"]["category_path"][:2] == ["학습", "생성형 AI와 서비스개발"]
                                                   for b in sub["branches"] for d in b["documents"])
     assert all(c["added_lines"] is not None for c in clog["items"])
+    by_id = {c["id"]: c for c in overview["categories"]}
+    assert sum(by_id[c]["documents"] for c in info["categories"] if by_id[c]["parent_id"] is None) == docs
+    assert sum(by_id[c]["commits"] for c in info["categories"] if by_id[c]["parent_id"] is None) == commits
+    assert by_id[mid]["commits"] == sum(d["total_commits"] for b in sub["branches"] for d in b["documents"])
+    assert by_id[mid]["documents"] == sub["total_documents"]
     for name, seconds in timings.items():
         assert seconds < LIMIT_SECONDS, (name, seconds)
+    if SCALE:
+        assert timings["overview"] < 0.3, timings["overview"]  # 첫 화면 목표
 
 
 def test_requests_do_not_read_bodies_once_filled(seeded, monkeypatch):

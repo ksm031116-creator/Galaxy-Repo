@@ -1,4 +1,4 @@
-"""Yggdrasil Diff 읽기: 나무, 변경 목록, 차이, 저장 공간 (FR100~FR102, FR106).
+"""Yggdrasil Diff 읽기: 첫 화면 카테고리 수, 나무, 변경 목록, 차이, 저장 공간 (FR100~FR102, FR106).
 
 목록과 나무는 본문 글을 꺼내지 않는다(본문 지문으로 번호를 만들고, 줄 수는 저장해 둔 것을 읽는다). 본문 글은 차이
 보기 한 건의 두 본문과, 아직 세지 않은 줄 수를 셀 때만 꺼낸다(`line_stats`).
@@ -150,6 +150,32 @@ class YggdrasilQueries:
         body = body_diff(old_text, new_text, first=before is None)
         return {"document_id": document_id, "from": public(before) if before else None, "to": public(target),
                 "fields": fields, "body": body}
+
+    def overview(self) -> dict:
+        """첫 화면: 지워지지 않은 모든 카테고리(id 순)와, 그 카테고리·아래 카테고리에 든 자료 수와 변경 수의 합.
+
+        변경 수는 나무·목록과 같다: `plan_commits` 는 처음 넣음 하나에 저장된 버전마다 하나씩 변경을 만든다
+        (`_states` = 버전 + 1). 그래서 자료별 변경 수 = 버전 수 + 1 이고, 나무가 자료를 고를 때 쓰는 버전 수 세기와
+        같은 수다. 이력을 만들지 않고 카테고리별 (자료 수, 버전 수)만 한 번에 센다(본문·줄 수를 읽지 않는다).
+        자료는 자기 카테고리에서 살아 있는 위 카테고리를 따라 올라가며 더한다(지운 카테고리에서 끊긴다:
+        `category_tree.descendants` 가 지운 카테고리 아래로 내려가지 않는 것과 같다).
+        """
+        with self._uow() as uow:
+            cats = uow.yggdrasil.live_categories()
+            direct = uow.yggdrasil.live_counts_by_category()
+        parent = {c["id"]: c["parent_id"] for c in cats}
+        counts = {c["id"]: [0, 0] for c in cats}
+        for row in direct:
+            cid, seen = row["category_id"], set()
+            while cid in parent and cid not in seen:
+                seen.add(cid)
+                counts[cid][0] += row["documents"]
+                counts[cid][1] += row["documents"] + row["versions"]  # 자료마다 버전 수 + 1
+                cid = parent[cid]
+        return {"generated_at": iso(self._clock()),
+                "categories": [{"id": c["id"], "parent_id": c["parent_id"], "name": c["name"],
+                                "color_index": c["color_index"], "documents": counts[c["id"]][0],
+                                "commits": counts[c["id"]][1]} for c in sorted(cats, key=lambda c: c["id"])]}
 
     def storage(self) -> dict:
         with self._uow() as uow:

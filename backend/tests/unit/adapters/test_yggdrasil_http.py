@@ -33,6 +33,9 @@ class Queries:
     def storage(self):
         return {"objects": 0}
 
+    def overview(self):
+        return {"generated_at": "2026-12-01T00:00:00Z", "categories": []}
+
 
 class Revisions:
     def __init__(self, tmp):
@@ -72,7 +75,7 @@ def make_client(tmp_path, mode):
 
 @pytest.mark.parametrize("method,path", [
     ("get", "/api/yggdrasil/tree"), ("get", "/api/yggdrasil/log"), ("get", "/api/yggdrasil/diff?document_id=1&to=abc"),
-    ("get", "/api/yggdrasil/storage"), ("post", "/api/documents/1/revisions"),
+    ("get", "/api/yggdrasil/storage"), ("get", "/api/yggdrasil/overview"), ("post", "/api/documents/1/revisions"),
     ("get", "/api/documents/1/revisions/abc1234/original")])
 def test_unauthenticated_requests_get_401_in_accounts_mode(tmp_path, method, path):
     r = make_client(tmp_path, "accounts").request(method, path, headers=POST)
@@ -90,6 +93,8 @@ def test_reads_pass_arguments_through(tmp_path):
         "document_id": 3, "to": "aaa", "from": "bbb"}
     assert c.get("/api/yggdrasil/diff?document_id=3&to=aaa", headers=BASE).json()["from"] is None
     assert c.get("/api/yggdrasil/storage", headers=BASE).json() == {"objects": 0}
+    assert c.get("/api/yggdrasil/overview", headers=BASE).json() == {"generated_at": "2026-12-01T00:00:00Z",
+                                                                     "categories": []}
 
 
 def test_error_codes_map_to_status_numbers(tmp_path):

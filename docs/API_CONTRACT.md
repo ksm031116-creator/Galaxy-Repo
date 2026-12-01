@@ -431,6 +431,7 @@
 
 | 요청 | 설명 | 응답 |
 |---|---|---|
+| `GET /api/yggdrasil/overview` | 첫 화면(카테고리가 가지인 나무)의 카테고리별 자료 수·변경 수 | 200 Overview |
 | `GET /api/yggdrasil/tree` | 나무를 그릴 자료. 쿼리 `limit_per_document`(기본 30, 최대 100), `max_documents`(기본 200), `category_id`(그 카테고리와 아래의 자료만) | 200 Tree / 404 `category.not_found` |
 | `GET /api/yggdrasil/log` | 변경 목록(최근 것부터). 쿼리 `document_id`, `category_id`, `actor`(`user`·`ai`·`system`), `limit`(기본 50), `cursor` | 200 `{ "items": [Commit], "next_cursor": null }` |
 | `GET /api/yggdrasil/diff` | 두 변경 사이의 차이. 쿼리 `document_id`, `to`(커밋 번호), `from`(생략하면 `to`의 바로 앞) | 200 Diff / 404 `commit.not_found` |
@@ -494,6 +495,22 @@
 - 한 자료 안의 순서(`seq`)는 넣은 순서 그대로다. 변경 목록은 `at` 기준 최근 것부터이고, 같은 `at`이면 자료 번호·`seq`가 큰 것부터다. `cursor`는 마지막 줄의 (`at`, 자료 번호, `seq`)를 가리키므로 원래 시각으로 끼어드는 변경이 있어도 페이지 사이에 빠지거나 겹치는 줄이 없다.
 - `GET /api/yggdrasil/log?category_id=`는 그 카테고리 아래 카테고리의 자료도 포함한다.
 - `added_lines`, `removed_lines`는 본문 기준이다. 본문이 안 바뀌었으면 둘 다 0이다.
+
+**Overview**
+
+```json
+{
+  "generated_at": "2026-12-01T01:30:00Z",
+  "categories": [
+    { "id": 1, "parent_id": null, "name": "학습", "color_index": 2, "documents": 165, "commits": 812 }
+  ]
+}
+```
+
+- 지워지지 않은 **모든 카테고리**를 id 오름차순으로 준다(자료가 0이어도. "미분류"도 하나다).
+- `documents`: 그 카테고리와 **모든 아래 카테고리**에 든, 휴지통에 없는 자료 수. 지운 카테고리 아래는 세지 않는다(`log?category_id=`와 같다).
+- `commits`: 그 자료들의 변경 수 합. `GET /api/yggdrasil/log?category_id=`를 끝까지 넘겨 받은 건수, `GET /api/yggdrasil/tree?category_id=`(`max_documents`가 충분할 때)의 자료별 `total_commits` 합과 같다. 본문 지문만으로 세므로 본문을 읽지 않는다.
+- 인증·권한은 다른 Yggdrasil 읽기와 같다(accounts 모드에서 로그인 없으면 401 `auth.required`).
 
 **Tree**
 
