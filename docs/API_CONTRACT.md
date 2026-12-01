@@ -360,6 +360,10 @@
 - `Version.fields`는 **그 버전의 모습과 그다음 모습(다음 버전 또는 지금)이 다른 항목**이다. 이름은 `title`, `summary`, `keywords`, `category`, `body_markdown`이다(`body`가 아니다).
 - `snapshot`은 `title`, `summary`, `keywords`, `category`(CategoryRef 또는 null)에 더해 `category_id`, `category_reason`, `locks`가 오고,
   **`body_markdown`은 AI 정리가 남긴 버전에는 없다**(본문을 모르는 쪽이 만든 스냅샷). 화면은 없는 본문을 "달라짐"으로 보이지 않는다.
+- **이 버전으로 되돌리기 = 그 변경 직후의 전체 모습**(제목·요약·핵심 단어·카테고리·잠금 + 본문 + 원본 파일). 버전의 스냅샷에 본문·원본 칸이 없으면(AI 정리가 남긴 것)
+  그보다 뒤 스냅샷 가운데 가장 가까운 것의 값을 그 시점의 값으로 본다(Yggdrasil 변경 목록과 같은 규칙). 뒤 스냅샷 어디에도 없으면 지금 값 그대로다.
+  원본 파일이 달라지면 원본 정보(지문·이름·mime·크기)도 되돌리고, 되돌리기 변경의 `fields`에 `original`이 들어간다(본문만 같고 원본만 달라도 건너뛰지 않는다).
+  옛 원본 파일은 자료가 살아 있는 동안 어떤 버전의 스냅샷이 가리키므로 지워지지 않는다.
 - `POST .../versions/{n}/restore`의 응답은 DocumentDetail에 `restore_notes`(알림 코드 목록, 없으면 `[]`)를 더한 것이다.
   코드는 `version.category_missing`(그 버전의 카테고리가 없어져 "미분류"로 되돌림). 바뀐 것이 없으면 새 버전을 만들지 않는다.
 - `POST /api/change-sets/{id}/revert`의 새 묶음은 `kind: "revert"`, `summary: "change_set.reverted"`다.
