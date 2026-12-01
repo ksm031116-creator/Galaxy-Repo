@@ -10,7 +10,7 @@ from app.domain.code_files import (
 from app.domain.file_rules import detect_format
 
 DESIGN_EXTENSIONS = ("py js jsx ts tsx java kt c h cpp cs go rs rb php swift sql sh ps1 json yaml yml toml ini xml "
-                     "html css scss ipynb").split()
+                     "html css scss ipynb log").split()
 
 
 def test_every_extension_of_the_design_is_accepted():
