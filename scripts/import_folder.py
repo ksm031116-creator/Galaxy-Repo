@@ -82,8 +82,8 @@ class Server:
         """파일을 메모리에 다 올리지 않고 조각으로 보낸다(100MB 넘는 발표 자료가 있다)."""
         boundary = "----galaxyimport" + uuid.uuid4().hex
         head = b""
-        for name, value in fields.items():
-            head += (f"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n").encode("utf-8")
+        for key, value in fields.items():  # 주의: 매개변수 name(올릴 파일 이름)과 겹치지 않게 key 로 쓴다
+            head += (f"--{boundary}\r\nContent-Disposition: form-data; name=\"{key}\"\r\n\r\n{value}\r\n").encode("utf-8")
         # 파일 이름은 브라우저처럼 UTF-8 그대로 보낸다(따옴표와 줄바꿈만 바꾼다)
         safe_name = (name or file.name).replace('"', "%22").replace("\r", " ").replace("\n", " ")
         head += (f"--{boundary}\r\nContent-Disposition: form-data; name=\"{field}\"; filename=\"{safe_name}\"\r\n"
