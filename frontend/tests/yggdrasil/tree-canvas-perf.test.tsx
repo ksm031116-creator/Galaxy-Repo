@@ -30,6 +30,8 @@ afterEach(() => {
 
 const props = { selectedDoc: null, selectedCommit: null, onSelectCommit: () => {}, onSelectDocument: () => {}, reducedMotion: true, onEnterCategory: () => {} };
 const labelPos = () => screen.getAllByTestId("ygg-bough-label").map((x) => ({ x: parseFloat((x as HTMLElement).style.left), y: parseFloat((x as HTMLElement).style.top) }));
+// jsdom 에는 PointerEvent 가 없어 fireEvent.pointerMove 는 좌표를 싣지 못한다. 마우스 이벤트로 좌표를 실어 보낸다
+const pointer = (el: Element, type: string, x: number, y: number) => fireEvent(el, new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true }));
 const layout = () => layoutTree(tree([{ id: 1, docs: [1, 2, 3] }, { id: 2, docs: [4, 5] }, { id: 3, docs: [6] }]));
 
 describe("TreeCanvas: 이름표 자리 계산은 보기가 바뀔 때만", () => {
@@ -38,7 +40,7 @@ describe("TreeCanvas: 이름표 자리 계산은 보기가 바뀔 때만", () =>
     const canvas = screen.getByTestId("ygg-canvas");
     const before = spy.mock.calls.length;
     expect(before).toBeGreaterThan(0);
-    for (let i = 0; i < 30; i++) fireEvent.pointerMove(canvas, { clientX: 20 + i * 25, clientY: 40 + i * 15 });
+    for (let i = 0; i < 30; i++) pointer(canvas, "pointermove", 20 + i * 25, 40 + i * 15);
     expect(spy.mock.calls.length).toBe(before);
   });
 
@@ -47,15 +49,15 @@ describe("TreeCanvas: 이름표 자리 계산은 보기가 바뀔 때만", () =>
     const canvas = screen.getByTestId("ygg-canvas");
     const start = labelPos();
     const before = spy.mock.calls.length;
-    fireEvent.pointerDown(canvas, { clientX: 100, clientY: 100, pointerId: 1 });
-    for (let i = 1; i <= 20; i++) fireEvent.pointerMove(canvas, { clientX: 100 + i * 3, clientY: 100 + i * 2, pointerId: 1 });
+    pointer(canvas, "pointerdown", 100, 100);
+    for (let i = 1; i <= 20; i++) pointer(canvas, "pointermove", 100 + i * 3, 100 + i * 2);
     expect(spy.mock.calls.length).toBe(before);
     // 60, 40 만큼 끌었으니 이름표도 그만큼 옮겨져 있다
     labelPos().forEach((p, i) => {
       expect(p.x).toBeCloseTo(start[i].x + 60, 6);
       expect(p.y).toBeCloseTo(start[i].y + 40, 6);
     });
-    fireEvent.pointerUp(canvas, { clientX: 160, clientY: 140, pointerId: 1 });
+    pointer(canvas, "pointerup", 160, 140);
     expect(spy.mock.calls.length).toBe(before + 1);
   });
 

@@ -28,6 +28,22 @@ export interface TreeCanvasProps {
 type Hover = { kind: "node"; commit: Commit; x: number; y: number; at: Pt } | { kind: "branch"; branch: LaidBranch; x: number; y: number } | null;
 
 const DRAG_PX = 4;
+/** 휠 확대가 이만큼(ms) 멈추면 이름표 자리를 다시 계산한다 */
+const SETTLE_MS = 150;
+
+type Rect = { x: number; y: number; w: number; h: number };
+
+const sameHover = (a: Hover, b: Hover) =>
+  a === b || (!!a && !!b && (a.kind === "node" && b.kind === "node" ? a.commit.id === b.commit.id : a.kind === "branch" && b.kind === "branch" && a.branch.documentId === b.branch.documentId));
+
+/** 보기 a 에서 놓은 이름표 자리를 보기 b 로 옮긴다(이름표 크기는 그대로). 끄는 동안 다시 계산하지 않고 따라 움직이게 한다 */
+function follow(spots: LabelSpot[], a: View, b: View): LabelSpot[] {
+  if (a === b || (a.k === b.k && a.tx === b.tx && a.ty === b.ty)) return spots;
+  const f = b.k / a.k;
+  const mx = (x: number) => (x - a.tx) * f + b.tx;
+  const my = (y: number) => (y - a.ty) * f + b.ty;
+  return spots.map((s) => ({ ...s, x: mx(s.x), y: my(s.y), ax: mx(s.ax), ay: my(s.ay) }));
+}
 
 export function findHit(layout: TreeLayout, view: View, screen: Pt): Hover {
   const w = toWorld(view, screen);
@@ -66,6 +82,28 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
   const drag = useRef<{ x: number; y: number; tx: number; ty: number; moved: boolean } | null>(null);
   const [hover, setHover] = useState<Hover>(null);
   const [, setTick] = useState(0);
+  const tipRef = useRef<HTMLDivElement>(null);
+  // 이름표 자리는 이 보기(labelView)와 배치·카드 위치가 바뀔 때만 계산한다. 끄는 동안은 view.current 로 옮기기만 한다
+  const [labelView, setLabelView] = useState<View>(view.current);
+  const cards = useRef<Rect[]>([]);
+  const [cardsKey, setCardsKey] = useState("");
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  /** 나무 칸 위에 떠 있는 카드(범례·저장 공간)의 네모(캔버스 기준 화면 px). 이름표가 그 밑에 숨지 않게 한다. 렌더 밖에서 재어 둔다 */
+  const measureCards = useCallback(() => {
+    const host = wrap.current?.parentElement;
+    const c = canvas.current?.getBoundingClientRect();
+    const rects: Rect[] =
+      host && c
+        ? [...host.querySelectorAll<HTMLElement>(".ygg-legend, .ygg-storage")].map((el) => {
+            const r = el.getBoundingClientRect();
+            return { x: r.left - c.left + r.width / 2, y: r.top - c.top + r.height / 2, w: r.width, h: r.height };
+          })
+        : [];
+    const key = JSON.stringify(rects);
+    cards.current = rects;
+    setCardsKey(key);
+  }, []);
 
   const state = useMemo(() => ({ selectedDoc, selectedCommit, tint }), [selectedDoc, selectedCommit, tint]);
   const stateRef = useRef(state);
@@ -87,16 +125,19 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
       view.current = fitView(layoutRef.current.bounds, r.width, r.height);
       fitted.current = true;
     }
-    setTick((n) => n + 1);
+    measureCards();
+    setLabelView(view.current);
     dirty.current = true;
     redraw.current();
-  }, []);
+  }, [measureCards]);
 
-  const applyView = (v: View, byUser = true) => {
+  /** settle=false 면 이름표 자리는 다시 계산하지 않고 옮기기만 한다(끄는 동안·휠 확대 동안) */
+  const applyView = (v: View, byUser = true, settle = true) => {
     touched.current = byUser;
     view.current = v;
     dirty.current = true;
-    setTick((n) => n + 1);
+    if (settle) setLabelView(v);
+    else setTick((n) => n + 1);
     redraw.current();
   };
 
@@ -183,11 +224,25 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
       view.current = fitView(layout.bounds, size.current.w, size.current.h);
       fitted.current = true;
       touched.current = false;
-      setTick((n) => n + 1); // 이름표 자리도 새 위치로
+      setLabelView(view.current); // 이름표 자리도 새 위치로
     }
     dirty.current = true;
     redraw.current();
   }, [layout, state]);
+
+  // 카드(저장 공간 등)는 자료가 온 뒤 나타나므로 배치가 바뀔 때도 다시 잰다
+  useEffect(() => {
+    measureCards();
+  }, [layout, measureCards]);
+
+  useEffect(
+    () => () => {
+      if (settleTimer.current) clearTimeout(settleTimer.current);
+    },
+    [],
+  );
+
+  const spots = useMemo(() => placeBoughLabels(layout, labelView, cards.current), [layout, labelView, cardsKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const local = (e: { clientX: number; clientY: number }): Pt => {
     const r = canvas.current!.getBoundingClientRect();
@@ -195,7 +250,16 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
   };
 
   const setHoverTo = (h: Hover) => {
+    const same = sameHover(hoverRef.current, h);
     hoverRef.current = h;
+    if (same) {
+      // 가리키는 대상이 같으면 다시 렌더하지 않고 말풍선 자리만 옮긴다
+      if (h && tipRef.current) {
+        tipRef.current.style.left = `${h.x + 14}px`;
+        tipRef.current.style.top = `${h.y + 14}px`;
+      }
+      return;
+    }
     setHover(h);
     redraw.current();
   };
@@ -206,7 +270,7 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
     if (d) {
       if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > DRAG_PX) d.moved = true;
       if (d.moved) {
-        applyView({ ...view.current, tx: d.tx + (e.clientX - d.x), ty: d.ty + (e.clientY - d.y) });
+        applyView({ ...view.current, tx: d.tx + (e.clientX - d.x), ty: d.ty + (e.clientY - d.y) }, true, false);
         return;
       }
     }
@@ -216,6 +280,7 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
   const onPointerUp = (e: React.PointerEvent) => {
     const d = drag.current;
     drag.current = null;
+    if (d?.moved) setLabelView(view.current); // 손을 떼면 이름표 자리를 다시 계산한다
     if (!d || d.moved) return;
     const hit = findHit(layout, view.current, local(e));
     if (hit?.kind === "node") onSelectCommit(hit.commit);
@@ -227,7 +292,13 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
   wheelRef.current = (e: WheelEvent) => {
     e.preventDefault();
     const p = local(e);
-    applyView(zoomAt(view.current, Math.exp(-e.deltaY * 0.0015), p.x, p.y));
+    applyView(zoomAt(view.current, Math.exp(-e.deltaY * 0.0015), p.x, p.y), true, false);
+    // 휠이 멈추면 이름표 자리를 한 번 다시 계산한다
+    if (settleTimer.current) clearTimeout(settleTimer.current);
+    settleTimer.current = setTimeout(() => {
+      settleTimer.current = null;
+      setLabelView(view.current);
+    }, SETTLE_MS);
   };
   useEffect(() => {
     const el = canvas.current;
@@ -243,16 +314,8 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
     else if (e.key === "0") reset();
   };
 
-  /** 나무 칸 위에 떠 있는 카드(범례·저장 공간)의 네모(캔버스 기준 화면 px). 이름표가 그 밑에 숨지 않게 한다 */
-  const cardRects = () => {
-    const host = wrap.current?.parentElement;
-    const c = canvas.current?.getBoundingClientRect();
-    if (!host || !c) return [];
-    return [...host.querySelectorAll<HTMLElement>(".ygg-legend, .ygg-storage")].map((el) => {
-      const r = el.getBoundingClientRect();
-      return { x: r.left - c.left + r.width / 2, y: r.top - c.top + r.height / 2, w: r.width, h: r.height };
-    });
-  };
+  // 곁가지 이름표: 자기 곁가지 옆(바깥쪽), 다른 이름표·마디·갈림을 피한 자리. 가지에서 멀면 가는 선으로 잇는다
+  const shown = follow(spots, labelView, view.current);
 
   const tip =
     hover?.kind === "node"
@@ -285,24 +348,16 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
         }}
         onKeyDown={onKeyDown}
       />
-      {(() => {
-        // 곁가지 이름표: 자기 곁가지 옆(바깥쪽), 다른 이름표·마디·갈림을 피한 자리. 가지에서 멀면 가는 선으로 잇는다
-        const spots = placeBoughLabels(layout, view.current, cardRects());
-        return (
-          <>
-            <svg className="ygg-label-lines" aria-hidden>
-              {spots.map((s, i) =>
-                s.line ? <line key={layout.boughs[i].categoryId} x1={s.ax} y1={s.ay} x2={Math.max(s.x - s.w / 2, Math.min(s.ax, s.x + s.w / 2))} y2={Math.max(s.y - s.h / 2, Math.min(s.ay, s.y + s.h / 2))} /> : null,
-              )}
-            </svg>
-            {layout.boughs.map((b, i) => (
-              <BoughLabel key={b.categoryId} bough={b} at={spots[i]} onEnter={onEnterCategory} />
-            ))}
-          </>
-        );
-      })()}
+      <svg className="ygg-label-lines" aria-hidden>
+        {shown.map((s, i) =>
+          s.line ? <line key={layout.boughs[i].categoryId} x1={s.ax} y1={s.ay} x2={Math.max(s.x - s.w / 2, Math.min(s.ax, s.x + s.w / 2))} y2={Math.max(s.y - s.h / 2, Math.min(s.ay, s.y + s.h / 2))} /> : null,
+        )}
+      </svg>
+      {layout.boughs.map((b, i) => (
+        <BoughLabel key={b.categoryId} bough={b} at={shown[i]} onEnter={onEnterCategory} />
+      ))}
       {tip && hover && (
-        <div role="tooltip" data-testid="ygg-tooltip" className="ygg-tip" style={{ left: hover.x + 14, top: hover.y + 14 }}>
+        <div ref={tipRef} role="tooltip" data-testid="ygg-tooltip" className="ygg-tip" style={{ left: hover.x + 14, top: hover.y + 14 }}>
           {tip}
         </div>
       )}
