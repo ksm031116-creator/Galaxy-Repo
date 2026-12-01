@@ -2,6 +2,21 @@
 
 단계가 끝날 때마다 한 것, 확인한 것, 남은 것을 적는다. 새 기록은 위에 쌓는다.
 
+## 가져온 이력 (FR114, `feature/imported-history`, 2026-12-01)
+
+### 한 것
+- 올리기 두 요청(`POST /api/documents/files`, `POST /api/documents/{id}/revisions`)에 선택 항목 `authored_at`·`note`·`analyze`를 더했다. 소유자만 쓰고(팀원 403), 틀린 값은 아무것도 저장하기 전에 400 `request.invalid`로 거절한다.
+- 순서 파일 0014 `change_marks`와 저장소 어댑터. 처음 넣은 변경은 `version_no = 0`, 새 버전은 그때 만든 버전 행의 번호. 자료를 완전히 지우면 함께 지워진다.
+- `analyze=false`면 변환 작업 payload에 싣고, 변환·색인 뒤 AI 작업 없이 `done`으로 끝낸다(`indexing -> done` 전이 허용, 변환 실패면 `convert_failed`). 토큰이 없어 기다리는 `waiting_ai`와 섞이지 않는다. 나중에 `reanalyze`로 정리할 수 있다.
+- Commit에 `note`·`recorded_at`. 표시에 `authored_at`이 있으면 `at`은 그 시각. 변경 번호·`seq`·종류 맞춤은 실제 시각과 내용으로만 정한다. 변경 목록은 `at` 기준 최근 것부터, 동률은 자료 번호·`seq`, cursor는 (`at`, 자료 번호, `seq`) 키로 바꿨다. 감사 기록의 시각은 그대로이고 detail에만 `authored_at`·`note`를 남긴다.
+- 화면: 변경 목록 줄(고정폭 한 줄 말줄임 + 글자 표시 "가져온 이력"), 차이 보기 머리말(메모, 넣은 때), 나무 마우스 올림 글(메모). 가짜 API와 데모에도 같은 칸.
+
+### 확인한 것
+- 단위·lint·화면·타입 검사·통합: 보고서에 실제 출력을 적었다. 응답 모양 견주기(`test_contract_fixtures.py`, `server-fixtures-yggdrasil.test.tsx`)는 기록 파일을 다시 만들지 않았다.
+
+### 남은 것
+- 합친 뒤 `scripts/test.sh record-fixtures`로 기록을 한 번에 다시 만든다(Commit의 새 칸 두 개).
+
 ## Yggdrasil Diff 합치기와 실제 서버 확인 (본줄기, 2026-12-01)
 
 ### 한 것
