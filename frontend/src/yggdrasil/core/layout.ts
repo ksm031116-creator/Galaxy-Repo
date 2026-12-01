@@ -48,6 +48,8 @@ const TRUNK_BASE = 150;
 const TRUNK_BELOW = 700;
 const PUSH_STEP = 4;
 const PUSH_MAX = 9000;
+/** 구슬 둘레·이름표를 이어지는 줄기에서도 떼어 놓으려고 밀어 보는 한도 */
+const PUSH_SOFT = 700;
 const CHUNK_OVER = 8;
 const CHUNK_SIZE = 5;
 const MIN_FORK_TRUNK = 56;
@@ -628,9 +630,20 @@ function buildLimb(node: LimbSpec, h0: number, lo: number, hi: number, cx: Ctx):
     const vx = ux(p.hn);
     const vy = uy(p.hn);
     const w = limbLineWidth(node, p.wtAfter);
-    const collides = collider(flatT(child), flatL(child), flatP(child), flatT(rest), flatL(rest), w, c.kind === "limb", cx.gap);
-    let ell = node.role === "root" ? MIN_FORK_TRUNK : c.kind === "leaf" ? MIN_FORK_TWIG : MIN_FORK_LIMB;
-    for (; ell < PUSH_MAX; ell += PUSH_STEP) if (!collides(ell * vx, ell * vy)) break;
+    const start = node.role === "root" ? MIN_FORK_TRUNK : c.kind === "leaf" ? MIN_FORK_TWIG : MIN_FORK_LIMB;
+    const childT = flatT(child);
+    const childL = flatL(child);
+    const restT = flatT(rest);
+    const restL = flatL(rest);
+    // 먼저 옆 가지의 구슬 둘레·이름표가 이어지는 줄기와도 떨어지는 자리를 찾는다. 구슬이 줄기에 가까이 붙어(짧은 구슬 줄기)
+    // 밀어도 떨어질 수 없으면, 그 검사만 빼고 다시 찾는다(이름표끼리·가지·마디와는 언제나 떨어진다)
+    let ell = start;
+    const strict = collider(childT, childL, flatP(child), restT, restL, w, c.kind === "limb", cx.gap);
+    for (; ell < PUSH_SOFT; ell += PUSH_STEP) if (!strict(ell * vx, ell * vy)) break;
+    if (ell >= PUSH_SOFT) {
+      const loose = collider(childT, childL, [], restT, restL, w, c.kind === "limb", cx.gap);
+      for (ell = start; ell < PUSH_MAX; ell += PUSH_STEP) if (!loose(ell * vx, ell * vy)) break;
+    }
     translate(rest, ell * vx, ell * vy);
     rest.lim.push({ x1: 0, y1: 0, x2: ell * vx, y2: ell * vy, w, owner: node, k });
     merge(rest, child);
