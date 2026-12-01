@@ -21,6 +21,7 @@ export const AUDIT_ACTIONS = [
   "category.merged",
   "category.renamed",
   "category.reviewed",
+  "category.deleted",
   "document.converted",
   "document.version_restored",
   "document.retried",

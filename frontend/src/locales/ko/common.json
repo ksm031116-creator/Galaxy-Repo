@@ -121,7 +121,9 @@
       "not_found": "작업을 찾을 수 없습니다."
     },
     "category": {
-      "not_found": "카테고리를 찾을 수 없습니다."
+      "not_found": "카테고리를 찾을 수 없습니다. 이미 지워졌을 수 있습니다.",
+      "not_empty": "자료가 들어 있는 카테고리는 지울 수 없습니다.",
+      "protected": "'미분류'는 지울 수 없습니다."
     },
     "ai": {
       "unavailable": "지금은 AI를 쓸 수 없습니다. 검색 결과는 그대로 볼 수 있습니다.",
@@ -620,7 +622,12 @@
     "noCategoriesHelp": "자료를 올리면 AI가 카테고리를 만들어 분류합니다.",
     "pathLabel": "카테고리 경로",
     "reason": "분류 이유",
-    "includeDescendants": "하위 카테고리의 자료도 함께 보기 (모두 {{count}}건)"
+    "includeDescendants": "하위 카테고리의 자료도 함께 보기 (모두 {{count}}건)",
+    "delete": "카테고리 지우기",
+    "deleteTitle": "카테고리를 지울까요?",
+    "deleteBody": "'{{name}}' 카테고리와 아래 카테고리 {{count}}개를 지웁니다.",
+    "deleteConfirm": "지우기",
+    "deleted": "카테고리를 지웠습니다"
   },
   "audit": {
     "title": "변경 이력",
@@ -651,6 +658,7 @@
       "category_created": "카테고리를 만들었습니다",
       "category_merged": "카테고리를 합쳤습니다",
       "category_renamed": "카테고리 이름을 바꿨습니다",
+      "category_deleted": "카테고리를 지웠습니다",
       "account_requested": "가입을 요청했습니다",
       "account_approved": "가입을 승인했습니다",
       "account_rejected": "가입을 거절했습니다",

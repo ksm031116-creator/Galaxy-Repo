@@ -1,12 +1,24 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { FolderTree, Inbox, MousePointerClick } from "lucide-react";
+import { toast } from "sonner";
+import { FolderTree, Inbox, MousePointerClick, Trash2 } from "lucide-react";
+import { Button } from "../components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+} from "../components/ui/dialog";
 import { CategoryMarker } from "../components/badges";
 import { DocRow, DocRowSkeleton } from "../components/doc-row";
 import { CategoryTree } from "../features/categories/CategoryTree";
 import { breadcrumb, buildTree } from "../features/categories/tree";
+import { isOwner, useSession } from "../app/session";
 import { useApi } from "../shared/api/context";
+import { codeOf, errorKey } from "../shared/api/errors";
 import { useLoad } from "../shared/hooks";
 
 function ancestorIds(items: { id: number; parent_id: number | null }[], id: number): number[] {
@@ -20,6 +32,10 @@ function ancestorIds(items: { id: number; parent_id: number | null }[], id: numb
 export function CategoriesPage() {
   const { t } = useTranslation();
   const api = useApi();
+  const { session } = useSession();
+  const owner = isOwner(session);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [params, setParams] = useSearchParams();
   const selectedParam = params.get("selected");
   const selectedId = selectedParam && Number.isFinite(Number(selectedParam)) ? Number(selectedParam) : null;
@@ -52,6 +68,30 @@ export function CategoriesPage() {
     () => (selected ? api.listDocuments({ category_id: selected.id, include_descendants: withDescendants || undefined, limit: 50 }) : Promise.resolve(null)),
     [api, selected?.id, withDescendants],
   );
+
+  // 고른 카테고리와 아래에 자료가 하나도 없을 때만 소유자에게 지우기를 보인다(미분류는 지울 수 없다)
+  const descendantCount = (n: typeof node): number => (n ? n.children.reduce((s, c) => s + 1 + descendantCount(c), 0) : 0);
+  const canDelete = owner && !!selected && !!node && !selected.is_uncategorized && node.total === 0;
+
+  const removeCategory = async () => {
+    if (!selected) return;
+    setDeleting(true);
+    try {
+      await api.deleteCategory(selected.id);
+      setConfirmDelete(false);
+      toast.success(t("catpage.deleted"));
+      const next = new URLSearchParams(params);
+      next.delete("selected");
+      setParams(next);
+      await categories.reload();
+    } catch (e) {
+      setConfirmDelete(false);
+      toast.error(t(errorKey(codeOf(e))), { duration: Infinity, closeButton: true });
+      await categories.reload();
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const toggle = (id: number) =>
     setExpanded((prev) => {
@@ -103,6 +143,12 @@ export function CategoriesPage() {
                 </p>
                 <h2 className="text-base font-semibold leading-6 text-t1">{t("catpage.docsOf", { name: selected.name })}</h2>
                 {selected.description && <p className="text-sm text-t3">{selected.description}</p>}
+                {canDelete && (
+                  <Button size="sm" variant="danger" loading={deleting} onClick={() => setConfirmDelete(true)}>
+                    <Trash2 className="size-3.5" aria-hidden />
+                    {t("catpage.delete")}
+                  </Button>
+                )}
                 {node.total !== selected.document_count && (
                   <label className="flex w-fit items-center gap-2 text-[13px] text-t2">
                     <input
@@ -141,6 +187,24 @@ export function CategoriesPage() {
           )}
         </section>
       </div>
+
+      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+        <AlertDialogContent>
+          <AlertDialogTitle>{t("catpage.deleteTitle")}</AlertDialogTitle>
+          <AlertDialogDescription>{t("catpage.deleteBody", { name: selected?.name ?? "", count: descendantCount(node) })}</AlertDialogDescription>
+          <div className="mt-6 flex justify-end gap-2">
+            <AlertDialogCancel autoFocus>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                void removeCategory();
+              }}
+            >
+              {t("catpage.deleteConfirm")}
+            </AlertDialogAction>
+          </div>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

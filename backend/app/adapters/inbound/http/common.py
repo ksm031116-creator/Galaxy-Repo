@@ -10,6 +10,7 @@ from app.application.errors import AppError
 _STATUS = {
     "upload.too_large": 413,
     "document.conflict": 409, "document.duplicate": 409, "document.in_trash": 409, "document.busy": 409,
+    "category.not_empty": 409, "category.protected": 409,
     "change_set.already_reverted": 409, "revision.unchanged": 409, "revision.no_original": 404, "ai.quota_exceeded": 429, "ai.member_disabled": 403,
 }
 

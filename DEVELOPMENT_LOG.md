@@ -2,6 +2,17 @@
 
 단계가 끝날 때마다 한 것, 확인한 것, 남은 것을 적는다. 새 기록은 위에 쌓는다.
 
+## 카테고리 지우기 (FR18의 지우기, `feature/category-delete`, 2026-12-01)
+
+### 한 것
+- `DELETE /api/categories/{id}`: 소유자만(팀원 403). 그 카테고리와 아래 카테고리를 `deleted_at`으로 함께 지운다. 살아 있는 자료(휴지통 제외)가 있으면 409 `category.not_empty`(`detail.document_count`), 미분류는 409 `category.protected`, 없는·이미 지운 번호는 404. 감사 기록 `category.deleted`(경로, 함께 지운 아래 카테고리 수).
+- 구조: 판단 `domain/category_delete.py`, 흐름 `application/categories/delete.py`, HTTP `adapters/inbound/http/categories.py`(+registry 한 줄). 마이그레이션 없음.
+- 화면: 카테고리 화면에서 자료 0개인 카테고리에 소유자만 "카테고리 지우기"(확인 창, 목록 새로 고침, 알림). 오류 문구는 ko/en 언어 파일. 가짜 API도 같은 규칙.
+- 목록·은하·나무는 이미 `deleted_at`을 보거나(목록·은하) 살아 있는 자료에서만 만들어져서(나무) 조회는 고치지 않았다. 휴지통 복원은 기존 규칙(`resolve_restore_category`)이 지운 묶음에서도 맞게 돈다(시험으로 확인).
+
+### 남은 것
+- 실제 서버(돌고 있는 컨테이너)에는 올리지 않았다. 합친 뒤 이미지를 다시 만들어야 화면에 나온다.
+
 ## 새 파일 형식과 200MB 한도 (feature/import-formats, 2026-12-01)
 
 ### 한 것

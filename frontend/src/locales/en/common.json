@@ -121,7 +121,9 @@
       "not_found": "The job was not found."
     },
     "category": {
-      "not_found": "The category was not found."
+      "not_found": "The category was not found. It may already be deleted.",
+      "not_empty": "A category that still holds documents cannot be deleted.",
+      "protected": "'Uncategorized' cannot be deleted."
     },
     "ai": {
       "unavailable": "AI is not available right now. Search results still work.",
@@ -620,7 +622,12 @@
     "noCategoriesHelp": "When you add documents, the AI creates categories and files them.",
     "pathLabel": "Category path",
     "reason": "Why this category",
-    "includeDescendants": "Also show documents in subcategories ({{count}} in total)"
+    "includeDescendants": "Also show documents in subcategories ({{count}} in total)",
+    "delete": "Delete category",
+    "deleteTitle": "Delete this category?",
+    "deleteBody": "This deletes '{{name}}' and {{count}} categories below it.",
+    "deleteConfirm": "Delete",
+    "deleted": "Category deleted"
   },
   "audit": {
     "title": "History",
@@ -651,6 +658,7 @@
       "category_created": "Created a category",
       "category_merged": "Merged categories",
       "category_renamed": "Renamed a category",
+      "category_deleted": "Deleted a category",
       "account_requested": "Requested an account",
       "account_approved": "Approved an account",
       "account_rejected": "Rejected an account",

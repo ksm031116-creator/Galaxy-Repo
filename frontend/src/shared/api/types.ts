@@ -457,6 +457,7 @@ export interface Api {
   requestAnswer(question: string): Promise<{ job_id: number }>;
   getJob(id: number): Promise<Job>;
   listCategories(): Promise<{ items: Category[] }>;
+  deleteCategory(id: number): Promise<void>;
   setup(input: { setup_code: string; password: string }): Promise<void>;
   register(input: Credentials): Promise<void>;
   login(input: Credentials): Promise<void>;

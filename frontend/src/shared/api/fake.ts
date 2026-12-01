@@ -736,6 +736,23 @@ export class FakeApi implements Api {
     return { items };
   }
 
+  async deleteCategory(id: number): Promise<void> {
+    this.record("deleteCategory", id);
+    this.requireOwner();
+    const cat = this.categories.find((c) => c.id === id);
+    if (!cat) throw new ApiError(404, "category.not_found");
+    if (cat.is_uncategorized) throw new ApiError(409, "category.protected");
+    const ids = new Set([id]);
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const c of this.categories) if (c.parent_id !== null && ids.has(c.parent_id) && !ids.has(c.id)) grew = !!ids.add(c.id);
+    }
+    const count = this.documents.filter((d) => !d.deleted_at && d.category && ids.has(d.category.id)).length;
+    if (count > 0) throw new ApiError(409, "category.not_empty", { document_count: count });
+    this.categories = this.categories.filter((c) => !ids.has(c.id));
+    this.logAudit("category.deleted", { type: "category", id, title: cat.name });
+  }
+
   // ---- 계정 ----
   async setup(input: { setup_code: string; password: string }): Promise<void> {
     this.record("setup", input);
@@ -840,6 +857,14 @@ export class FakeApi implements Api {
     d.deleted_at = null;
     this.purgeAt.delete(id);
     this.logAudit("document.restored", this.docTarget(d));
+    // 카테고리가 지워졌으면 서버처럼 가장 가까운 살아 있는 위 카테고리, 없으면 미분류로 간다
+    const original = d.category?.id ?? null;
+    if (d.category && !this.categories.some((c) => c.id === original)) {
+      const alive = d.category.path.slice(0, -1).reverse().find((p) => this.categories.some((c) => c.id === p.id));
+      d.category = this.refOf(alive?.id ?? this.categories[0].id);
+      const reason = alive ? "ancestor" : "uncategorized";
+      return { ...structuredClone(d), restore_detail: { category_changed: true, reason, original_category_id: original } };
+    }
     return { ...structuredClone(d), restore_detail: { category_changed: false, reason: null, original_category_id: null } };
   }
 

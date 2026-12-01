@@ -30,6 +30,7 @@ export const httpApi: Api = {
   requestAnswer: (question) => apiFetch("/api/answers", jsonInit("POST", { question })),
   getJob: (id) => apiFetch(`/api/jobs/${id}`),
   listCategories: () => apiFetch("/api/categories"),
+  deleteCategory: (id) => apiFetch(`/api/categories/${id}`, { method: "DELETE" }),
   setup: (input) => apiFetch("/api/setup", jsonInit("POST", input)),
   register: (input) => apiFetch("/api/auth/register", jsonInit("POST", input)),
   login: (input) => apiFetch("/api/auth/login", jsonInit("POST", input)),

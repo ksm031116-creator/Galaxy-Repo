@@ -19,7 +19,7 @@
 | 400 | 입력이 잘못됨 (`*.invalid`, `upload.empty`) |
 | 401 / 403 | 로그인 필요 / 권한 없음 (`auth.required`, `auth.forbidden`, `request.bad_host`, `request.bad_origin`) |
 | 404 | 없음 (`document.not_found`, `job.not_found`, `category.not_found`) |
-| 409 | 충돌 (`document.duplicate`, `document.in_trash`, `document.conflict`) |
+| 409 | 충돌 (`document.duplicate`, `document.in_trash`, `document.conflict`, `category.not_empty`, `category.protected`) |
 | 413 | 너무 큼 (`upload.too_large`) |
 | 503 | 잠시 쓸 수 없음 (`ai.unavailable`) |
 
@@ -160,6 +160,7 @@
 | 요청 | 설명 | 응답 |
 |---|---|---|
 | `GET /api/categories` | 카테고리 전체(납작한 목록. 화면이 나무로 만든다) | 200 `{ "items": [Category] }` |
+| `DELETE /api/categories/{id}` | 카테고리 지우기(소유자). 그 카테고리와 **아래 카테고리 전부**를 함께 지운다 | 204 |
 
 **Category**
 
@@ -169,6 +170,13 @@
 
 - `document_count`는 그 카테고리에 바로 들어 있는 자료 수(아래 카테고리 것은 뺀다. 휴지통 제외).
 - 카테고리별 자료는 `GET /api/documents?category_id=3`으로 받는다.
+
+**카테고리 지우기 (FR18의 지우기)**
+- 소유자만 한다(팀원은 403 `auth.forbidden`). 지운 카테고리와 아래 카테고리는 `GET /api/categories`, `GET /api/galaxy`, 변경 기록 나무에 더는 나오지 않는다.
+- 그 카테고리와 아래 카테고리에 **살아 있는 자료(휴지통에 없는 자료)가 하나라도 있으면** 지우지 않고 409 `category.not_empty`, `detail`은 `{ "document_count": 3 }`. 휴지통에 있는 자료가 가리키고 있는 것은 괜찮다.
+- 휴지통의 자료를 되살릴 때는 기존 규칙(`restore_detail`)대로 가장 가까운 살아 있는 위 카테고리, 없으면 "미분류"로 간다.
+- "미분류"는 지울 수 없다: 409 `category.protected`. 없는 번호·이미 지운 카테고리는 404 `category.not_found`.
+- 변경 로그에 `category.deleted`를 남긴다. `target`은 `{ "type": "category", "id", "title": 이름 }`, `detail`은 `{ "path": ["마케팅", "브랜딩 사례"], "descendant_count": 1 }`(함께 지운 아래 카테고리 수).
 
 ## 전체 구조 화면
 
@@ -243,7 +251,7 @@
 ```
 
 - `actor.kind`: `user` | `ai` | `system`
-- `action` 예: `document.created`, `document.updated`, `document.deleted`, `document.restored`, `document.purged`, `document.analyzed`, `category.created`, `category.merged`, `category.renamed`, `account.requested`, `account.approved`, `account.rejected`, `settings.changed`
+- `action` 예: `document.created`, `document.updated`, `document.deleted`, `document.restored`, `document.purged`, `document.analyzed`, `category.created`, `category.merged`, `category.renamed`, `category.deleted`, `account.requested`, `account.approved`, `account.rejected`, `settings.changed`
 
 ## 작업 종류 (서버 안쪽 약속)
 
@@ -392,7 +400,7 @@
 - `GET /api/documents?category_id=&include_descendants=true`: 그 카테고리와 아래 카테고리의 자료(`total`도 같은 범위).
 - `GET /api/audit?actor=user|ai|system&login_id=&action=&document_id=`: `actor`는 행위자 종류, 로그인 ID는 `login_id`. 잘못된 `actor`는 400 `audit.invalid`.
 - 변경 로그 `action` 전체: `document.created|updated|deleted|restored|purged|converted|analyzed|retried|reanalyze_requested|version_restored`,
-  `category.created|merged|renamed|reviewed`, `account.requested|approved|rejected|setup_completed|login_locked`,
+  `category.created|merged|renamed|reviewed|deleted`, `account.requested|approved|rejected|setup_completed|login_locked`,
   `change_set.reverted`, `paper.fetched|merged|metadata_only`, `backup.requested|created|restored`, `galaxy.relayout`, `settings.changed`.
 - `GET /api/documents/{id}`의 `quality_note`는 이유 코드(예: `convert.short`)일 수 있고 화면이 문장으로 바꾼다.
 
@@ -405,7 +413,7 @@
 
 ### 서버가 돌려줄 수 있는 오류 코드 전체
 `upload.empty|too_large`, `url.invalid|blocked`, `memo.empty`, `document.not_found|duplicate|in_trash|conflict|busy|invalid`, `job.not_found`,
-`category.not_found`, `version.not_found`, `change_set.not_found|already_reverted`, `cursor.invalid`, `search.invalid`, `question.invalid`,
+`category.not_found|not_empty|protected`, `version.not_found`, `change_set.not_found|already_reverted`, `cursor.invalid`, `search.invalid`, `question.invalid`,
 `request.invalid|bad_host|bad_origin|missing_header|not_found|method_not_allowed`, `auth.required|forbidden|bad_credentials|pending|rejected|locked|id_taken|too_many_requests|login_id_invalid|mode_disabled`,
 `password.too_short|too_long`, `setup.bad_code`, `account.not_found|invalid_state`, `audit.invalid`, `backup.dump_failed|invalid|not_found|restore_failed`, `ai.unavailable|quota_exceeded|member_disabled`.
 문서의 `status_detail` 이유 코드: `ai.no_token|quota|login_failed|member_disabled`, `convert.unsupported|timeout|failed|encrypted|corrupt|encoding|error|memory|scanned|short|hwp_failed|hwpx_failed|archive_too_large`,

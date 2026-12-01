@@ -28,6 +28,8 @@ export const ERROR_CODES = [
   "document.not_found",
   "job.not_found",
   "category.not_found",
+  "category.not_empty",
+  "category.protected",
   "document.duplicate",
   "document.in_trash",
   "document.conflict",
