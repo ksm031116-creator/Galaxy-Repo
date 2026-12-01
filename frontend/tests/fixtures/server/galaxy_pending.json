@@ -11,7 +11,9 @@
         0.0,
         0.0
       ],
-      "document_count": 3
+      "document_count": 3,
+      "total_document_count": 3,
+      "radius": 16.0
     }
   ],
   "stars": [

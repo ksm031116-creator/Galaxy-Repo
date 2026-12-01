@@ -122,6 +122,33 @@
       "has_original": true
     },
     {
+      "id": "19b299f",
+      "document_id": 5,
+      "document_title": "교착 상태와 해결",
+      "seq": 2,
+      "is_head": true,
+      "at": "2026-12-01T09:00:00Z",
+      "recorded_at": null,
+      "note": null,
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner"
+      },
+      "action": "analyzed",
+      "fields": [
+        "title",
+        "summary",
+        "keywords",
+        "category"
+      ],
+      "version_no": 1,
+      "added_lines": 0,
+      "removed_lines": 0,
+      "restore_version_no": null,
+      "document_language": null,
+      "has_original": true
+    },
+    {
       "id": "cd375a4",
       "document_id": 6,
       "document_title": "교착 상태와 해결",
@@ -149,33 +176,6 @@
       "has_original": false
     },
     {
-      "id": "899be4e",
-      "document_id": 5,
-      "document_title": "교착 상태와 해결",
-      "seq": 2,
-      "is_head": true,
-      "at": "2026-12-01T09:00:00Z",
-      "recorded_at": null,
-      "note": null,
-      "actor": {
-        "kind": "ai",
-        "login_id": "owner"
-      },
-      "action": "analyzed",
-      "fields": [
-        "title",
-        "summary",
-        "keywords",
-        "category"
-      ],
-      "version_no": 1,
-      "added_lines": 0,
-      "removed_lines": 0,
-      "restore_version_no": null,
-      "document_language": null,
-      "has_original": true
-    },
-    {
       "id": "8b0233a",
       "document_id": 6,
       "document_title": "교착 상태와 해결",
@@ -198,7 +198,7 @@
       "has_original": false
     },
     {
-      "id": "ddf3000",
+      "id": "302b334",
       "document_id": 5,
       "document_title": "교착 상태와 해결",
       "seq": 1,

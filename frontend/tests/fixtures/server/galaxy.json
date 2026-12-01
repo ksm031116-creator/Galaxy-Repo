@@ -11,7 +11,9 @@
         0.0,
         0.0
       ],
-      "document_count": 0
+      "document_count": 0,
+      "total_document_count": 0,
+      "radius": 16.0
     },
     {
       "id": 2,
@@ -19,11 +21,13 @@
       "name": "천문학",
       "color_index": 0,
       "center": [
-        -44.237,
+        56.0,
         0.0,
-        40.535
+        0.0
       ],
-      "document_count": 1
+      "document_count": 1,
+      "total_document_count": 1,
+      "radius": 16.0
     },
     {
       "id": 3,
@@ -31,11 +35,13 @@
       "name": "요리",
       "color_index": 1,
       "center": [
-        7.395,
+        28.0,
         0.0,
-        -84.53
+        48.497
       ],
-      "document_count": 0
+      "document_count": 0,
+      "total_document_count": 1,
+      "radius": 52.0
     },
     {
       "id": 4,
@@ -43,11 +49,13 @@
       "name": "제빵",
       "color_index": 1,
       "center": [
-        50.009,
+        68.0,
         0.0,
-        -28.995
+        48.497
       ],
-      "document_count": 1
+      "document_count": 1,
+      "total_document_count": 1,
+      "radius": 12.0
     },
     {
       "id": 5,
@@ -55,11 +63,13 @@
       "name": "컴퓨터",
       "color_index": 3,
       "center": [
-        -118.177,
+        28.0,
         0.0,
-        -20.838
+        -48.497
       ],
-      "document_count": 0
+      "document_count": 0,
+      "total_document_count": 2,
+      "radius": 52.0
     },
     {
       "id": 6,
@@ -67,11 +77,13 @@
       "name": "운영체제",
       "color_index": 3,
       "center": [
-        -59.14,
+        68.0,
         0.0,
-        -58.449
+        -48.497
       ],
-      "document_count": 2
+      "document_count": 2,
+      "total_document_count": 2,
+      "radius": 12.0
     }
   ],
   "stars": [
@@ -80,9 +92,9 @@
       "title": "화성 먼지 폭풍 탐사",
       "category_id": 2,
       "position": [
-        -56.143,
-        0.648,
-        37.393
+        52.684,
+        0.181,
+        -0.875
       ],
       "pending": false,
       "status": "done",
@@ -93,9 +105,9 @@
       "title": "통밀빵 굽는 법",
       "category_id": 4,
       "position": [
-        27.337,
-        3.42,
-        -45.21
+        63.264,
+        0.714,
+        45.11
       ],
       "pending": false,
       "status": "done",
@@ -106,9 +118,9 @@
       "title": "교착 상태와 해결",
       "category_id": 6,
       "position": [
-        -64.187,
-        -5.784,
-        -76.436
+        66.946,
+        -1.208,
+        -52.255
       ],
       "pending": false,
       "status": "done",
@@ -119,9 +131,9 @@
       "title": "교착 상태와 해결",
       "category_id": 6,
       "position": [
-        -56.236,
-        2.735,
-        -73.44
+        68.607,
+        0.571,
+        -51.629
       ],
       "pending": false,
       "status": "done",
