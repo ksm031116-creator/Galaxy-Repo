@@ -645,7 +645,12 @@ function buildLimb(node: LimbSpec, h0: number, lo: number, hi: number, cx: Ctx):
     for (; ell < PUSH_SOFT; ell += PUSH_STEP) if (!strict(ell * vx, ell * vy)) break;
     if (ell >= PUSH_SOFT) {
       const loose = collider(childT, childL, [], restT, restL, w, c.kind === "limb", cx.gap);
-      for (ell = start; ell < PUSH_MAX; ell += PUSH_STEP) if (!loose(ell * vx, ell * vy)) break;
+      for (ell = start; ell < PUSH_SOFT; ell += PUSH_STEP) if (!loose(ell * vx, ell * vy)) break;
+    }
+    if (ell >= PUSH_SOFT) {
+      // 옆 가지의 잔가지가 이어지는 줄기의 연장선 위에 있으면 밀어도 소용없다: 위쪽과만 떨어지는 자리
+      const rest0 = collider(childT, childL, [], restT, restL, w, false, cx.gap);
+      for (ell = start; ell < PUSH_MAX; ell += PUSH_STEP) if (!rest0(ell * vx, ell * vy)) break;
     }
     translate(rest, ell * vx, ell * vy);
     rest.lim.push({ x1: 0, y1: 0, x2: ell * vx, y2: ell * vy, w, owner: node, k });

@@ -247,6 +247,19 @@ describe("구슬이 원가지 가까이 붙을 때", () => {
       expectClean(l);
     }
   });
+
+  it("demo(곁가지 11개, 자료 120개)에서도 원가지가 터무니없이 길어지지 않는다", async () => {
+    const demo = createDemoMethods(120, { tops: 1, boughs: 11, levels: 2, commits: [1, 30] });
+    const scene = branchScene((await demo.getYggOverview()).categories, 1)!;
+    const tree = await demo.getYggTree(sceneQuery(scene)!);
+    // 화면은 크게 줄여 볼 때 이름표·작은 마디를 키운다(unit): 그 배율에서도
+    for (let i = 10; i <= 30; i++) {
+      const unit = i / 10;
+      const l = layoutBranch(scene, tree, { unit });
+      for (const [a, b] of segs(l.trunk.slice(4))) expect(Math.hypot(b.x - a.x, b.y - a.y)).toBeLessThan(700);
+      expectClean(l);
+    }
+  });
 });
 
 describe("view math", () => {
