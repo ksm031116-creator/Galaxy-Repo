@@ -1,5 +1,5 @@
 // 첫 화면 캔버스(OverviewCanvas)의 동작: 창 크기를 끄는 동안 배치를 매번 처음부터 다시 하지 않는다 등
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ko from "../../src/locales/ko/common.json";
 import type { YggOverviewCategory } from "../../src/shared/api/types";
@@ -71,6 +71,29 @@ describe("OverviewCanvas: 창 크기를 끄는 동안", () => {
     resizeTo(1000, 600);
     expect(layoutSpy.mock.calls.length).toBeGreaterThan(at800);
     expect(screen.getByTestId("ygg-overview")).toHaveAttribute("data-tops", "2");
+  });
+});
+
+describe("OverviewCanvas: 확대 움직임", () => {
+  it("움직이는 도중 첫 화면 자료가 새로 와도 움직임을 처음부터 다시 하지 않는다", () => {
+    vi.useFakeTimers();
+    try {
+      const onEnter = vi.fn();
+      const { rerender } = render(<OverviewCanvas categories={cats} onEnterCategory={onEnter} reducedMotion={false} />);
+      fireEvent.click(screen.getAllByRole("button")[0]);
+      expect(screen.getByTestId("ygg-overview")).toHaveAttribute("data-zooming", "true");
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      // 새로 고쳐진 자료(같은 내용의 새 배열, 커밋 수만 늘어남)
+      rerender(<OverviewCanvas categories={cats.map((c) => ({ ...c, commits: c.commits + 1 }))} onEnterCategory={onEnter} reducedMotion={false} />);
+      act(() => {
+        vi.advanceTimersByTime(200);
+      });
+      expect(onEnter).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
