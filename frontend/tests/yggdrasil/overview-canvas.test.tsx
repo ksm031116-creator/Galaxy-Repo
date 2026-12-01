@@ -1,6 +1,7 @@
 // 첫 화면 캔버스(OverviewCanvas)의 동작: 창 크기를 끄는 동안 배치를 매번 처음부터 다시 하지 않는다 등
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import ko from "../../src/locales/ko/common.json";
 import type { YggOverviewCategory } from "../../src/shared/api/types";
 import * as ovMod from "../../src/yggdrasil/core/overviewTree";
 import { OverviewCanvas } from "../../src/yggdrasil/ui/OverviewCanvas";
@@ -70,5 +71,27 @@ describe("OverviewCanvas: 창 크기를 끄는 동안", () => {
     resizeTo(1000, 600);
     expect(layoutSpy.mock.calls.length).toBeGreaterThan(at800);
     expect(screen.getByTestId("ygg-overview")).toHaveAttribute("data-tops", "2");
+  });
+});
+
+describe("첫 화면: 부모가 목록에 없는 카테고리", () => {
+  it("부모가 목록에 없으면(지워진 부모) 맨 위 카테고리로 그린다", () => {
+    const orphan: YggOverviewCategory[] = [
+      { id: 5, parent_id: 99, name: "고아", color_index: 1, documents: 2, commits: 4 },
+      { id: 6, parent_id: 5, name: "아이", color_index: 1, documents: 1, commits: 2 },
+    ];
+    const L = ovMod.layoutOverview(orphan, { width: 900, height: 600 });
+    expect(L.tops.map((t) => t.id)).toEqual([5]);
+    expect(L.orbs.map((o) => o.id)).toEqual([6]);
+  });
+
+  it("그래도 그릴 맨 위 카테고리가 없으면 빈 캔버스 대신 비어 있음 문구를 보인다", () => {
+    // 서로를 부모로 가리키는 잘못된 목록
+    const loop: YggOverviewCategory[] = [
+      { id: 7, parent_id: 8, name: "가", color_index: 1, documents: 1, commits: 1 },
+      { id: 8, parent_id: 7, name: "나", color_index: 2, documents: 1, commits: 1 },
+    ];
+    render(<OverviewCanvas categories={loop} onEnterCategory={() => {}} reducedMotion />);
+    expect(screen.getByText(ko.yggdrasil.tree.empty)).toBeInTheDocument();
   });
 });
