@@ -17,6 +17,8 @@ export function commit(docId: number, seq: number, total: number, extra: Partial
     has_original: true,
     restore_version_no: seq === total ? null : seq,
     document_language: null,
+    recorded_at: null,
+    note: null,
     ...extra,
   };
 }

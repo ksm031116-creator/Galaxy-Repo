@@ -19,6 +19,7 @@ export function createDemoTree(documents: number): YggTree {
       const r = hash01(id * 131 + seq, 91);
       const action: CommitAction = seq === 1 ? "created" : r < 0.1 ? "restored" : r < 0.4 ? "analyzed" : "edited";
       const kind: ActorKind = action === "analyzed" ? "ai" : "user";
+      const imported = id % 7 === 0 && action === "edited"; // 가져온 이력처럼 원래 시각과 메모가 있는 변경
       commits.push({
         id: (id * 4099 + seq * 7919).toString(16).padStart(7, "0").slice(-7),
         document_id: id,
@@ -26,7 +27,9 @@ export function createDemoTree(documents: number): YggTree {
         seq,
         version_no: seq === 1 ? null : seq - 1,
         is_head: seq === count,
-        at: new Date(Date.UTC(2026, 10, 1) + (id * 50 + seq) * 3_600_000).toISOString(),
+        at: imported ? new Date(Date.UTC(2026, 7, 15) + (id * 50 + seq) * 3_600_000).toISOString() : new Date(Date.UTC(2026, 10, 1) + (id * 50 + seq) * 3_600_000).toISOString(),
+        recorded_at: imported ? new Date(Date.UTC(2026, 10, 1) + (id * 50 + seq) * 3_600_000).toISOString() : null,
+        note: imported ? `lab/doc_${id}_fix${seq}.py` : null,
         actor: { kind, login_id: kind === "ai" ? "owner" : "owner" },
         action,
         fields: action === "created" ? [] : ["body_markdown"],

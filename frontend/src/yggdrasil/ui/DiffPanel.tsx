@@ -201,6 +201,17 @@ export function DiffPanel({ documentId, commitId, onRestored }: PanelProps) {
         <time dateTime={c.at} className="font-mono text-xs text-t3">
           {formatExact(c.at, i18n.language)}
         </time>
+        {c.note && (
+          <p className="break-anywhere font-mono text-xs text-t2" data-testid="ygg-diff-note">
+            <span className="sr-only">{t("yggdrasil.history.note")}: </span>
+            {c.note}
+          </p>
+        )}
+        {c.recorded_at && (
+          <p className="text-xs text-t3" data-testid="ygg-diff-recorded">
+            {t("yggdrasil.history.recorded", { time: formatExact(c.recorded_at, i18n.language) })}
+          </p>
+        )}
       </header>
 
       <div className="mb-3 flex flex-wrap gap-2">

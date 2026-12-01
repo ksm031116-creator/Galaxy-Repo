@@ -4,7 +4,7 @@ MEMBER_ACTIONS = frozenset({
     "documents.upload", "documents.read", "documents.edit", "documents.delete", "documents.restore",
     "search.use", "ai.answer", "galaxy.read", "audit.read", "trash.read",
 })
-OWNER_ONLY_ACTIONS = frozenset({"accounts.manage", "documents.purge", "settings.manage"})
+OWNER_ONLY_ACTIONS = frozenset({"accounts.manage", "documents.purge", "settings.manage", "documents.import_history"})
 
 
 def can(role: str | None, action: str) -> bool:

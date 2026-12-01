@@ -1,7 +1,7 @@
 """자료 API (API_CONTRACT "자료")."""
 from urllib.parse import quote
 
-from fastapi import APIRouter, Body, File, Response, UploadFile
+from fastapi import APIRouter, Body, File, Form, Response, UploadFile
 from fastapi.responses import FileResponse
 
 from app.adapters.inbound.http.common import AppRoute
@@ -20,9 +20,11 @@ def build_router(container) -> APIRouter:
     actor_of = container.get("current_actor")
 
     @router.post("/api/documents/files")
-    def upload_files(files: list[UploadFile] = File(...)):
+    def upload_files(files: list[UploadFile] = File(...), authored_at: str | None = Form(None),
+                     note: str | None = Form(None), analyze: str | None = Form(None)):
         actor = actor_of()
-        return {"items": [intake.upload_file(actor, f.filename or "file", f.content_type, f.file) for f in files]}
+        return {"items": [intake.upload_file(actor, f.filename or "file", f.content_type, f.file,
+                                             authored_at, note, analyze) for f in files]}
 
     @router.post("/api/documents/url", status_code=201)
     def add_url(body: dict = Body(...)):

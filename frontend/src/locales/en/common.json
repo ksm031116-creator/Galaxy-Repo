@@ -804,6 +804,11 @@
     "partialLink": "See the rest in the document list",
     "original": "Download this version's original",
     "openDocument": "Open document",
+    "history": {
+      "badge": "Imported history",
+      "recorded": "Imported history · added {{time}}",
+      "note": "Note"
+    },
     "tree": {
       "label": "Change history tree: {{documents}} document branches, {{commits}} change nodes. The same content is available by keyboard in the change list below.",
       "zoom": "Zoom and pan",

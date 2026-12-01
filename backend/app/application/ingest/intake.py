@@ -1,11 +1,13 @@
 """자료 넣기: 파일, 기사 주소, 메모 (설계 §5.1 1~3, §4.2). 자료 줄·로그·첫 작업을 한 묶음으로 만든다."""
 import mimetypes
 from collections.abc import Callable
+from datetime import datetime, timezone
 from typing import BinaryIO
 
 from app.application.audit.writer import Actor, record
 from app.application.documents.views import summary_view
 from app.application.errors import AppError
+from app.application.ingest.import_mark import audit_detail, convert_payload, resolve_import_mark
 from app.application.ports.ingest import BlobStore, TooLarge
 from app.application.ports.jobs import KIND_CONVERT, KIND_FETCH
 from app.domain.file_rules import MAX_UPLOAD_BYTES, sanitize_file_name, title_from_name
@@ -15,13 +17,20 @@ MEMO_TITLE_CHARS = 40
 
 
 class IntakeService:
-    def __init__(self, uow_factory: Callable, blobs: BlobStore, max_bytes: int = MAX_UPLOAD_BYTES) -> None:
+    def __init__(self, uow_factory: Callable, blobs: BlobStore, max_bytes: int = MAX_UPLOAD_BYTES,
+                 clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc)) -> None:
         self._uow = uow_factory
         self._blobs = blobs
         self._max = max_bytes
+        self._clock = clock
 
-    def upload_file(self, actor: Actor, file_name: str, mime: str | None, stream: BinaryIO) -> dict:
-        """UploadResult 를 돌려준다. 이 함수는 파일 하나만 다룬다."""
+    def upload_file(self, actor: Actor, file_name: str, mime: str | None, stream: BinaryIO,
+                    authored_at: str | None = None, note: str | None = None, analyze: str | None = None) -> dict:
+        """UploadResult 를 돌려준다. 이 함수는 파일 하나만 다룬다.
+
+        `authored_at`·`note`·`analyze` 는 가져온 이력(FR114)이다. 소유자만 줄 수 있고, 틀리면 아무것도 저장하기 전에 거절한다.
+        """
+        mark = resolve_import_mark(actor, authored_at, note, analyze, self._clock())
         name = sanitize_file_name(file_name)
         try:
             received = self._blobs.receive(stream, self._max)
@@ -48,8 +57,11 @@ class IntakeService:
                 doc = None
             else:
                 doc = uow.documents.get(doc_id)
-                record(uow, actor, "document.created", doc, {"kind": "file", "size_bytes": received.size})
-                uow.jobs.enqueue(KIND_CONVERT, "ingest", {"document_id": doc_id}, document_id=doc_id,
+                record(uow, actor, "document.created", doc,
+                       {"kind": "file", "size_bytes": received.size, **audit_detail(mark)})
+                if mark is not None and mark.has_mark:
+                    uow.change_marks.add(doc_id, 0, mark.authored_at, mark.note)
+                uow.jobs.enqueue(KIND_CONVERT, "ingest", convert_payload(doc_id, mark), document_id=doc_id,
                                  requested_by=actor.account_id)
         if doc is None:
             with self._uow() as uow:

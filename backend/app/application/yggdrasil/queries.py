@@ -22,7 +22,8 @@ def commits_of(uow, docs: list[dict]) -> dict[int, list[dict]]:
         return {}
     ids = [d["id"] for d in docs]
     versions, audit = uow.yggdrasil.versions_for(ids), uow.yggdrasil.audit_for(ids)
-    return {d["id"]: build_commits(d, versions[d["id"]], audit) for d in docs}
+    marks = uow.change_marks.for_documents(ids)  # 가져온 이력(FR114)의 원래 시각과 메모
+    return {d["id"]: build_commits(d, versions[d["id"]], audit, marks.get(d["id"])) for d in docs}
 
 
 def public(commit: dict) -> dict:
@@ -36,20 +37,22 @@ def find_commit(commits: list[dict], commit_id: str) -> dict:
     raise AppError("commit.not_found")
 
 
-def _encode(offset: int) -> str:
-    return base64.urlsafe_b64encode(f"o:{offset}".encode()).decode()
+def _encode(commit: dict) -> str:
+    """cursor 는 마지막 줄의 (보여 주는 시각, 자료 번호, seq) 이다. 쪽 사이에 원래 시각으로 끼어드는 변경이 있어도 안 흔들린다."""
+    return base64.urlsafe_b64encode(f"k:{commit['at']}|{commit['document_id']}|{commit['seq']}".encode()).decode()
 
 
-def _decode(cursor: str | None) -> int:
+def _decode(cursor: str | None) -> tuple[str, int, int] | None:
     if not cursor:
-        return 0
+        return None
     try:
-        offset = int(base64.urlsafe_b64decode(cursor.encode()).decode().removeprefix("o:"))
+        at, doc_id, seq = base64.urlsafe_b64decode(cursor.encode()).decode().removeprefix("k:").split("|")
+        key = (at, int(doc_id), int(seq))
     except Exception:
         raise AppError("cursor.invalid") from None
-    if offset < 0:
+    if not (len(at) == 20 and at.endswith("Z") and key[1] >= 0 and key[2] >= 1):
         raise AppError("cursor.invalid")
-    return offset
+    return key
 
 
 def _clamp(value: int | None, default: int, maximum: int) -> int:
@@ -90,16 +93,18 @@ class YggdrasilQueries:
             limit: int | None = None, cursor: str | None = None) -> dict:
         if actor is not None and actor not in ACTORS:
             raise AppError("request.invalid", {"field": "actor"})
-        n, offset = _clamp(limit, DEFAULT_LOG, MAX_LOG), _decode(cursor)
+        n, after = _clamp(limit, DEFAULT_LOG, MAX_LOG), _decode(cursor)
         with self._uow() as uow:
             cats = uow.category_tree.descendants(category_id) if category_id is not None else None
             docs, _ = uow.yggdrasil.live_documents(document_id=document_id, category_ids=cats)
             histories = commits_of(uow, docs)
         rows = [c for h in histories.values() for c in h if actor is None or c["actor"]["kind"] == actor]
+        # 보여 주는 시각(at) 기준 최근 것부터. 같은 시각이면 자료 번호, seq 가 큰 것부터라서 순서가 하나로 정해진다.
         rows.sort(key=lambda c: (c["at"], c["document_id"], c["seq"]), reverse=True)
-        page = rows[offset:offset + n]
-        more = offset + n < len(rows)
-        return {"items": [public(c) for c in page], "next_cursor": _encode(offset + n) if more else None}
+        if after is not None:
+            rows = [c for c in rows if (c["at"], c["document_id"], c["seq"]) < after]
+        page = rows[:n]
+        return {"items": [public(c) for c in page], "next_cursor": _encode(page[-1]) if len(rows) > n else None}
 
     def diff(self, document_id: int, to: str, from_: str | None = None) -> dict:
         with self._uow() as uow:

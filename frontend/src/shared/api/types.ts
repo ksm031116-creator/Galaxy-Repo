@@ -329,7 +329,12 @@ export interface Commit {
   /** 그 변경 직전 모습을 담은 버전 번호. 처음 넣은 변경(created)은 null */
   version_no: number | null;
   is_head: boolean;
+  /** 보여 주는 시각. 가져온 이력이면 원래 시각이다 */
   at: string;
+  /** 가져온 이력에서 `at` 을 원래 시각으로 바꿔 보여 준 변경에만: 실제로 넣은 시각, 아니면 null */
+  recorded_at: string | null;
+  /** 가져온 이력에서 붙인 메모(없으면 null) */
+  note: string | null;
   actor: { kind: ActorKind; login_id: string | null };
   action: CommitAction;
   fields: CommitField[];

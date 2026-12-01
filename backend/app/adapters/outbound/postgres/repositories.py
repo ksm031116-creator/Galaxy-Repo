@@ -7,6 +7,7 @@ from app.adapters.outbound.postgres.ai_jobs import PgAiJobStore
 from app.adapters.outbound.postgres.analysis_store import PgAnalysisStore
 from app.adapters.outbound.postgres.audit import PgAuditRepository
 from app.adapters.outbound.postgres.categories_read import PgCategoriesReadRepository, PgSettingsReadRepository
+from app.adapters.outbound.postgres.change_marks import PgChangeMarkRepository
 from app.adapters.outbound.postgres.chunks import PgChunkRepository
 from app.adapters.outbound.postgres.documents import (
     PgDocumentRepository, PgDocumentTextRepository, PgDocumentVersionRepository,
@@ -50,4 +51,5 @@ REPOSITORY_FACTORIES: dict = {
     "objects": PgObjectRepository,
     "revisions": PgRevisionRepository,
     "yggdrasil": PgYggdrasilRepository,
+    "change_marks": PgChangeMarkRepository,
 }

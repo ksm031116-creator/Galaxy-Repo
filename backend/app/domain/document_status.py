@@ -10,6 +10,7 @@
   실행 한 번 없이 포기한 작업은 queued -> convert_failed.
 - **convert_failed는 파일 이름으로 검색되는 상태이므로, 처리기는 convert_failed로 바꾸기 전에 메타 조각(ord 0)을
   먼저 만들어 두어야 한다.**
+- 가져온 이력(FR114)의 `analyze=false` 는 AI 정리를 건너뛰므로 indexing -> done 을 허용한다(변환 실패면 convert_failed).
 - 다시 정리(-> analyzing)와 다시 변환(-> queued)은 done/ai_failed/convert_failed에서 허용한다.
 - 검색 가능 상태: analyzing, waiting_ai, done, convert_failed, ai_failed (색인이 끝난 뒤).
 - 시도 횟수: 꺼내는 순간 +1. +1한 값이 3을 넘으면 실행하지 않고 failed (그래서 최대 3번 실행).
@@ -54,7 +55,7 @@ _RERUN = frozenset({S.QUEUED, S.ANALYZING})
 _DOC_TRANSITIONS: dict[S, frozenset[S]] = {
     S.QUEUED: frozenset({S.CONVERTING, S.CONVERT_FAILED}),
     S.CONVERTING: frozenset({S.CONVERTING, S.INDEXING, S.QUEUED, S.CONVERT_FAILED}),
-    S.INDEXING: frozenset({S.CONVERTING, S.QUEUED, S.ANALYZING, S.WAITING_AI, S.CONVERT_FAILED}),
+    S.INDEXING: frozenset({S.CONVERTING, S.QUEUED, S.ANALYZING, S.WAITING_AI, S.DONE, S.CONVERT_FAILED}),
     S.ANALYZING: frozenset({S.WAITING_AI, S.DONE, S.AI_FAILED, S.CONVERT_FAILED}),
     S.WAITING_AI: frozenset({S.ANALYZING, S.AI_FAILED, S.DONE, S.CONVERT_FAILED}),
     S.DONE: _RERUN,

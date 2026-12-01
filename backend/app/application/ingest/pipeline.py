@@ -69,12 +69,18 @@ class IngestPipeline:
                 fields["status_detail"] = failure
             uow.documents.update(doc_id, fields)
         self._indexer.index(doc_id, SCOPE_ALL)
-        self._finish(doc_id, failure)
+        self._finish(doc_id, failure, job.payload.get("analyze", True) is not False)
 
-    def _finish(self, doc_id: int, failure: str | None) -> None:
+    def _finish(self, doc_id: int, failure: str | None, analyze: bool = True) -> None:
         with self._uow() as uow:
             doc = uow.documents.get(doc_id)
             if doc is None:
+                return
+            if not analyze:  # 가져온 이력(FR114): AI 정리를 넣지 않고 끝낸다. 토큰이 없어 기다리는 waiting_ai 와는 다르다
+                new, detail = (S.DONE, None) if failure is None else (S.CONVERT_FAILED, failure)
+                assert_transition(S(doc["status"]), new)
+                uow.documents.update(doc_id, {"status": new.value, "status_detail": detail})
+                record(uow, SYSTEM_ACTOR, "document.converted", doc, {"failure": failure})
                 return
             if failure is None:
                 new, detail = (S.ANALYZING, None) if self._ai_available else (S.WAITING_AI, "ai.no_token")
