@@ -1,0 +1,219 @@
+// Yggdrasil Diff 화면: 나무(그림) + 변경 목록 + 차이 칸. 선택(자료·변경)은 이 화면 하나가 쥐고 주소(?doc=&commit=)와 맞춘다.
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { Info } from "lucide-react";
+import { ApiProvider, useApi } from "../shared/api/context";
+import { codeOf, errorKey } from "../shared/api/errors";
+import { httpApi } from "../shared/api/http";
+import { useLoad } from "../shared/hooks";
+import type { Api, Commit } from "../shared/api/types";
+import { createDemoMethods } from "./core/demo";
+import { layoutTree } from "./core/layout";
+import { DiffPanel } from "./ui/DiffPanel";
+import { Legend } from "./ui/Legend";
+import { LogList, type LogFilters } from "./ui/LogList";
+import { StorageCard } from "./ui/StorageCard";
+import { TreeCanvas } from "./ui/TreeCanvas";
+import "./yggdrasil.css";
+
+function useReducedMotion(): boolean {
+  const get = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const [reduced, setReduced] = useState(get);
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const on = () => setReduced(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return reduced;
+}
+
+const PAGE = 50;
+
+/** 주소 ?demo=N 이면 가짜 나무(성능 시험), 아니면 서버 */
+export function YggdrasilPage() {
+  const [params] = useSearchParams();
+  const demoN = Number(params.get("demo"));
+  const demo = Number.isInteger(demoN) && demoN > 0 ? Math.min(demoN, 200) : null;
+  const demoApi = useMemo<Api | null>(() => (demo ? ({ ...httpApi, ...createDemoMethods(demo) } as Api) : null), [demo]);
+  const page = <YggdrasilBody demo={demo} />;
+  return demoApi ? <ApiProvider api={demoApi}>{page}</ApiProvider> : page;
+}
+
+function YggdrasilBody({ demo }: { demo: number | null }) {
+  const { t } = useTranslation();
+  const api = useApi();
+  const [params, setParams] = useSearchParams();
+  const reduced = useReducedMotion();
+  const [docId, setDocId] = useState<number | null>(() => (params.get("doc") ? Number(params.get("doc")) : null));
+  const [commitId, setCommitId] = useState<string | null>(() => params.get("commit"));
+  const [refresh, setRefresh] = useState(0);
+  const [filters, setFilters] = useState<LogFilters>({ documentId: null, categoryId: null, actor: null });
+  const [fps, setFps] = useState<number | null>(null);
+
+  const tree = useLoad(() => api.getYggTree(), [api, refresh]);
+  const layout = useMemo(() => (tree.data ? layoutTree(tree.data) : null), [tree.data]);
+
+  // ---- 목록(페이지 단위) ----
+  const [items, setItems] = useState<Commit[]>([]);
+  const [next, setNext] = useState<string | null>(null);
+  const [logLoading, setLogLoading] = useState(true);
+  const [moreLoading, setMoreLoading] = useState(false);
+  const [logError, setLogError] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    setLogLoading(true);
+    api
+      .getYggLog({ document_id: filters.documentId ?? undefined, category_id: filters.categoryId ?? undefined, actor: filters.actor ?? undefined, limit: PAGE })
+      .then((r) => {
+        if (!alive) return;
+        setItems(r.items);
+        setNext(r.next_cursor);
+        setLogError(null);
+      })
+      .catch((e) => alive && setLogError(t(errorKey(codeOf(e)))))
+      .finally(() => alive && setLogLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, [api, filters, refresh, t]);
+
+  const loadMore = async () => {
+    if (!next) return;
+    setMoreLoading(true);
+    try {
+      const r = await api.getYggLog({ document_id: filters.documentId ?? undefined, category_id: filters.categoryId ?? undefined, actor: filters.actor ?? undefined, limit: PAGE, cursor: next });
+      setItems((cur) => [...cur, ...r.items]);
+      setNext(r.next_cursor);
+    } catch (e) {
+      setLogError(t(errorKey(codeOf(e))));
+    } finally {
+      setMoreLoading(false);
+    }
+  };
+
+  // ---- 선택 ----
+  const select = useCallback(
+    (doc: number | null, commit: string | null) => {
+      setDocId(doc);
+      setCommitId(commit);
+      const p = new URLSearchParams(params);
+      if (doc !== null) p.set("doc", String(doc));
+      else p.delete("doc");
+      if (commit) p.set("commit", commit);
+      else p.delete("commit");
+      setParams(p, { replace: true });
+    },
+    [params, setParams],
+  );
+  const pick = (c: Commit) => select(c.document_id, c.id);
+
+  const headOf = useCallback(
+    (id: number): string | null => {
+      const b = layout?.branches.find((x) => x.documentId === id);
+      return b && b.nodes.length ? b.nodes[b.nodes.length - 1].commit.id : null;
+    },
+    [layout],
+  );
+
+  // ?doc= 만 있으면 그 자료의 가장 최근 변경을 고른다
+  useEffect(() => {
+    if (docId !== null && !commitId && layout) {
+      const head = headOf(docId);
+      if (head) select(docId, head);
+    }
+  }, [docId, commitId, layout, headOf, select]);
+
+  const onRestored = async () => {
+    setRefresh((n) => n + 1);
+    if (docId === null) return;
+    try {
+      const r = await api.getYggLog({ document_id: docId, limit: 1 });
+      if (r.items[0]) select(docId, r.items[0].id);
+    } catch {
+      /* 선택은 그대로 둔다 */
+    }
+  };
+
+  const docs = useMemo(() => (tree.data ? tree.data.branches.flatMap((b) => b.documents.map((d) => ({ id: d.document.id, title: d.document.title }))) : []), [tree.data]);
+  const cats = useMemo(() => (tree.data ? tree.data.branches.map((b) => ({ id: b.category.id, name: b.category.name })) : []), [tree.data]);
+  const partial = !!tree.data && tree.data.shown_documents < tree.data.total_documents;
+
+  return (
+    <div className="ygg-page" data-testid="ygg-page">
+      <header className="mb-3 flex flex-wrap items-baseline gap-3">
+        <h1 className="text-xl font-[650] text-t1">{t("nav.yggdrasil")}</h1>
+        <p className="text-sm text-t3">{t("yggdrasil.subtitle")}</p>
+        {demo && (
+          <span data-testid="ygg-demo" className="ml-auto rounded-[var(--radius-xs)] bg-bg3 px-2 py-0.5 font-mono text-xs text-t2">
+            {t("yggdrasil.demo", { documents: demo, commits: layout?.nodeCount ?? 0 })} · {fps === null ? "—" : `${fps} fps`}
+          </span>
+        )}
+      </header>
+
+      {partial && tree.data && (
+        <p role="status" data-testid="ygg-partial" className="mb-3 flex items-center gap-2 rounded-[var(--radius-sm)] bg-info-soft px-3 py-2 text-[13px] text-info">
+          <Info className="size-4 shrink-0" aria-hidden />
+          <span>
+            {t("yggdrasil.partial", { shown: tree.data.shown_documents, total: tree.data.total_documents })}{" "}
+            <Link to="/" className="underline">
+              {t("yggdrasil.partialLink")}
+            </Link>
+          </span>
+        </p>
+      )}
+
+      <div className="ygg-grid">
+          <div className="ygg-treebox">
+            {!!tree.error && !tree.data && (
+              <p role="alert" className="absolute inset-x-0 top-4 z-10 text-center text-sm text-danger">
+                {t(errorKey(codeOf(tree.error)))}
+              </p>
+            )}
+            {tree.loading && !tree.data && <p className="absolute inset-0 grid place-items-center text-sm text-t3">{t("common.loading")}</p>}
+            {layout && tree.data && layout.branches.length === 0 && (
+              <p className="absolute inset-0 z-10 grid place-items-center text-sm text-t3">{t("yggdrasil.tree.empty")}</p>
+            )}
+            {layout && (
+              <TreeCanvas
+                layout={layout}
+                selectedDoc={docId}
+                selectedCommit={commitId}
+                onSelectCommit={pick}
+                onSelectDocument={(id) => select(id, headOf(id))}
+                reducedMotion={reduced}
+                onFps={demo ? setFps : undefined}
+              />
+            )}
+            <Legend />
+            {tree.data && <StorageCard storage={tree.data.storage} />}
+          </div>
+          <div className="ygg-area-log min-w-0">
+          <LogList
+            items={items}
+            selectedId={commitId}
+            onSelect={pick}
+            hasMore={next !== null}
+            loadingMore={moreLoading}
+            onMore={() => void loadMore()}
+            loading={logLoading}
+            error={logError}
+            filters={filters}
+            onFilters={setFilters}
+            documents={docs}
+            categories={cats}
+          />
+          </div>
+        <aside className="ygg-area-side min-w-0">
+          {docId !== null && commitId ? (
+            <DiffPanel key={`${docId}-${commitId}`} documentId={docId} commitId={commitId} onRestored={onRestored} />
+          ) : (
+            <p className="ygg-hint">{t("yggdrasil.diff.pick")}</p>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}

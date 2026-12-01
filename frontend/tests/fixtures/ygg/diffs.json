@@ -1,0 +1,73 @@
+{
+  "edit": {
+    "document_id": 12,
+    "from": { "id": "a1b2c3d", "document_id": 12, "document_title": "Brand notes", "seq": 2, "version_no": 1, "is_head": false, "at": "2026-12-01T01:00:00Z", "actor": { "kind": "user", "login_id": "owner" }, "action": "edited", "fields": ["title"], "added_lines": 0, "removed_lines": 0, "has_original": true },
+    "to": { "id": "e4f5a6b", "document_id": 12, "document_title": "Brand notes", "seq": 3, "version_no": 2, "is_head": true, "at": "2026-12-01T02:00:00Z", "actor": { "kind": "ai", "login_id": "owner" }, "action": "analyzed", "fields": ["summary", "keywords", "body_markdown"], "added_lines": 2, "removed_lines": 1, "has_original": false },
+    "fields": [
+      { "field": "summary", "before": null, "after": "A short summary" },
+      { "field": "keywords", "before": ["brand"], "after": ["brand", "renewal"] }
+    ],
+    "body": {
+      "comparable": true,
+      "added": 2,
+      "removed": 1,
+      "truncated": false,
+      "hunks": [
+        { "old_start": 10, "old_lines": 4, "new_start": 10, "new_lines": 5, "lines": [
+          { "op": " ", "old_no": 10, "new_no": 10, "text": "context before" },
+          { "op": "-", "old_no": 11, "new_no": null, "text": "removed line" },
+          { "op": "+", "old_no": null, "new_no": 11, "text": "added line one" },
+          { "op": "+", "old_no": null, "new_no": 12, "text": "added line two" },
+          { "op": " ", "old_no": 12, "new_no": 13, "text": "context after" }
+        ] },
+        { "old_start": 40, "old_lines": 1, "new_start": 41, "new_lines": 1, "lines": [
+          { "op": " ", "old_no": 40, "new_no": 41, "text": "far away context" }
+        ] }
+      ]
+    }
+  },
+  "first": {
+    "document_id": 7,
+    "from": null,
+    "to": { "id": "0aa11bb", "document_id": 7, "document_title": "tool.py", "seq": 1, "version_no": null, "is_head": false, "at": "2026-11-30T09:00:00Z", "actor": { "kind": "user", "login_id": "owner" }, "action": "created", "fields": [], "added_lines": 3, "removed_lines": 0, "has_original": true },
+    "fields": [],
+    "body": {
+      "comparable": true,
+      "added": 3,
+      "removed": 0,
+      "truncated": false,
+      "hunks": [
+        { "old_start": 0, "old_lines": 0, "new_start": 1, "new_lines": 3, "lines": [
+          { "op": "+", "old_no": null, "new_no": 1, "text": "```python" },
+          { "op": "+", "old_no": null, "new_no": 2, "text": "print('hi')" },
+          { "op": "+", "old_no": null, "new_no": 3, "text": "```" }
+        ] }
+      ]
+    }
+  },
+  "notComparable": {
+    "document_id": 3,
+    "from": null,
+    "to": { "id": "cc00dd1", "document_id": 3, "document_title": "scan.pdf", "seq": 1, "version_no": null, "is_head": true, "at": "2026-11-30T09:00:00Z", "actor": { "kind": "user", "login_id": "owner" }, "action": "created", "fields": [], "added_lines": 0, "removed_lines": 0, "has_original": true },
+    "fields": [],
+    "body": { "comparable": false, "added": 0, "removed": 0, "truncated": false, "hunks": [] }
+  },
+  "truncated": {
+    "document_id": 4,
+    "from": null,
+    "to": { "id": "ee22ff3", "document_id": 4, "document_title": "big log", "seq": 1, "version_no": null, "is_head": true, "at": "2026-11-30T09:00:00Z", "actor": { "kind": "user", "login_id": "owner" }, "action": "created", "fields": [], "added_lines": 5000, "removed_lines": 0, "has_original": true },
+    "fields": [],
+    "body": {
+      "comparable": true,
+      "added": 5000,
+      "removed": 0,
+      "truncated": true,
+      "hunks": [
+        { "old_start": 0, "old_lines": 0, "new_start": 1, "new_lines": 2, "lines": [
+          { "op": "+", "old_no": null, "new_no": 1, "text": "first" },
+          { "op": "+", "old_no": null, "new_no": 2, "text": "second" }
+        ] }
+      ]
+    }
+  }
+}

@@ -61,6 +61,11 @@ describe("source code and locale files agree", () => {
       ...["document_analyzed", "category_reviewed", "change_set_reverted"].map((s) => `changes.summary.${s}`),
       ...["uncategorized", "merged", "ancestor"].map((s) => `trash.categoryMoved.${s}`),
       "versions.notes.version_category_missing",
+      ...["created", "edited", "analyzed", "revision_uploaded", "restored", "reverted"].map((s) => `yggdrasil.action.${s}`),
+      ...["title", "summary", "keywords", "category", "body_markdown", "original"].map((s) => `yggdrasil.field.${s}`),
+      ...["person", "ai", "restore"].map((s) => `yggdrasil.legend.${s}`),
+      ...["user", "ai", "system"].map((s) => `yggdrasil.actorKind.${s}`),
+      ...["commit.not_found", "revision.unchanged", "revision.no_original"].map((s) => `errors.${s}`),
       ...["user", "ai", "system"].map((s) => `audit.actorKind.${s}`),
       // 변경 로그 행동 코드는 점(.) 대신 밑줄(_)로 적는다
       ...AUDIT_ACTIONS.map((a) => `audit.actions.${a.replace(".", "_")}`),

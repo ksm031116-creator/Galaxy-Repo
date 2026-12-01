@@ -36,7 +36,8 @@
     "comingSoonHelp": "It will be available soon. For now you can add and find items from Home.",
     "goHome": "Go home",
     "team": "Team",
-    "changes": "AI changes"
+    "changes": "AI changes",
+    "yggdrasil": "Yggdrasil Diff"
   },
   "topbar": {
     "palette": "Search or open a command",
@@ -194,6 +195,13 @@
       "invalid": "The backup file is not valid",
       "not_found": "Backup not found",
       "restore_failed": "Could not restore the backup"
+    },
+    "commit": {
+      "not_found": "That change was not found."
+    },
+    "revision": {
+      "unchanged": "This file is identical to the current version, so no new version was made.",
+      "no_original": "The original file for this version is not available."
     }
   },
   "home": {
@@ -204,7 +212,7 @@
     "searchHint": "Press / to jump here",
     "drop": {
       "title": "Drop files here",
-      "formats": "PDF, HWP, Word, Markdown, text",
+      "formats": "PDF, HWP, Word, Markdown, text, code files (.py .js .ts .json, ...)",
       "pick": "Choose files",
       "pickLabel": "Choose files to upload",
       "overlay": "Drop to add",
@@ -788,5 +796,111 @@
     "failed": "The backup failed",
     "empty": "No backups yet",
     "restoreNote": "Restoring is not done on this screen. Documents added after the backup would disappear, so use the command described in the README."
+  },
+  "yggdrasil": {
+    "subtitle": "See the change history of your files as a tree. Older changes sit near the trunk, the newest at the branch tips.",
+    "demo": "Demo tree: {{documents}} documents, {{commits}} changes",
+    "partial": "Showing the {{shown}} most recently changed of {{total}} documents in the tree.",
+    "partialLink": "See the rest in the document list",
+    "original": "Download this version's original",
+    "openDocument": "Open document",
+    "tree": {
+      "label": "Change history tree: {{documents}} document branches, {{commits}} change nodes. The same content is available by keyboard in the change list below.",
+      "zoom": "Zoom and pan",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "reset": "Reset view",
+      "empty": "No history yet. The tree grows when you add documents."
+    },
+    "legend": {
+      "title": "Node legend",
+      "person": "Made by a person (white circle)",
+      "ai": "Made by AI (violet diamond)",
+      "restore": "Restore or revert (amber ring)",
+      "order": "Near the trunk is older, the tip is newest"
+    },
+    "actor": {
+      "ai": "AI",
+      "system": "System",
+      "user": "Person"
+    },
+    "actorKind": {
+      "user": "Person",
+      "ai": "AI",
+      "system": "System"
+    },
+    "action": {
+      "created": "{{who}} added the document",
+      "edited": "{{who}} edited it",
+      "analyzed": "{{who}} summarized and categorized it",
+      "revision_uploaded": "{{who}} uploaded a new version",
+      "restored": "{{who}} restored an earlier version",
+      "reverted": "{{who}} reverted an AI batch"
+    },
+    "field": {
+      "title": "Title",
+      "summary": "Summary",
+      "keywords": "Keywords",
+      "category": "Category",
+      "body_markdown": "Body",
+      "original": "Original file"
+    },
+    "log": {
+      "title": "Change log",
+      "listLabel": "Changes, newest first",
+      "filterDocument": "Document",
+      "filterCategory": "Category",
+      "filterActor": "By",
+      "all": "All",
+      "empty": "No changes match.",
+      "more": "Load more"
+    },
+    "diff": {
+      "title": "Change details",
+      "pick": "Pick a node in the tree or a change in the list to see the difference here.",
+      "fieldsTitle": "Changed fields",
+      "becomes": "became",
+      "empty": "(empty)",
+      "first": "This is the first version, so every line is shown as added.",
+      "summary": "Body changes",
+      "noBodyChange": "The body did not change.",
+      "tableLabel": "Line differences",
+      "collapsed": "{{count}} unchanged lines hidden",
+      "notComparable": "Cannot be compared as text. Only the size change of the original file is available.",
+      "truncated": "The difference is very large, so only the first 5,000 lines are shown.",
+      "modeLabel": "View mode",
+      "unified": "Unified",
+      "split": "Split"
+    },
+    "restore": {
+      "button": "Restore this version",
+      "title": "Restore version {{n}}?",
+      "body": "The document goes back to how it looked just before this change. The current state is kept as a new change, so you can undo this.",
+      "confirm": "Restore",
+      "done": "Restored version {{n}}"
+    },
+    "storage": {
+      "title": "Storage",
+      "raw": "Original size",
+      "stored": "Stored size",
+      "saved": "Saved",
+      "percent": "{{value}}%",
+      "objects": "Objects",
+      "objectsValue": "{{total}} ({{full}} full, {{delta}} delta)",
+      "dedup": "Deduplicated",
+      "why": "It is smaller because identical content is stored once, compressed, and only the differences between versions are kept."
+    },
+    "revision": {
+      "button": "Upload new version",
+      "uploading": "Uploading…",
+      "done": "New version uploaded. Processing it now.",
+      "unchanged": "This file is identical to the current version, so no new version was made.",
+      "duplicate": "This file has the same content as another document, so it was not uploaded.",
+      "tooLarge": "The file is too large. Up to 100 MB per file."
+    },
+    "branchLink": "See this document's branch in Yggdrasil Diff",
+    "code": {
+      "label": "Code body"
+    }
   }
 }

@@ -53,4 +53,14 @@ export const httpApi: Api = {
   listRelated: (id, limit) => apiFetch(`/api/documents/${id}/related${qs({ limit })}`),
   listBackups: () => apiFetch("/api/admin/backups"),
   createBackup: () => apiFetch("/api/admin/backups", { method: "POST" }),
+  getYggTree: (query = {}) => apiFetch(`/api/yggdrasil/tree${qs({ ...query })}`),
+  getYggLog: (query = {}) => apiFetch(`/api/yggdrasil/log${qs({ ...query })}`),
+  getYggDiff: (query) => apiFetch(`/api/yggdrasil/diff${qs({ ...query })}`),
+  getYggStorage: () => apiFetch("/api/yggdrasil/storage"),
+  uploadRevision: (id, file) => {
+    const form = new FormData();
+    form.append("file", file);
+    return apiFetch(`/api/documents/${id}/revisions`, { method: "POST", body: form });
+  },
+  revisionOriginalUrl: (id, commitId) => `/api/documents/${id}/revisions/${commitId}/original`,
 };
