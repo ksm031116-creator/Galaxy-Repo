@@ -158,7 +158,10 @@ def read_pptx(path: str) -> tuple[str, str | None]:
         pres = _parse(zf, "ppt/presentation.xml")
         rels = _relationships(zf, "ppt/presentation.xml")
         slide_parts = []
-        for sld in pres.iter():
+        # 슬라이드 순서는 맨 위의 sldIdLst 에만 있다. "구역"을 나눈 파일은 확장 목록(extLst) 안에도 sldId 가 있는데
+        # 그것은 구역에 속한 슬라이드 표시일 뿐이고 관계 번호(r:id)가 없다. 그래서 맨 위 목록의 자식만 본다.
+        id_list = next((child for child in pres if _local(child.tag) == "sldIdLst"), None)
+        for sld in (id_list if id_list is not None else ()):
             if _local(sld.tag) == "sldId":
                 rel = rels.get(sld.get(_REL_NS + "id"))
                 if rel is None:
