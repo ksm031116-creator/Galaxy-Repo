@@ -59,7 +59,8 @@ export class StatusPoller {
 
   private start(): void {
     const ms = pollConfig.statusMs;
-    if (Date.now() - this.lastAt >= ms / 2) void this.refresh(); // 방금 받은 값이 있으면 바로 다시 묻지 않는다
+    // 방금 받은 값이 있으면 바로 다시 묻지 않는다. 다만 들고 있는 것이 실패한 답이면 기다리지 않고 다시 묻는다.
+    if (this.snap.error !== null || Date.now() - this.lastAt >= ms / 2) void this.refresh();
     this.timer = setInterval(() => {
       if (!document.hidden) void this.refresh();
     }, ms);
@@ -92,9 +93,14 @@ export function statusPollerFor(api: Api): StatusPoller {
   return p;
 }
 
-/** 위쪽 안내와 다른 화면이 함께 쓰는 서버 상태. 몇 군데서 불러도 요청은 하나다. */
-export function useStatus(api: Api): StatusSnapshot & { reload: () => Promise<void> } {
+const idle = (): (() => void) => () => undefined;
+
+/**
+ * 위쪽 안내와 다른 화면이 함께 쓰는 서버 상태. 몇 군데서 불러도 요청은 하나다.
+ * `enabled` 가 false 면 묻지 않는다(로그인 전에는 `/api/status` 가 401 이라, 물으면 실패한 답만 쌓인다).
+ */
+export function useStatus(api: Api, enabled = true): StatusSnapshot & { reload: () => Promise<void> } {
   const poller = statusPollerFor(api);
-  const snap = useSyncExternalStore(poller.subscribe, poller.getSnapshot);
+  const snap = useSyncExternalStore(enabled ? poller.subscribe : idle, poller.getSnapshot);
   return { ...snap, reload: () => poller.refresh() };
 }

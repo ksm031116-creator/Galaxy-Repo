@@ -74,9 +74,12 @@ function Shell() {
   const openPalette = useCallback(() => setPaletteOpen(true), []);
   useShortcuts(openPalette);
 
-  const status = useStatus(api);
   const sessionState = useSession();
   const session = { data: sessionState.session };
+  const accountsMode = session.data?.mode === "accounts";
+  const needsAuth = !!session.data && accountsMode && (session.data.setup_required || !session.data.user);
+  // 세션을 알기 전과 로그인 화면에서는 서버 상태를 묻지 않는다(로그인 전에는 401 이다)
+  const status = useStatus(api, !!session.data && !needsAuth);
 
   const logout = async () => {
     try {
@@ -90,8 +93,6 @@ function Shell() {
   const s = status.data;
   const processing = s?.documents.processing ?? 0;
   const serverDown = !!status.error && !s;
-  const accountsMode = session.data?.mode === "accounts";
-  const needsAuth = !!session.data && accountsMode && (session.data.setup_required || !session.data.user);
   const showTeam = accountsMode && isOwner(session.data);
   const bottomNav = showTeam ? [TEAM_NAV, ...BOTTOM_NAV] : BOTTOM_NAV;
   const current = [...MAIN_NAV, ...bottomNav].find((n) => (n.end ? location.pathname === n.to : location.pathname.startsWith(n.to)));
