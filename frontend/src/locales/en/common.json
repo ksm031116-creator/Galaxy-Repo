@@ -861,6 +861,7 @@
       "fieldsTitle": "Changed fields",
       "becomes": "became",
       "empty": "(empty)",
+      "unclassified": "Unclassified",
       "first": "This is the first version, so every line is shown as added.",
       "summary": "Body changes",
       "noBodyChange": "The body did not change.",
@@ -874,10 +875,10 @@
     },
     "restore": {
       "button": "Restore this version",
-      "title": "Restore version {{n}}?",
-      "body": "The document goes back to how it looked just before this change. The current state is kept as a new change, so you can undo this.",
+      "title": "Restore how it looked right after {{id}}?",
+      "body": "The document goes back to how it looked right after this change. The current state is kept as a new change, so you can undo this.",
       "confirm": "Restore",
-      "done": "Restored version {{n}}"
+      "done": "Restored to how it looked right after {{id}}"
     },
     "storage": {
       "title": "Storage",

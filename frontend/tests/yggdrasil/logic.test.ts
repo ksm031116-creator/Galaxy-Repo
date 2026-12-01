@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { splitRows, unifiedRows, looksLikeCode } from "../../src/yggdrasil/core/diffRows";
+import { splitRows, unifiedRows } from "../../src/yggdrasil/core/diffRows";
 import { nodeStyle } from "../../src/yggdrasil/core/nodeStyle";
 import { bodyDiff } from "../../src/shared/api/fakeYgg";
 import { commit, withActor } from "./helpers";
@@ -52,9 +52,28 @@ describe("diff rows", () => {
     expect(pair).toMatchObject({ left: { text: "b" }, right: { text: "B" } });
   });
 
-  it("detects code by file name or by a fence on line 1", () => {
-    expect(looksLikeCode("main.py", [])).toBe(true);
-    expect(looksLikeCode("notes", bodyDiff("", "```py\nx = 1\n```").hunks)).toBe(true);
-    expect(looksLikeCode("notes", bodyDiff("", "plain text").hunks)).toBe(false);
+  it("counts collapsed lines before the first hunk, between hunks and after the last hunk", () => {
+    const rows = unifiedRows(d.hunks, 30);
+    const gaps = rows.map((r, i) => (r.kind === "gap" ? { hidden: r.hidden, last: i === rows.length - 1 } : null)).filter(Boolean);
+    // 앞 1줄, 사이 13줄, 마지막 묶음(old 22~29) 뒤 1줄(30)
+    expect(gaps).toEqual([{ hidden: 1, last: false }, { hidden: 13, last: false }, { hidden: 1, last: true }]);
+    const split = splitRows(d.hunks, 30);
+    expect(split.filter((r) => r.kind === "gap").map((g) => (g.kind === "gap" ? g.hidden : 0))).toEqual([1, 13, 1]);
+    expect(split[split.length - 1].kind).toBe("gap");
+  });
+
+  it("shows no trailing gap when the last hunk reaches the end, or when the total is unknown", () => {
+    const tail = bodyDiff("a\nb\nc", "a\nb\nC");
+    expect(unifiedRows(tail.hunks, 3).some((r) => r.kind === "gap")).toBe(false);
+    expect(unifiedRows(d.hunks).filter((r) => r.kind === "gap")).toHaveLength(2);
+  });
+
+  it("counts a pure insertion after the last line as having no trailing gap, and one in the middle correctly", () => {
+    const lines = Array.from({ length: 20 }, (_, i) => `l${i + 1}`);
+    const mid = bodyDiff(lines.join("\n"), [...lines.slice(0, 10), "new", ...lines.slice(10)].join("\n"));
+    // 앞 7줄 접힘, 바뀐 곳 앞뒤 3줄씩, 뒤 7줄 접힘
+    expect(unifiedRows(mid.hunks, 20).filter((r) => r.kind === "gap").map((g) => (g.kind === "gap" ? g.hidden : 0))).toEqual([7, 7]);
+    const empty = bodyDiff("", "x\ny");
+    expect(unifiedRows(empty.hunks, 0).some((r) => r.kind === "gap")).toBe(false);
   });
 });

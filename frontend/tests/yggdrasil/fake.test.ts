@@ -89,6 +89,69 @@ describe("fake Yggdrasil API follows the contract", () => {
     expect(items[1].is_head).toBe(false);
   });
 
+  it("restore_version_no is the next commit's version_no and null on HEAD; restoring it gives the state right after that commit", async () => {
+    const { api, d } = await edited();
+    const [head, first] = (await api.getYggLog({ document_id: d.id })).items;
+    expect(head.restore_version_no).toBeNull();
+    expect(first.restore_version_no).toBe(head.version_no);
+    await api.restoreVersion(d.id, first.restore_version_no!);
+    const now = await api.getDocument(d.id);
+    expect(now.title).toBe("Plan");
+    expect(now.body_markdown).toBe("a\nb\nc\nd");
+    const items = (await api.getYggLog({ document_id: d.id })).items;
+    expect(items[0].restore_version_no).toBeNull();
+    expect(items[1].restore_version_no).toBe(items[0].version_no);
+    expect((await api.getYggTree()).branches[0].documents[0].commits.map((c) => c.restore_version_no)).toEqual([1, 2, null]);
+  });
+
+  it("document_language is set for code files (by the original's extension) and null otherwise, in the log, diff and tree", async () => {
+    const api = new FakeApi();
+    const code = api.seedDocument({ title: "tool", original_name: "tool.py", size_bytes: 10, body_markdown: "```python\nx = 1\n```" });
+    const doc = api.seedDocument({ title: "report", original_name: "report.pdf", size_bytes: 10 });
+    const memo = api.seedDocument({ title: "memo", kind: "memo", original_name: null, has_original: false, size_bytes: null });
+    const lang = async (id: number) => (await api.getYggLog({ document_id: id })).items[0].document_language;
+    expect(await lang(code.id)).toBe("python");
+    expect(await lang(doc.id)).toBeNull();
+    expect(await lang(memo.id)).toBeNull();
+    const c = (await api.getYggLog({ document_id: code.id })).items[0];
+    expect((await api.getYggDiff({ document_id: code.id, to: c.id })).to.document_language).toBe("python");
+    const docs = (await api.getYggTree()).branches.flatMap((b) => b.documents);
+    expect(docs.find((x) => x.document.id === code.id)!.document.language).toBe("python");
+    expect(docs.find((x) => x.document.id === doc.id)!.document.language).toBeNull();
+  });
+
+  it("diff fields use the contract shapes: strings, keyword array, category path array, original object", async () => {
+    const api = new FakeApi();
+    const mkt = api.addCategory({ name: "Marketing" });
+    const brand = api.addCategory({ name: "Brand", parent_id: mkt.id, depth: 2 });
+    const d = api.seedDocument({ title: "Plan", category_id: mkt.id, keywords: ["x"], original_name: "plan.pdf", size_bytes: 2048 });
+    const cur = await api.getDocument(d.id);
+    await api.updateDocument(d.id, { row_version: cur.row_version, title: "Plan 2", summary: "S", keywords: ["x", "y"], category_id: brand.id });
+    const f = (name: string, size: number) => Object.defineProperty(new File(["x"], name), "size", { value: size });
+    await api.uploadRevision(d.id, f("plan2.pdf", 4096));
+    const [rev, edit] = (await api.getYggLog({ document_id: d.id })).items;
+    const byField = (diff: Awaited<ReturnType<typeof api.getYggDiff>>) => Object.fromEntries(diff.fields.map((x) => [x.field, x]));
+    const e = byField(await api.getYggDiff({ document_id: d.id, to: edit.id }));
+    expect(e.title).toMatchObject({ before: "Plan", after: "Plan 2" });
+    expect(e.summary.after).toBe("S");
+    expect(e.keywords).toMatchObject({ before: ["x"], after: ["x", "y"] });
+    expect(e.category).toMatchObject({ before: ["Marketing"], after: ["Marketing", "Brand"] });
+    expect(e.body_markdown).toBeUndefined();
+    const r = byField(await api.getYggDiff({ document_id: d.id, to: rev.id }));
+    expect(r.original.before).toEqual({ name: "plan.pdf", size_bytes: 2048, hash: expect.stringMatching(/^[0-9a-f]{12}$/) });
+    expect(r.original.after).toEqual({ name: "plan2.pdf", size_bytes: 4096, hash: expect.stringMatching(/^[0-9a-f]{12}$/) });
+  });
+
+  it("the diff body carries old_total_lines and new_total_lines (0 when there is no text)", async () => {
+    const { api, d } = await edited();
+    const [head, first] = (await api.getYggLog({ document_id: d.id })).items;
+    expect((await api.getYggDiff({ document_id: d.id, to: head.id })).body).toMatchObject({ old_total_lines: 4, new_total_lines: 4 });
+    expect((await api.getYggDiff({ document_id: d.id, to: first.id })).body).toMatchObject({ old_total_lines: 0, new_total_lines: 4 });
+    const memo = api.seedDocument({ title: "empty", kind: "memo", body_markdown: "", original_name: null, has_original: false });
+    const c = (await api.getYggLog({ document_id: memo.id })).items[0];
+    expect((await api.getYggDiff({ document_id: memo.id, to: c.id })).body).toMatchObject({ comparable: false, old_total_lines: 0, new_total_lines: 0 });
+  });
+
   it("an AI change set is an AI commit and a revert is a reverted commit", async () => {
     const { api, d } = await edited();
     const cs = api.seedChangeSet("analyze", [d.id], (x) => void (x.summary = "AI summary"));

@@ -390,3 +390,21 @@
 - "이 버전으로 되돌리기"는 계약대로 커밋의 `version_no`(그 변경 직전 모습)를 쓴다. 그 변경 "이후" 모습으로 되돌리는 값은 계약에 없다.
 - 코드 자료인지는 계약에 표시가 없어 제목의 확장자나 본문 첫 줄의 코드 블록 표시로 짐작한다.
 - 진짜 서버(feature/yggdrasil-backend)와는 아직 맞춰 보지 않았다.
+
+## Yggdrasil 화면을 최종 서버 약속에 맞춤 (fix/yggdrasil-frontend-align)
+
+### 한 것
+
+- 되돌리기: `Commit.restore_version_no`(그 변경 직후 모습)로 `restoreVersion` 을 부른다. HEAD(null)는 버튼을 숨기고, 확인 창·알림은 커밋 번호 7글자를 보인다(문구는 ko/en 언어 파일).
+- `document_language`(커밋)·`language`(트리 자료) 타입 추가. 차이 보기의 고정폭은 제목 확장자·코드 블록 짐작(`looksLikeCode`)을 없애고 `document_language` 로만 정한다.
+- 차이 항목 값을 항목별 타입(`YggFieldChange`)으로 바꾸고 `formatValue` 를 맞췄다(category 는 "A › B"/미분류, original 은 "이름 · 크기 · 지문 12글자"/없음, 모르는 항목은 죽지 않음).
+- `body.old_total_lines`/`new_total_lines` 로 첫 묶음 앞·묶음 사이·마지막 묶음 뒤의 접힌 줄 수를 센다(`core/diffRows.ts`, 잘린 차이는 마지막 뒤 표시를 생략).
+- 오류 코드 5개와 요청 경로·쿼리 이름·`uploadRevision`(200 DocumentDetail)을 시험으로 대조했다(이미 맞아 있었음). 가짜 API·`?demo` 도 같은 모양을 낸다.
+
+### 확인한 것
+
+- `scripts/test.sh frontend`(컨테이너) 전체 통과, `npx tsc --noEmit` 통과.
+
+### 남은 것
+
+- `record-fixtures` 로 실제 서버 응답 fixture 를 다시 기록하고 `server-fixtures` 시험으로 맞춰 보는 일(소유자가 따로 한다).

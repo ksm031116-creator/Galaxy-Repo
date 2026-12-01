@@ -336,6 +336,10 @@ export interface Commit {
   added_lines: number;
   removed_lines: number;
   has_original: boolean;
+  /** 이 변경 직후의 모습을 담은 버전 번호(되돌리기에 쓴다). 가장 최근 변경(HEAD)은 null */
+  restore_version_no: number | null;
+  /** 코드·설정 파일에서 변환된 자료의 언어 이름(예: "python"), 아니면 null */
+  document_language: string | null;
 }
 
 export interface YggStorage {
@@ -350,7 +354,7 @@ export interface YggStorage {
 }
 
 export interface YggTreeDocument {
-  document: { id: number; title: string; kind: DocumentKind; category_path: string[] };
+  document: { id: number; title: string; kind: DocumentKind; language: string | null; category_path: string[] };
   total_commits: number;
   /** 오래된 것부터 */
   commits: Commit[];
@@ -408,12 +412,26 @@ export interface DiffHunk {
   lines: DiffLine[];
 }
 
+export interface YggOriginalValue {
+  name: string;
+  size_bytes: number;
+  /** 지문 앞 12글자 */
+  hash: string;
+}
+
+/** 항목별 값 모양. body_markdown 은 fields 에 오지 않는다(화면은 모르는 항목이 와도 죽지 않는다). */
+export type YggFieldChange =
+  | { field: "title" | "summary"; before: string | null; after: string | null }
+  | { field: "keywords"; before: string[]; after: string[] }
+  | { field: "category"; before: string[]; after: string[] }
+  | { field: "original"; before: YggOriginalValue | null; after: YggOriginalValue | null };
+
 export interface YggDiff {
   document_id: number;
   from: Commit | null;
   to: Commit;
-  fields: { field: string; before: unknown; after: unknown }[];
-  body: { comparable: boolean; added: number; removed: number; truncated: boolean; hunks: DiffHunk[] };
+  fields: YggFieldChange[];
+  body: { comparable: boolean; added: number; removed: number; truncated: boolean; old_total_lines: number; new_total_lines: number; hunks: DiffHunk[] };
 }
 
 /** 화면이 서버와 이야기하는 유일한 약속. 진짜(http)와 가짜(fake)가 같은 모양을 구현한다. */

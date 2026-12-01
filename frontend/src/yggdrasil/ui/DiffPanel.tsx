@@ -6,13 +6,13 @@ import { Columns2, Download, ExternalLink, Rows2, RotateCcw } from "lucide-react
 import { Button } from "../../components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from "../../components/ui/dialog";
 import { cn } from "../../lib/utils";
-import { formatExact } from "../../lib/format";
+import { formatBytes, formatExact } from "../../lib/format";
 import { useApi } from "../../shared/api/context";
 import { codeOf, errorKey } from "../../shared/api/errors";
 import { useLoad } from "../../shared/hooks";
-import type { DiffLine, YggDiff } from "../../shared/api/types";
+import type { DiffLine, YggDiff, YggOriginalValue } from "../../shared/api/types";
 import { actorName, commitSentence, fieldLabel } from "../core/commitText";
-import { looksLikeCode, splitRows, unifiedRows } from "../core/diffRows";
+import { splitRows, unifiedRows } from "../core/diffRows";
 import { NodeMark } from "./Legend";
 
 export type DiffMode = "unified" | "split";
@@ -36,9 +36,17 @@ function saveMode(m: DiffMode) {
 const MARK: Record<DiffLine["op"], string> = { " ": " ", "-": "−", "+": "+" };
 const OP_CLASS: Record<DiffLine["op"], string> = { " ": "ctx", "-": "del", "+": "add" };
 
-function formatValue(t: (k: string) => string, v: unknown): string {
-  if (v === null || v === undefined || v === "") return t("yggdrasil.diff.empty");
-  if (Array.isArray(v)) return v.length ? v.join(", ") : t("yggdrasil.diff.empty");
+/** 항목별 값 모양(API_CONTRACT)에 맞춰 문장으로 바꾼다. 모르는 항목·모양이 와도 죽지 않는다. */
+function formatValue(t: (k: string) => string, field: string, v: unknown): string {
+  const none = t("yggdrasil.diff.empty");
+  if (field === "category" && Array.isArray(v)) return v.length ? v.join(" › ") : t("yggdrasil.diff.unclassified");
+  if (field === "original" && v && typeof v === "object" && "name" in v) {
+    const o = v as Partial<YggOriginalValue>;
+    return [o.name, typeof o.size_bytes === "number" ? formatBytes(o.size_bytes) : "", String(o.hash ?? "").slice(0, 12)].filter(Boolean).join(" · ");
+  }
+  if (v === null || v === undefined || v === "") return none;
+  if (Array.isArray(v)) return v.length ? v.join(", ") : none;
+  if (typeof v === "object") return none;
   return String(v);
 }
 
@@ -58,7 +66,8 @@ function Cell({ line, side }: { line: DiffLine | null; side: "old" | "new" }) {
 export function DiffView({ diff, mode, monospace }: { diff: YggDiff; mode: DiffMode; monospace?: boolean }) {
   const { t } = useTranslation();
   const body = diff.body;
-  const mono = monospace ?? looksLikeCode(diff.to.document_title, body.hunks);
+  const oldTotal = body.truncated ? undefined : body.old_total_lines;
+  const mono = monospace ?? diff.to.document_language != null;
   return (
     <div data-testid="ygg-diff-view">
       {diff.fields.length > 0 && (
@@ -67,10 +76,10 @@ export function DiffView({ diff, mode, monospace }: { diff: YggDiff; mode: DiffM
             <li key={f.field} data-field={f.field} className="rounded-[var(--radius-sm)] border border-line-subtle bg-bg2 px-3 py-1.5 text-[13px]">
               <span className="text-xs text-t3">{fieldLabel(t, f.field)}</span>
               <div className="flex flex-wrap items-baseline gap-2">
-                <span className="break-anywhere text-danger line-through decoration-1">{formatValue(t, f.before)}</span>
+                <span className="break-anywhere text-danger line-through decoration-1">{formatValue(t, f.field, f.before)}</span>
                 <span aria-hidden className="text-t3">{"→"}</span>
                 <span className="sr-only">{t("yggdrasil.diff.becomes")}</span>
-                <span className="break-anywhere text-success">{formatValue(t, f.after)}</span>
+                <span className="break-anywhere text-success">{formatValue(t, f.field, f.after)}</span>
               </div>
             </li>
           ))}
@@ -91,7 +100,7 @@ export function DiffView({ diff, mode, monospace }: { diff: YggDiff; mode: DiffM
           {body.hunks.length > 0 && (
             <div className={cn("ygg-diff", mode, mono && "mono")} role="table" aria-label={t("yggdrasil.diff.tableLabel")} data-mode={mode}>
               {mode === "unified"
-                ? unifiedRows(body.hunks).map((r, i) =>
+                ? unifiedRows(body.hunks, oldTotal).map((r, i) =>
                     r.kind === "gap" ? (
                       <div key={i} role="row" className="ygg-gap" data-testid="ygg-gap">
                         {t("yggdrasil.diff.collapsed", { count: r.hidden })}
@@ -105,7 +114,7 @@ export function DiffView({ diff, mode, monospace }: { diff: YggDiff; mode: DiffM
                       </div>
                     ),
                   )
-                : splitRows(body.hunks).map((r, i) =>
+                : splitRows(body.hunks, oldTotal).map((r, i) =>
                     r.kind === "gap" ? (
                       <div key={i} role="row" className="ygg-gap" data-testid="ygg-gap">
                         {t("yggdrasil.diff.collapsed", { count: r.hidden })}
@@ -162,11 +171,11 @@ export function DiffPanel({ documentId, commitId, onRestored }: PanelProps) {
   const c = diff.to;
 
   const restore = async () => {
-    if (c.version_no === null) return;
+    if (c.restore_version_no === null) return;
     setBusy(true);
     try {
-      await api.restoreVersion(c.document_id, c.version_no);
-      toast.success(t("yggdrasil.restore.done", { n: c.version_no }));
+      await api.restoreVersion(c.document_id, c.restore_version_no);
+      toast.success(t("yggdrasil.restore.done", { id: c.id.slice(0, 7) }));
       setConfirm(false);
       await onRestored();
     } catch (e) {
@@ -195,7 +204,7 @@ export function DiffPanel({ documentId, commitId, onRestored }: PanelProps) {
       </header>
 
       <div className="mb-3 flex flex-wrap gap-2">
-        {c.version_no !== null && (
+        {c.restore_version_no !== null && (
           <Button size="sm" variant="secondary" onClick={() => setConfirm(true)}>
             <RotateCcw className="size-3.5" aria-hidden />
             {t("yggdrasil.restore.button")}
@@ -231,7 +240,7 @@ export function DiffPanel({ documentId, commitId, onRestored }: PanelProps) {
 
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>
-          <AlertDialogTitle>{t("yggdrasil.restore.title", { n: c.version_no })}</AlertDialogTitle>
+          <AlertDialogTitle>{t("yggdrasil.restore.title", { id: c.id.slice(0, 7) })}</AlertDialogTitle>
           <AlertDialogDescription>{t("yggdrasil.restore.body")}</AlertDialogDescription>
           <div className="mt-6 flex justify-end gap-2">
             <AlertDialogCancel autoFocus>{t("common.cancel")}</AlertDialogCancel>

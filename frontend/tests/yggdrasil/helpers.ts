@@ -15,13 +15,15 @@ export function commit(docId: number, seq: number, total: number, extra: Partial
     added_lines: 1,
     removed_lines: 1,
     has_original: true,
+    restore_version_no: seq === total ? null : seq,
+    document_language: null,
     ...extra,
   };
 }
 
 export function doc(id: number, commits: number, path: string[] = ["Cat"]): YggTreeDocument {
   return {
-    document: { id, title: `Doc ${id}`, kind: "file", category_path: path },
+    document: { id, title: `Doc ${id}`, kind: "file", language: null, category_path: path },
     total_commits: commits,
     commits: Array.from({ length: commits }, (_, i) => commit(id, i + 1, commits)),
   };

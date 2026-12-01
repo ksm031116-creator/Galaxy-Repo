@@ -1,6 +1,6 @@
 import { ApiError } from "./client";
 import { validateSettings } from "../settings";
-import { bodyDiff, byteLength, shortHash, splitLines } from "./fakeYgg";
+import { bodyDiff, byteLength, languageOfName, shortHash, splitLines } from "./fakeYgg";
 import type {
   AccountItem,
   AccountStatus,
@@ -95,8 +95,8 @@ export interface FakeUsage {
 
 /** 변경(커밋) 하나와 그 변경 직후의 모습 */
 interface FakeCommit {
-  commit: Omit<Commit, "document_title" | "is_head">;
-  state: { title: string; summary: string | null; keywords: string[]; category: string; body: string };
+  commit: Omit<Commit, "document_title" | "is_head" | "restore_version_no" | "document_language">;
+  state: { title: string; summary: string | null; keywords: string[]; category: string[]; body: string };
   order: number;
   /** 이 변경에서 "원본"으로 보관한 파일 */
   original: { name: string; size: number } | null;
@@ -291,7 +291,7 @@ export class FakeApi implements Api {
   /** 변경 하나를 기록한다. 번호는 앞 변경 번호와 그 시점의 모습에서 만든다(git 처럼) */
   private pushCommit(d: DocumentDetail, action: CommitAction, by: Who, fields: CommitField[], versionNo: number | null, at: string, beforeBody: string | null = null, original: FakeCommit["original"] = null): void {
     const list = this.commitLog.get(d.id) ?? [];
-    const state = { title: d.title, summary: d.summary, keywords: [...d.keywords], category: d.category?.name ?? "", body: d.body_markdown };
+    const state = { title: d.title, summary: d.summary, keywords: [...d.keywords], category: d.category && d.category.id !== this.categories[0]?.id ? d.category.path.map((p) => p.name) : [], body: d.body_markdown };
     const prev = list[list.length - 1];
     const diff = bodyDiff(beforeBody ?? "", d.body_markdown);
     const bodyChanged = beforeBody === null || beforeBody !== d.body_markdown;
@@ -1013,7 +1013,22 @@ export class FakeApi implements Api {
   // ---- Yggdrasil Diff ----
   private commitView(d: DocumentDetail, c: FakeCommit): Commit {
     const list = this.commitLog.get(d.id) ?? [];
-    return structuredClone({ ...c.commit, document_title: d.title, is_head: list[list.length - 1] === c });
+    const i = list.indexOf(c);
+    // 이 변경 직후의 모습 = 다음 변경 직전의 버전(서버 규칙). HEAD 는 지금 모습 그대로라 null
+    const next = list[i + 1];
+    return structuredClone({
+      ...c.commit,
+      document_title: d.title,
+      is_head: i === list.length - 1,
+      restore_version_no: next ? next.commit.version_no : null,
+      document_language: languageOfName(this.originalAt(list, i)?.name),
+    });
+  }
+
+  /** 그 변경 시점에 보관 중인 원본 파일(그 변경이나 그 앞에서 가장 최근에 올린 것) */
+  private originalAt(list: FakeCommit[], i: number): FakeCommit["original"] {
+    for (let k = i; k >= 0; k--) if (list[k].original) return list[k].original;
+    return null;
   }
 
   async getYggTree(query: YggTreeQuery = {}): Promise<YggTree> {
@@ -1036,7 +1051,7 @@ export class FakeApi implements Api {
       }
       const commits = this.commitLog.get(d.id) ?? [];
       branch.documents.push({
-        document: { id: d.id, title: d.title, kind: d.kind, category_path: ref.path.map((p) => p.name) },
+        document: { id: d.id, title: d.title, kind: d.kind, language: languageOfName(this.originalAt(commits, commits.length - 1)?.name), category_path: ref.path.map((p) => p.name) },
         total_commits: commits.length,
         commits: commits.slice(-perDoc).map((c) => this.commitView(d, c)),
       });
@@ -1081,23 +1096,30 @@ export class FakeApi implements Api {
     const to = list[toIdx];
     const from = fromIdx >= 0 ? list[fromIdx] : null;
     const fields: YggDiff["fields"] = [];
-    const pairs: [string, unknown, unknown][] = [
-      ["title", from?.state.title ?? null, to.state.title],
-      ["summary", from?.state.summary ?? null, to.state.summary],
-      ["keywords", from?.state.keywords ?? [], to.state.keywords],
-      ["category", from?.state.category ?? null, to.state.category],
-    ];
-    for (const [field, before, after] of pairs) if (from && JSON.stringify(before) !== JSON.stringify(after)) fields.push({ field, before, after });
+    if (from) {
+      const orig = (i: number) => {
+        const o = this.originalAt(list, i);
+        return o ? { name: o.name, size_bytes: o.size, hash: shortHash(`${o.name}|${o.size}`) + shortHash(`${o.size}|${o.name}`).slice(0, 5) } : null;
+      };
+      const pairs = [
+        ["title", from.state.title, to.state.title],
+        ["summary", from.state.summary, to.state.summary],
+        ["keywords", from.state.keywords, to.state.keywords],
+        ["category", from.state.category, to.state.category],
+        ["original", orig(fromIdx), orig(toIdx)],
+      ] as [YggDiff["fields"][number]["field"], never, never][];
+      for (const [field, before, after] of pairs) if (JSON.stringify(before) !== JSON.stringify(after)) fields.push({ field, before, after } as YggDiff["fields"][number]);
+    }
     const beforeBody = from?.state.body ?? "";
     // 두 쪽 모두 글이 없으면(변환 전 자료 등) 비교할 글이 없다
     const comparable = !(beforeBody === "" && to.state.body === "");
-    const body = comparable ? bodyDiff(beforeBody, to.state.body) : { added: 0, removed: 0, truncated: false, hunks: [] };
+    const body = comparable ? bodyDiff(beforeBody, to.state.body) : { added: 0, removed: 0, truncated: false, old_total_lines: 0, new_total_lines: 0, hunks: [] };
     return {
       document_id: d.id,
       from: from ? this.commitView(d, from) : null,
       to: this.commitView(d, to),
       fields,
-      body: { comparable, added: body.added, removed: body.removed, truncated: body.truncated, hunks: body.hunks },
+      body: { comparable, added: body.added, removed: body.removed, truncated: body.truncated, old_total_lines: body.old_total_lines, new_total_lines: body.new_total_lines, hunks: body.hunks },
     };
   }
 

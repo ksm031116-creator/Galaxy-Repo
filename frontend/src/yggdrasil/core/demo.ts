@@ -33,11 +33,13 @@ export function createDemoTree(documents: number): YggTree {
         added_lines: 1,
         removed_lines: 1,
         has_original: true,
+        restore_version_no: seq === count ? null : seq,
+        document_language: null,
       });
     }
     total += count;
     objects += count;
-    b.documents.push({ document: { id, title: `Document ${id}`, kind: "file", category_path: [b.category.name] }, total_commits: count, commits });
+    b.documents.push({ document: { id, title: `Document ${id}`, kind: "file", language: null, category_path: [b.category.name] }, total_commits: count, commits });
   }
   void total;
   return {
@@ -71,7 +73,7 @@ export function createDemoMethods(documents: number): Pick<Api, "getYggTree" | "
         from: null,
         to,
         fields: [],
-        body: { comparable: true, added: 1, removed: 1, truncated: false, hunks: [{ old_start: 1, old_lines: 3, new_start: 1, new_lines: 3, lines: [line(" ", 1, "demo line"), line("-", 2, "before"), line("+", 2, "after"), line(" ", 3, "demo line")] }] },
+        body: { comparable: true, added: 1, removed: 1, truncated: false, old_total_lines: 3, new_total_lines: 3, hunks: [{ old_start: 1, old_lines: 3, new_start: 1, new_lines: 3, lines: [line(" ", 1, "demo line"), line("-", 2, "before"), line("+", 2, "after"), line(" ", 3, "demo line")] }] },
       };
     },
     restoreVersion: async () => {
