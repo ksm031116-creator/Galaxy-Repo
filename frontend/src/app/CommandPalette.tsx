@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { FileText, Folder, Home, Link2, Moon, Orbit, Search, Sparkles, StickyNote } from "lucide-react";
+import { FileText, Folder, GitBranch, Home, Link2, Moon, Orbit, Search, Sparkles, StickyNote } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../components/ui/dialog";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "../components/ui/misc";
 import { Kbd } from "../components/ui/tooltip";
@@ -77,6 +77,10 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                 <Orbit className="size-4" aria-hidden />
                 {t("nav.galaxy")}
                 <span className="ml-auto flex gap-1"><Kbd>G</Kbd><Kbd>G</Kbd></span>
+              </CommandItem>
+              <CommandItem onSelect={() => go("/yggdrasil")}>
+                <GitBranch className="size-4" aria-hidden />
+                {t("nav.yggdrasil")}
               </CommandItem>
             </CommandGroup>
             <CommandGroup heading={t("palette.groupActions")}>

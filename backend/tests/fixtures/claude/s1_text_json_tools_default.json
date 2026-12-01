@@ -1,0 +1,78 @@
+{
+  "_probe": {
+    "name": "text_json_tools_default",
+    "mode": "text_json",
+    "tools_off": false,
+    "returncode": 0,
+    "elapsed_ms": 4719,
+    "stderr": ""
+  },
+  "envelope": {
+    "is_error": false,
+    "duration_api_ms": 2136,
+    "num_turns": 1,
+    "stop_reason": "end_turn",
+    "session_id": "ecf04753-9dc3-4342-b73d-49e51c32aae3",
+    "total_cost_usd": 0.129855,
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 21599,
+      "cache_read_input_tokens": 0,
+      "output_tokens": 17,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      },
+      "service_tier": "standard",
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 21599,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "inference_geo": "global",
+      "iterations": [
+        {
+          "input_tokens": 2,
+          "output_tokens": 17,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 21599,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 21599
+          },
+          "type": "message"
+        }
+      ],
+      "speed": "standard"
+    },
+    "modelUsage": {
+      "claude-sonnet-5": {
+        "inputTokens": 2,
+        "outputTokens": 17,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 21599,
+        "webSearchRequests": 0,
+        "costUSD": 0.129855,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 64000,
+        "canonicalModel": "claude-sonnet-5",
+        "provider": "firstParty"
+      }
+    },
+    "permission_denials": [],
+    "terminal_reason": "completed",
+    "fast_mode_state": "off",
+    "fast_mode_disabled_reason": "sdk_opt_in_required",
+    "subtype": "success",
+    "api_error_status": null,
+    "result": "{\"ok\": true, \"word\": \"은하\"}",
+    "ttft_ms": 2245,
+    "ttft_stream_ms": 1592,
+    "time_to_request_ms": 148,
+    "type": "result",
+    "duration_ms": 2302,
+    "uuid": "f33a400f-7694-4a14-a44e-5055da6b2c43"
+  }
+}

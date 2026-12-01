@@ -224,7 +224,12 @@ def answer_system_prompt(language: str, token: str) -> str:
         f"Write the answer in {language}, at most {MAX_ANSWER_LEN} characters. "
         "Every claim needs a citation: chunk_id of the passage and a quote of 10 to 300 characters copied "
         "exactly from that passage. If the passages do not contain the answer, return found=false, "
-        "an empty answer and no citations. Do not use outside knowledge. "
+        "an empty answer and no citations. "
+        "Every statement in the answer must be supported by the passages. Do not add facts, names, numbers, "
+        "lists or explanations from general knowledge, even when they are correct and well known; if a passage "
+        "only mentions that something exists (for example, that there are four conditions) do not name or "
+        "explain them. If the passages answer only part of the question, say what the documents say and that "
+        "they say no more. "
         + _DATA_RULE.format(open=open_, close=close)
     )
 

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Bot, GitCompare, RotateCcw, User } from "lucide-react";
@@ -77,13 +78,29 @@ export function VersionPanel({ doc, onRestored }: { doc: DocumentDetail; onResto
   if (list.loading && !list.data) return <p className="text-sm text-t3">{t("common.loading")}</p>;
   if (list.error && !list.data) return <p role="alert" className="text-sm text-danger">{t(errorKey(codeOf(list.error)))}</p>;
   const items = list.data?.items ?? [];
-  if (items.length === 0) return <p className="text-sm text-t3">{t("versions.none")}</p>;
+  if (items.length === 0) {
+    return (
+      <div className="space-y-2">
+        <p className="text-sm text-t3">{t("versions.none")}</p>
+        <p className="text-sm">
+          <Link to={`/yggdrasil?doc=${doc.id}`} className="text-accent-text underline">
+            {t("yggdrasil.branchLink")}
+          </Link>
+        </p>
+      </div>
+    );
+  }
   // 버전 N 은 N 번째 변경 "전"의 모습이라 지금 모습은 목록에 없다. 가장 위(최근)는 "바로 전 모습"이다.
   const newest = items[0].version_no;
 
   return (
     <div>
       <p className="mb-2 text-sm text-t3">{t("versions.help")}</p>
+      <p className="mb-2 text-sm">
+        <Link to={`/yggdrasil?doc=${doc.id}`} className="text-accent-text underline">
+          {t("yggdrasil.branchLink")}
+        </Link>
+      </p>
       <ol aria-label={t("versions.title")} className="divide-y divide-line-subtle rounded-[var(--radius-md)] border border-line-subtle bg-bg2">
         {items.map((v) => {
           const ai = v.changed_by.kind === "ai";

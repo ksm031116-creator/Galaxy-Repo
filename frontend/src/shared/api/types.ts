@@ -316,6 +316,106 @@ export interface BackupItem {
   created_at: string;
 }
 
+
+// ---- Yggdrasil Diff (docs/API_CONTRACT.md "Yggdrasil Diff") ----
+export type CommitAction = "created" | "edited" | "analyzed" | "revision_uploaded" | "restored" | "reverted";
+export type CommitField = "title" | "summary" | "keywords" | "category" | "body_markdown" | "original";
+
+export interface Commit {
+  id: string;
+  document_id: number;
+  document_title: string;
+  seq: number;
+  /** 그 변경 직전 모습을 담은 버전 번호. 처음 넣은 변경(created)은 null */
+  version_no: number | null;
+  is_head: boolean;
+  at: string;
+  actor: { kind: ActorKind; login_id: string | null };
+  action: CommitAction;
+  fields: CommitField[];
+  added_lines: number;
+  removed_lines: number;
+  has_original: boolean;
+}
+
+export interface YggStorage {
+  objects: number;
+  full_objects: number;
+  delta_objects: number;
+  raw_bytes: number;
+  stored_bytes: number;
+  saved_ratio: number;
+  deduplicated: number;
+  originals: { files: number; bytes: number };
+}
+
+export interface YggTreeDocument {
+  document: { id: number; title: string; kind: DocumentKind; category_path: string[] };
+  total_commits: number;
+  /** 오래된 것부터 */
+  commits: Commit[];
+}
+
+export interface YggTreeBranch {
+  category: { id: number; name: string; color_index: number };
+  documents: YggTreeDocument[];
+}
+
+export interface YggTree {
+  generated_at: string;
+  total_documents: number;
+  shown_documents: number;
+  branches: YggTreeBranch[];
+  storage: YggStorage;
+}
+
+export interface YggTreeQuery {
+  limit_per_document?: number;
+  max_documents?: number;
+}
+
+export interface YggLogQuery {
+  document_id?: number;
+  category_id?: number;
+  actor?: ActorKind;
+  limit?: number;
+  cursor?: string;
+}
+
+export interface YggLog {
+  items: Commit[];
+  next_cursor: string | null;
+}
+
+export interface YggDiffQuery {
+  document_id: number;
+  to: string;
+  from?: string;
+}
+
+export interface DiffLine {
+  op: " " | "-" | "+";
+  old_no: number | null;
+  new_no: number | null;
+  text: string;
+}
+
+export interface DiffHunk {
+  old_start: number;
+  old_lines: number;
+  new_start: number;
+  new_lines: number;
+  lines: DiffLine[];
+}
+
+export interface YggDiff {
+  document_id: number;
+  from: Commit | null;
+  to: Commit;
+  fields: { field: string; before: unknown; after: unknown }[];
+  body: { comparable: boolean; added: number; removed: number; truncated: boolean; hunks: DiffHunk[] };
+}
+
 /** 화면이 서버와 이야기하는 유일한 약속. 진짜(http)와 가짜(fake)가 같은 모양을 구현한다. */
 export interface Api {
   getStatus(): Promise<StatusResponse>;
@@ -357,4 +457,10 @@ export interface Api {
   listRelated(id: number, limit?: number): Promise<{ items: RelatedItem[] }>;
   listBackups(): Promise<{ items: BackupItem[] }>;
   createBackup(): Promise<{ job_id: number }>;
+  getYggTree(query?: YggTreeQuery): Promise<YggTree>;
+  getYggLog(query?: YggLogQuery): Promise<YggLog>;
+  getYggDiff(query: YggDiffQuery): Promise<YggDiff>;
+  getYggStorage(): Promise<YggStorage>;
+  uploadRevision(id: number, file: File): Promise<DocumentDetail>;
+  revisionOriginalUrl(id: number, commitId: string): string;
 }

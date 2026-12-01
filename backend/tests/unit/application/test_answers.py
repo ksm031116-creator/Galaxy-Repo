@@ -183,3 +183,46 @@ def test_get_job_maps_to_the_contract():
 ])
 def test_error_code_of(text, code):
     assert error_code_of(text) == code
+
+
+# --- 바깥 지식 덧붙임 막기 (BUGFIX_LOG 2026-12-01 "답에 문서에 없는 설명이 섞임") ---
+
+DEADLOCK_DOCS = [FakeDoc(5, "운영체제 노트", "# 교착 상태\n\n네 가지 조건이 모두 성립하면 교착 상태가 생긴다. 은행원 알고리즘으로 피할 수 있다.")]
+DEADLOCK_QUOTE = "네 가지 조건이 모두 성립하면 교착 상태가 생긴다. 은행원 알고리즘으로 피할 수 있다"
+
+
+def deadlock_setup(answer_text):
+    index = MemorySearchIndex(DEADLOCK_DOCS)
+    store = MemoryAnalysisStore()
+    jobs = MemoryAiJobs()
+    q = "교착 상태는 어떻게 피할 수 있어?"
+    jobs.add(90, "answer", attempts=1, payload={"question": q}, requested_by=7)
+    uow = FakeUow(search_index=index, analysis_store=store, ai_jobs=jobs)
+    search = SearchDocuments(lambda: uow, lambda: None)
+    chunk = next(c for c in index.chunks if c.document_id == 5 and "은행원" in c.text)
+    ai = FakeAi({"found": True, "answer": answer_text,
+                 "citations": [{"chunk_id": chunk.chunk_id, "quote": DEADLOCK_QUOTE}]})
+    svc = AnswerQuestion(lambda: uow, search, ai, clock=lambda: NOW, marker_factory=lambda: "0123456789abcdef")
+    svc.run(90, {"question": q})
+    return jobs.results[90]
+
+
+def test_answer_with_facts_missing_from_the_cited_passage_is_cut_back_to_the_quote():
+    added = ("교착 상태는 은행원 알고리즘으로 피할 수 있습니다. 교착 상태는 상호 배제, 점유와 대기, 비선점, "
+             "환형 대기의 네 가지 조건이 모두 성립할 때 생기므로 이 중 하나를 막으면 됩니다.")
+    result = deadlock_setup(added)
+    assert result["found"] is True and len(result["citations"]) == 1  # 인용은 그대로 둔다
+    assert result["answer"] == DEADLOCK_QUOTE
+    assert "상호 배제" not in result["answer"] and "환형" not in result["answer"]
+
+
+def test_answer_that_stays_within_the_passage_is_kept_as_written():
+    text = "문서에 따르면 은행원 알고리즘으로 교착 상태를 피할 수 있습니다. 다만 구체적인 방법은 문서에 나와 있지 않습니다."
+    assert deadlock_setup(text)["answer"] == text
+
+
+def test_answer_prompt_forbids_adding_outside_facts_even_when_correct():
+    from app.application.analyze import prompts
+    text = prompts.answer_system_prompt("Korean", "0123456789abcdef")
+    assert "supported by the passages" in text and "general knowledge, even when they are correct" in text
+    assert "say no more" in text

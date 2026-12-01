@@ -16,6 +16,8 @@ import { Skeleton } from "../components/ui/misc";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { CategoryPath, StatusBadge } from "../components/badges";
 import { Markdown } from "../components/markdown";
+import { CodeBody, parseFencedCode } from "../components/code-body";
+import { NewRevision } from "../features/versions/NewRevision";
 import { formatBytes, formatDate } from "../lib/format";
 import { ApiError } from "../shared/api/client";
 import { useApi } from "../shared/api/context";
@@ -149,6 +151,7 @@ export function DocumentPage() {
               </a>
             </Button>
           )}
+          <NewRevision documentId={doc.id} onUploaded={reload} />
           <Button variant="secondary" loading={busy === "reanalyze"} onClick={() => void run("reanalyze")}>
             <Sparkles className="size-3.5" aria-hidden />
             {t("doc.reanalyze")}
@@ -214,7 +217,11 @@ export function DocumentPage() {
               <TabsTrigger value="versions">{t("versions.tab")}</TabsTrigger>
             </TabsList>
             <TabsContent value="text" className="pt-4">
-              {doc.body_markdown.trim() ? <Markdown>{doc.body_markdown}</Markdown> : <p className="text-sm text-t3">{t("doc.bodyEmpty")}</p>}
+              {(() => {
+                const code = parseFencedCode(doc.body_markdown);
+                if (code) return <CodeBody lang={code.lang} code={code.code} />;
+                return doc.body_markdown.trim() ? <Markdown>{doc.body_markdown}</Markdown> : <p className="text-sm text-t3">{t("doc.bodyEmpty")}</p>;
+              })()}
             </TabsContent>
             <TabsContent value="versions" className="pt-4">
               <VersionPanel doc={doc} onRestored={reload} />
