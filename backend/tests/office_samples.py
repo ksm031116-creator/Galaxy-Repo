@@ -32,18 +32,27 @@ def _table(rows: list[list[str]]) -> str:
             f"{trs}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>")
 
 
-def make_pptx(path: str, slides: list[dict], media_bytes: int = 0, file_order: list[int] | None = None) -> None:
+def make_pptx(path: str, slides: list[dict], media_bytes: int = 0, file_order: list[int] | None = None,
+              sections: bool = False) -> None:
     """slides: [{"title": 글|None, "body": [글 | (글, 수준, 글머리표)], "table": [[칸]], "notes": 글|None}].
 
     file_order 로 slideN.xml 번호와 보이는 순서를 일부러 어긋나게 한다(보이는 i번째 = slide{file_order[i]}.xml).
     media_bytes 는 ppt/media 에 압축하지 않은 더미 영상 항목을 넣는다.
+    sections 는 PowerPoint 가 "구역"을 나눈 파일에 넣는 확장 목록을 더한다: 그 안에도 sldId 가 있지만 r:id 가 없다.
     """
     order = file_order or list(range(1, len(slides) + 1))
     ns = f'xmlns:a="{_NS_A}" xmlns:p="{_NS_P}" xmlns:r="{_NS_R}"'
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
         ids = "".join(f'<p:sldId id="{256 + i}" r:id="rId{i + 10}"/>' for i in range(len(slides)))
+        ext = ""
+        if sections:
+            p14 = "http://schemas.microsoft.com/office/powerpoint/2010/main"
+            inner = "".join(f'<p14:sldId id="{256 + i}"/>' for i in range(len(slides)))
+            ext = (f'<p:extLst><p:ext uri="{{521415D9-36F7-43E2-AB2F-B90AF26B5E84}}"><p14:sectionLst xmlns:p14="{p14}">'
+                   f'<p14:section name="기본 구역" id="{{00000000-0000-0000-0000-000000000001}}">'
+                   f'<p14:sldIdLst>{inner}</p14:sldIdLst></p14:section></p14:sectionLst></p:ext></p:extLst>')
         z.writestr("ppt/presentation.xml",
-                   f'<?xml version="1.0"?><p:presentation {ns}><p:sldIdLst>{ids}</p:sldIdLst></p:presentation>')
+                   f'<?xml version="1.0"?><p:presentation {ns}><p:sldIdLst>{ids}</p:sldIdLst>{ext}</p:presentation>')
         rels = "".join(f'<Relationship Id="rId{i + 10}" Type="{_NS_R}/slide" Target="slides/slide{order[i]}.xml"/>'
                        for i in range(len(slides)))
         z.writestr("ppt/_rels/presentation.xml.rels", f'<Relationships xmlns="{_NS_PKG_REL}">{rels}</Relationships>')

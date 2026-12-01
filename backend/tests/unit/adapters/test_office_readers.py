@@ -49,6 +49,14 @@ def test_pptx_table_and_notes(tmp_path):
     assert "> 노트: 발표 때 강조" in md and "‹#›" not in md
 
 
+def test_pptx_with_sections_reads_each_slide_once(tmp_path):
+    # PowerPoint 에서 "구역"을 나눈 파일: 확장 목록 안에도 sldId 가 있지만 관계 번호(r:id)가 없다.
+    # 실제 발표 자료 하나가 이 때문에 "깨진 파일"로 끝났다(BUGFIX_LOG 2026-12-01).
+    md = pptx(tmp_path, [{"title": "첫 장", "body": ["하나"]}, {"title": "둘째 장", "body": ["둘"]}], sections=True)
+    assert md.count("## 슬라이드") == 2
+    assert "## 슬라이드 1: 첫 장" in md and "## 슬라이드 2: 둘째 장" in md
+
+
 def test_pptx_empty_presentation(tmp_path):
     assert pptx(tmp_path, []).strip() == ""
 
