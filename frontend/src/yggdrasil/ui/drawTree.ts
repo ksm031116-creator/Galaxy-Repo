@@ -1,6 +1,6 @@
 // 2D 캔버스로 나무를 그린다. 그림자 번짐(shadowBlur) 대신 "넓고 옅은 선 + 가늘고 밝은 선" 두 겹과 미리 만든 빛 무늬(sprite)로 빛을 낸다.
 import type { LaidBranch, Pt, TreeLayout } from "../core/layout";
-import { nodeStyle, NODE_COLORS, type NodeKind } from "../core/nodeStyle";
+import { nodeScreenPx, nodeStyle, NODE_COLORS, type NodeKind } from "../core/nodeStyle";
 import type { View } from "../core/view";
 
 export interface DrawState {
@@ -57,6 +57,51 @@ function sprite(kind: NodeKind): HTMLCanvasElement | null {
   }
   sprites.set(kind, c);
   return c;
+}
+
+/** 배율이 이보다 작으면(전체 보기 등) 빛 무늬 대신 또렷한 점으로 마디를 그린다. 빛 번짐끼리 붙어 마디가 뭉개 보이지 않게 한다. */
+export const CRISP_BELOW = 0.6;
+
+/** 작게 볼 때의 마디: 모양(원/마름모/고리)과 색은 같고, 화면 지름은 nodeScreenPx(최소 3px). 같은 모양·밝기끼리 한 번에 그린다. */
+function drawCrispNodes(ctx: CanvasRenderingContext2D, branches: LaidBranch[], k: number, selectedDoc: number | null) {
+  const groups: Array<{ alpha: number; list: LaidBranch[] }> =
+    selectedDoc === null
+      ? [{ alpha: 1, list: branches }]
+      : [
+          { alpha: 0.4, list: branches.filter((b) => b.documentId !== selectedDoc) },
+          { alpha: 1, list: branches.filter((b) => b.documentId === selectedDoc) },
+        ];
+  for (const { alpha, list } of groups) {
+    ctx.globalAlpha = alpha;
+    for (const kind of ["person", "ai", "restore"] as const) {
+      ctx.beginPath();
+      for (const b of list)
+        for (const n of b.nodes) {
+          const st = nodeStyle(n.commit);
+          if (st.kind !== kind) continue;
+          const r = nodeScreenPx(st.size, k) / 2 / k;
+          if (kind === "ai") {
+            ctx.moveTo(n.x, n.y - r * 1.2);
+            ctx.lineTo(n.x + r * 1.2, n.y);
+            ctx.lineTo(n.x, n.y + r * 1.2);
+            ctx.lineTo(n.x - r * 1.2, n.y);
+            ctx.closePath();
+          } else {
+            ctx.moveTo(n.x + r, n.y);
+            ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+          }
+        }
+      if (kind === "restore") {
+        ctx.strokeStyle = NODE_COLORS.restore;
+        ctx.lineWidth = 1.2 / k;
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = NODE_COLORS[kind];
+        ctx.fill();
+      }
+    }
+  }
+  ctx.globalAlpha = 1;
 }
 
 /** 노드를 화면에서 거의 일정한 크기로 보이게 하는 세계 단위 크기 */
@@ -132,12 +177,14 @@ export function drawStatic(ctx: CanvasRenderingContext2D, layout: TreeLayout, vi
 
   // 자료 가지: 선택이 있으면 나머지는 40%. 같은 밝기끼리 한 번에 그어 비용을 줄인다.
   const dimmed = state.selectedDoc !== null;
+  // 작게 볼 때는 바깥 빛을 좁혀 이웃 가지와 번져 붙지 않게 한다
+  const halo = view.k < CRISP_BELOW ? 2 : 5;
   const batch = (list: LaidBranch[], alpha: number, width: number) => {
     if (!list.length) return;
     ctx.beginPath();
     for (const b of list) strokePath(ctx, b.path);
     ctx.strokeStyle = `rgba(58,160,216,${0.14 * alpha})`;
-    ctx.lineWidth = (width + 5) * px;
+    ctx.lineWidth = (width + halo) * px;
     ctx.stroke();
     ctx.strokeStyle = `rgba(143,233,255,${0.8 * alpha})`;
     ctx.lineWidth = width * px;
@@ -154,15 +201,18 @@ export function drawStatic(ctx: CanvasRenderingContext2D, layout: TreeLayout, vi
   batch(sel, 1, 2.4);
 
   // 마디
-  for (const b of layout.branches) {
-    const isSel = b.documentId === state.selectedDoc;
-    ctx.globalAlpha = dimmed && !isSel ? 0.4 : 1;
-    for (const n of b.nodes) {
-      const st = nodeStyle(n.commit);
-      const img = sprite(st.kind);
-      if (!img) continue;
-      const size = nodeWorldSize(st.size * 3.2, view.k);
-      ctx.drawImage(img, n.x - size / 2, n.y - size / 2, size, size);
+  if (view.k < CRISP_BELOW) drawCrispNodes(ctx, layout.branches, view.k, state.selectedDoc);
+  else {
+    for (const b of layout.branches) {
+      const isSel = b.documentId === state.selectedDoc;
+      ctx.globalAlpha = dimmed && !isSel ? 0.4 : 1;
+      for (const n of b.nodes) {
+        const st = nodeStyle(n.commit);
+        const img = sprite(st.kind);
+        if (!img) continue;
+        const size = nodeWorldSize(st.size * 3.2, view.k);
+        ctx.drawImage(img, n.x - size / 2, n.y - size / 2, size, size);
+      }
     }
   }
   ctx.globalAlpha = 1;

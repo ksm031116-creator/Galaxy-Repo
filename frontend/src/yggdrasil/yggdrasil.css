@@ -14,7 +14,7 @@
 .ygg-stage { position: absolute; inset: 0; }
 .ygg-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; outline-offset: -2px; }
 .ygg-canvas:active { cursor: grabbing; }
-.ygg-label { position: absolute; transform: translate(-50%, -100%); padding: 1px 6px; font-size: 12px; font-weight: 600; color: #e9fbff; text-shadow: 0 0 8px #3aa0d8, 0 1px 2px #000; background: rgb(3 6 10 / 0.55); border-radius: 4px; pointer-events: none; white-space: nowrap; }
+.ygg-label { position: absolute; transform: translate(-50%, -100%); padding: 1px 6px; font-size: 12px; font-weight: 600; color: #e9fbff; text-shadow: 0 0 8px #3aa0d8, 0 1px 2px #000; background: rgb(3 6 10 / 0.55); border-radius: 4px; pointer-events: none; white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
 /* 누를 수 있는 이름표(FR118): 그 카테고리로 들어간다 */
 .ygg-label.is-link { pointer-events: auto; cursor: zoom-in; border: 1px solid transparent; }
 .ygg-label.is-link:hover { border-color: rgb(160 220 255 / 0.45); background: rgb(3 6 10 / 0.8); }
