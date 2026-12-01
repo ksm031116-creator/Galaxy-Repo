@@ -1,11 +1,11 @@
 {
-  "_assumed": "NOT a real output. Shape guessed before spike S1; replace with s1_* fixtures.",
+  "_assumed": "NOT a real output. Shape guessed before spike S1; replace with s1_* fixtures. Real run: `result` is the structured value as a JSON string, not empty.",
   "type": "result",
   "subtype": "success",
   "is_error": false,
   "duration_ms": 8123,
   "num_turns": 1,
-  "result": "",
+  "result": "{\"title\": \"브랜드 리뉴얼 사례 모음\"}",
   "session_id": "00000000-0000-0000-0000-000000000000",
   "structured_output": {
     "title": "브랜드 리뉴얼 사례 모음",

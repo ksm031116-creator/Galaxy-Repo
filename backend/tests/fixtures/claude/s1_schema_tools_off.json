@@ -1,0 +1,82 @@
+{
+  "_probe": {
+    "name": "schema_tools_off",
+    "mode": "schema",
+    "tools_off": true,
+    "returncode": 0,
+    "elapsed_ms": 8580,
+    "stderr": "\nClaude configuration file not found at: /home/app/.claude.json\nA backup file exists at: /home/app/.claude/backups/.claude.json.backup.1796087364030\nYou can manually restore it by running: cp \"/home/app/.claude/backups/.claude.json.backup.1796087364030\" \"/home/app/.claude.json\"\n\n\nClaude configuration file not found at: /home/app/.claude.json\nA backup file exists at: /home/app/.claude/backups/.claude.json.backup.1796087364030\nYou can manually restore it by running: cp \"/home/app/.claude/backups/.claude.json.backup.1796087364030\" \"/home/app/.claude.json\"\n\n"
+  },
+  "envelope": {
+    "is_error": false,
+    "duration_api_ms": 2533,
+    "num_turns": 2,
+    "stop_reason": "tool_use",
+    "session_id": "929eab1a-d6d1-4a56-8736-bf8d200536cd",
+    "total_cost_usd": 0.00384,
+    "usage": {
+      "input_tokens": 660,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "output_tokens": 124,
+      "output_tokens_details": {
+        "thinking_tokens": 48
+      },
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      },
+      "service_tier": "standard",
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "inference_geo": "global",
+      "iterations": [
+        {
+          "input_tokens": 660,
+          "output_tokens": 124,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "type": "message"
+        }
+      ],
+      "speed": "standard"
+    },
+    "modelUsage": {
+      "claude-sonnet-5": {
+        "inputTokens": 660,
+        "outputTokens": 124,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "webSearchRequests": 0,
+        "costUSD": 0.00384,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 64000,
+        "canonicalModel": "claude-sonnet-5",
+        "provider": "firstParty"
+      }
+    },
+    "permission_denials": [],
+    "terminal_reason": "completed",
+    "fast_mode_state": "off",
+    "fast_mode_disabled_reason": "sdk_opt_in_required",
+    "subtype": "success",
+    "api_error_status": null,
+    "result": "{\"ok\":true,\"word\":\"은하\"}",
+    "structured_output": {
+      "ok": true,
+      "word": "은하"
+    },
+    "ttft_ms": 2588,
+    "ttft_stream_ms": 1395,
+    "time_to_request_ms": 224,
+    "type": "result",
+    "duration_ms": 2722,
+    "uuid": "98a7d5fa-4720-4abd-8535-7d6fdf6cf31d"
+  }
+}
