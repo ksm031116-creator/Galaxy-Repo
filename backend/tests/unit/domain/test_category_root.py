@@ -9,6 +9,7 @@ from app.domain.category_root import (
     merge_stays_in_root,
     parse_category_root,
     parse_import_title,
+    stays_in_roots,
     subtree_ids,
 )
 
@@ -165,3 +166,9 @@ def test_merging_away_a_category_that_is_a_root_is_refused():
 def test_a_root_that_is_no_longer_active_does_not_restrict():
     # 지워졌거나 합쳐진 뿌리(parents 에 없다)는 "뿌리가 없는 것"이다
     assert stays(4, 6, doc_roots={99})
+
+
+def test_stays_in_roots_checks_every_live_root():
+    assert stays_in_roots(4, {3}, PARENTS) and stays_in_roots(3, {3}, PARENTS)
+    assert not stays_in_roots(2, {3}, PARENTS) and not stays_in_roots(6, {3}, PARENTS)
+    assert stays_in_roots(6, set(), PARENTS) and stays_in_roots(6, {99}, PARENTS)

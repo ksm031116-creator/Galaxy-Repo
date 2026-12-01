@@ -95,16 +95,21 @@ def enforce_root(category_id: int | None, new_path: Sequence[str], *, root_id: i
     return RootChoice(None, path)
 
 
-def merge_stays_in_root(*, src: int, into: int, doc_roots: set[int], roots_in_use: set[int],
-                        parents: Mapping[int, int | None]) -> bool:
-    """src 의 자료를 into 로 합쳐도 뿌리 안에 머무는가. parents: 살아 있는 카테고리의 번호 -> 부모 번호.
+def stays_in_roots(target: int, roots: Iterable[int], parents: Mapping[int, int | None]) -> bool:
+    """target 이 살아 있는 뿌리마다 그 아래(자신 포함)인가. parents: 살아 있는 카테고리의 번호 -> 부모 번호.
 
     살아 있지 않은 뿌리(지워졌거나 합쳐짐)는 "뿌리가 없는 것"이라 제한하지 않는다.
     """
-    if src in roots_in_use and src in parents:
-        return False  # 뿌리인 카테고리를 합쳐 없애면 뿌리가 사라진다
-    live = [r for r in doc_roots if r in parents]
+    live = [r for r in roots if r in parents]
     if not live:
         return True
     nodes = list(parents.items())
-    return all(into in subtree_ids(r, nodes) for r in live)
+    return all(target in subtree_ids(r, nodes) for r in live)
+
+
+def merge_stays_in_root(*, src: int, into: int, doc_roots: set[int], roots_in_use: set[int],
+                        parents: Mapping[int, int | None]) -> bool:
+    """src 의 자료를 into 로 합쳐도 뿌리 안에 머무는가. 뿌리인 카테고리 자체를 합쳐 없애는 것도 막는다."""
+    if src in roots_in_use and src in parents:
+        return False  # 뿌리인 카테고리를 합쳐 없애면 뿌리가 사라진다
+    return stays_in_roots(into, doc_roots, parents)

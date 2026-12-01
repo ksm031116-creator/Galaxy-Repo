@@ -4,6 +4,7 @@ import hashlib
 from datetime import datetime, timedelta, timezone
 
 from app.application.audit.writer import Actor
+from app.application.ports.analysis_store import CategoryInfo
 from app.application.ports.ingest import (
     Article, ConversionError, ConversionResult, FetchedPage, FetchError, ReceivedFile, TooLarge,
 )
@@ -55,6 +56,7 @@ class FakeUow:
         self.change_marks = _ChangeMarks(store)
         self.categories_read = _Cats(store)
         self.settings_read = _Settings(store)
+        self.analysis_store = _CatStore(store)
 
     def __enter__(self):
         self._snap = copy.deepcopy(self.store.__dict__)
@@ -85,7 +87,7 @@ class _Docs:
         self.s.docs[i] = dict(
             id=i, kind=kind, original_name=original_name, source_url=source_url, content_hash=content_hash, mime=mime,
             size_bytes=size_bytes, title=title, summary=None, keywords=[], category_id=1, category_reason=None,
-            category_by=None, title_locked=False, summary_locked=False, category_locked=False, status="queued",
+            category_root_id=None, category_by=None, title_locked=False, summary_locked=False, category_locked=False, status="queued",
             status_detail=None, partial_summary=False, uploaded_by=uploaded_by, row_version=1, deleted_at=None,
             purge_after=None, created_at=t, updated_at=t)
         return i
@@ -96,6 +98,14 @@ class _Docs:
         d["category"] = ({"id": c["id"], "name": c["name"], "color_index": c["color_index"] or 0,
                           "path": [{"id": c["id"], "name": c["name"]}]} if c else None)
         d["uploader"] = {"id": d["uploaded_by"], "login_id": "owner"}
+        r = self.s.categories.get(d.get("category_root_id"))
+        d["category_root"] = None
+        if r and not r["deleted_at"] and not r.get("merged_into_id"):
+            chain, cur = [], r
+            while cur is not None:
+                chain.append({"id": cur["id"], "name": cur["name"]})
+                cur = self.s.categories.get(cur["parent_id"]) if cur["parent_id"] else None
+            d["category_root"] = {"id": r["id"], "name": r["name"], "path": chain[::-1]}
         t = self.s.texts.get(d["id"], {})
         d["markdown"], d["converter"], d["quality_note"] = t.get("markdown"), t.get("converter"), t.get("quality_note")
         return d
@@ -262,6 +272,37 @@ class _Cats:
                              created_at=d["created_at"], x=p and p[0], y=p and p[1], z=p and p[2],
                              layout_version=p and p[3]))
         return rows
+
+
+class _CatStore:
+    """analysis_store 중 카테고리 만들기에 쓰는 부분만 Store.categories 위에 얹은 가짜."""
+
+    def __init__(self, s):
+        self.s = s
+
+    def lock_categories(self):
+        pass
+
+    def active_categories(self, with_stats=False):
+        return [CategoryInfo(c["id"], c["name"], c["description"], c.get("slot_index"),
+                             (c["center_x"], c["center_y"], c["center_z"]) if c["center_x"] is not None else None,
+                             c["color_index"], c["description"] == "uncategorized", parent_id=c["parent_id"],
+                             depth=c["depth"])
+                for c in self.s.categories.values() if not c["deleted_at"] and not c.get("merged_into_id")]
+
+    def next_slot_index(self):
+        return max([c.get("slot_index") or 0 for c in self.s.categories.values()] + [0]) + 1
+
+    def create_category(self, name, description, slot_index, center, color_index, parent_id=None, depth=1):
+        i = self.s.new_id()
+        self.s.categories[i] = {"id": i, "parent_id": parent_id, "name": name, "description": description,
+                                "depth": depth, "color_index": color_index, "is_new": True, "slot_index": slot_index,
+                                "center_x": center[0], "center_y": center[1], "center_z": center[2],
+                                "deleted_at": None}
+        return i
+
+    def get_setting(self, key, default=None):
+        return self.s.settings.get(key, default)
 
 
 class _Settings:
