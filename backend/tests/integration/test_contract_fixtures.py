@@ -352,7 +352,9 @@ def test_single_owner_sequence(owner_db, tmp_path, monkeypatch):
 
     # 휴지통: 카테고리가 사라진 자료의 복구(분류가 바뀐다), 그냥 복구, 완전 삭제
     names = [c["name"] for c in cats]
-    leaf = next((c["id"] for c in cats if c["name"] == "요리"), None)
+    # 빵 자료가 실제로 들어 있는 맨 아래 카테고리를 지운다. 여러 단계 카테고리가 생긴 뒤로 빵은 "요리 > 제빵"에 들어가므로
+    # 위쪽 "요리"만 지우면 자료의 카테고리는 남아 있어 "분류가 바뀐다" 장면이 되지 않는다.
+    leaf = next((c["id"] for c in cats if c["name"] == "제빵"), None)
     assert leaf is not None, names
     sql_run(url, "UPDATE categories SET deleted_at = now() WHERE id = %s", leaf)
     assert client.delete(f"/api/documents/{bread}", headers=POST).status_code == 204

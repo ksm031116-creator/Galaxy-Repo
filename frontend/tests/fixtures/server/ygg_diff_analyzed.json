@@ -7,6 +7,8 @@
     "seq": 1,
     "is_head": false,
     "at": "2026-12-01T09:00:00Z",
+    "recorded_at": null,
+    "note": null,
     "actor": {
       "kind": "user",
       "login_id": "owner"
@@ -14,7 +16,7 @@
     "action": "created",
     "fields": [],
     "version_no": null,
-    "added_lines": 7,
+    "added_lines": 5,
     "removed_lines": 0,
     "restore_version_no": 1,
     "document_language": "python",
@@ -27,6 +29,8 @@
     "seq": 2,
     "is_head": false,
     "at": "2026-12-01T09:00:00Z",
+    "recorded_at": null,
+    "note": null,
     "actor": {
       "kind": "ai",
       "login_id": "owner"
@@ -78,8 +82,8 @@
     "added": 0,
     "removed": 0,
     "truncated": false,
-    "old_total_lines": 7,
-    "new_total_lines": 7,
+    "old_total_lines": 5,
+    "new_total_lines": 5,
     "hunks": []
   }
 }

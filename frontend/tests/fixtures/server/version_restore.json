@@ -28,9 +28,9 @@
   "created_at": "2026-12-01T09:00:00Z",
   "updated_at": "2026-12-01T09:00:00Z",
   "deleted_at": null,
-  "body_markdown": "# 고친 본문\n\n화성 먼지 폭풍 기록을 다시 썼다. # 고친 본문\n\n화성 먼지 폭풍 기록을 다시 썼다. # 고친 본문\n\n화성 먼지 폭풍 기록을 다시 썼다. ",
+  "body_markdown": "# 탐사 기록\n\n화성 궤도에서 측정한 먼지 폭풍 자료를 정리했다. 폭풍은 사흘 동안 이어졌고 태양광 패널 출력이 절반으로 줄었다.\n\n## 장비\n\n분광기와 열화상 카메라를 함께 썼다.\n",
   "source_url": null,
-  "category_reason": "천문학 내용이라 분류",
+  "category_reason": null,
   "category_by": "user",
   "locks": {
     "title": false,

@@ -16,13 +16,17 @@
       ],
       "partial_summary": false,
       "category": {
-        "id": 3,
-        "name": "요리",
+        "id": 4,
+        "name": "제빵",
         "color_index": 1,
         "path": [
           {
             "id": 3,
             "name": "요리"
+          },
+          {
+            "id": 4,
+            "name": "제빵"
           }
         ]
       },

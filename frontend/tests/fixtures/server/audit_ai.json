@@ -1,7 +1,7 @@
 {
   "items": [
     {
-      "id": 15,
+      "id": 17,
       "at": "2026-12-01T09:00:00Z",
       "actor": {
         "kind": "ai",
@@ -15,7 +15,7 @@
         "title": "교착 상태와 해결"
       },
       "detail": {
-        "job_id": 9,
+        "job_id": 10,
         "changed": [
           "category_id",
           "category_reason",
@@ -23,13 +23,13 @@
           "summary",
           "title"
         ],
-        "category_id": 4,
+        "category_id": 6,
         "skipped_locked": [],
         "partial_summary": false
       }
     },
     {
-      "id": 14,
+      "id": 16,
       "at": "2026-12-01T09:00:00Z",
       "actor": {
         "kind": "ai",
@@ -41,6 +41,76 @@
         "type": "document",
         "id": 3,
         "title": "교착 상태와 해결"
+      },
+      "detail": {
+        "job_id": 9,
+        "changed": [
+          "category_id",
+          "category_reason",
+          "keywords",
+          "summary",
+          "title"
+        ],
+        "category_id": 6,
+        "skipped_locked": [],
+        "partial_summary": false
+      }
+    },
+    {
+      "id": 15,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner",
+        "on_behalf_of": "owner"
+      },
+      "action": "category.created",
+      "target": {
+        "type": "category",
+        "id": 6,
+        "title": "운영체제"
+      },
+      "detail": {
+        "depth": 2,
+        "parent_id": 5,
+        "description": "운영체제 자료",
+        "document_id": 3
+      }
+    },
+    {
+      "id": 14,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner",
+        "on_behalf_of": "owner"
+      },
+      "action": "category.created",
+      "target": {
+        "type": "category",
+        "id": 5,
+        "title": "컴퓨터"
+      },
+      "detail": {
+        "depth": 1,
+        "parent_id": null,
+        "description": "",
+        "document_id": 3
+      }
+    },
+    {
+      "id": 13,
+      "at": "2026-12-01T09:00:00Z",
+      "actor": {
+        "kind": "ai",
+        "login_id": "owner",
+        "on_behalf_of": "owner"
+      },
+      "action": "document.analyzed",
+      "target": {
+        "type": "document",
+        "id": 2,
+        "title": "통밀빵 굽는 법"
       },
       "detail": {
         "job_id": 8,
@@ -57,7 +127,7 @@
       }
     },
     {
-      "id": 13,
+      "id": 12,
       "at": "2026-12-01T09:00:00Z",
       "actor": {
         "kind": "ai",
@@ -68,39 +138,13 @@
       "target": {
         "type": "category",
         "id": 4,
-        "title": "컴퓨터"
+        "title": "제빵"
       },
       "detail": {
-        "description": "운영체제 자료",
-        "document_id": 3
-      }
-    },
-    {
-      "id": 12,
-      "at": "2026-12-01T09:00:00Z",
-      "actor": {
-        "kind": "ai",
-        "login_id": "owner",
-        "on_behalf_of": "owner"
-      },
-      "action": "document.analyzed",
-      "target": {
-        "type": "document",
-        "id": 2,
-        "title": "통밀빵 굽는 법"
-      },
-      "detail": {
-        "job_id": 7,
-        "changed": [
-          "category_id",
-          "category_reason",
-          "keywords",
-          "summary",
-          "title"
-        ],
-        "category_id": 3,
-        "skipped_locked": [],
-        "partial_summary": false
+        "depth": 2,
+        "parent_id": 3,
+        "description": "제빵 자료",
+        "document_id": 2
       }
     },
     {
@@ -118,7 +162,9 @@
         "title": "요리"
       },
       "detail": {
-        "description": "제빵 자료",
+        "depth": 1,
+        "parent_id": null,
+        "description": "",
         "document_id": 2
       }
     },
@@ -137,7 +183,7 @@
         "title": "화성 먼지 폭풍 탐사"
       },
       "detail": {
-        "job_id": 6,
+        "job_id": 7,
         "changed": [
           "category_id",
           "category_reason",
@@ -165,6 +211,8 @@
         "title": "천문학"
       },
       "detail": {
+        "depth": 1,
+        "parent_id": null,
         "description": "천문학 자료",
         "document_id": 1
       }

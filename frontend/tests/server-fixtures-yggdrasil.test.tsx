@@ -79,7 +79,7 @@ const go = (c: Commit) => `/yggdrasil?doc=${c.document_id}&commit=${c.id}`;
 describe("Yggdrasil responses match the client types", () => {
   it("commit, tree, diff and storage keys are exactly what the types list", async () => {
     const keys = (v: unknown) => Object.keys(v as object).sort();
-    const COMMIT = ["action", "actor", "added_lines", "at", "document_id", "document_language", "document_title", "fields", "has_original", "id", "is_head", "removed_lines", "restore_version_no", "seq", "version_no"];
+    const COMMIT = ["action", "actor", "added_lines", "at", "document_id", "document_language", "document_title", "fields", "has_original", "id", "is_head", "note", "recorded_at", "removed_lines", "restore_version_no", "seq", "version_no"];
     serve(["ygg_tree", "ygg_log", "ygg_storage"]);
     const tree: YggTree = await httpApi.getYggTree();
     expect(keys(tree)).toEqual(["branches", "generated_at", "shown_documents", "storage", "total_documents"]);

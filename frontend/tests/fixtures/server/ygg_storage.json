@@ -2,10 +2,10 @@
   "objects": 4,
   "full_objects": 3,
   "delta_objects": 1,
-  "raw_bytes": 956,
+  "raw_bytes": 1003,
   "stored_bytes": 406,
   "deduplicated": 2,
-  "saved_ratio": 0.575,
+  "saved_ratio": 0.595,
   "originals": {
     "files": 6,
     "bytes": 1675

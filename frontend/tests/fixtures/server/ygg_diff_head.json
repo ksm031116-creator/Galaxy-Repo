@@ -7,6 +7,8 @@
     "seq": 4,
     "is_head": false,
     "at": "2026-12-01T09:00:00Z",
+    "recorded_at": null,
+    "note": null,
     "actor": {
       "kind": "user",
       "login_id": "owner"
@@ -30,6 +32,8 @@
     "seq": 5,
     "is_head": true,
     "at": "2026-12-01T09:00:00Z",
+    "recorded_at": null,
+    "note": null,
     "actor": {
       "kind": "ai",
       "login_id": "owner"
@@ -49,8 +53,8 @@
     "added": 0,
     "removed": 0,
     "truncated": false,
-    "old_total_lines": 8,
-    "new_total_lines": 8,
+    "old_total_lines": 6,
+    "new_total_lines": 6,
     "hunks": []
   }
 }

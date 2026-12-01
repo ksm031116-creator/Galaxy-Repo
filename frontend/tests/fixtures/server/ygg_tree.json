@@ -29,6 +29,8 @@
               "seq": 1,
               "is_head": false,
               "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
               "actor": {
                 "kind": "user",
                 "login_id": "owner"
@@ -49,6 +51,8 @@
               "seq": 2,
               "is_head": false,
               "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
               "actor": {
                 "kind": "ai",
                 "login_id": "owner"
@@ -74,6 +78,8 @@
               "seq": 3,
               "is_head": false,
               "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
               "actor": {
                 "kind": "user",
                 "login_id": "owner"
@@ -91,12 +97,14 @@
               "has_original": true
             },
             {
-              "id": "36dde3b",
+              "id": "4536d08",
               "document_id": 1,
               "document_title": "내가 고친 제목",
               "seq": 4,
               "is_head": false,
               "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
               "actor": {
                 "kind": "user",
                 "login_id": "owner"
@@ -106,22 +114,25 @@
                 "title",
                 "summary",
                 "keywords",
-                "category"
+                "category",
+                "body_markdown"
               ],
               "version_no": 3,
-              "added_lines": 0,
-              "removed_lines": 0,
+              "added_lines": 4,
+              "removed_lines": 4,
               "restore_version_no": 4,
               "document_language": null,
               "has_original": true
             },
             {
-              "id": "bdc4d29",
+              "id": "0c5819b",
               "document_id": 1,
               "document_title": "내가 고친 제목",
               "seq": 5,
               "is_head": false,
               "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
               "actor": {
                 "kind": "user",
                 "login_id": "owner"
@@ -130,22 +141,25 @@
               "fields": [
                 "title",
                 "summary",
-                "keywords"
+                "keywords",
+                "body_markdown"
               ],
               "version_no": 4,
-              "added_lines": 0,
-              "removed_lines": 0,
+              "added_lines": 4,
+              "removed_lines": 4,
               "restore_version_no": 5,
               "document_language": null,
               "has_original": true
             },
             {
-              "id": "4abf8fd",
+              "id": "f2dc543",
               "document_id": 1,
               "document_title": "내가 고친 제목",
               "seq": 6,
               "is_head": true,
               "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
               "actor": {
                 "kind": "user",
                 "login_id": "owner"
@@ -180,8 +194,7 @@
             "kind": "file",
             "language": null,
             "category_path": [
-              "요리",
-              "제빵"
+              "요리"
             ]
           },
           "total_commits": 2,
@@ -193,6 +206,8 @@
               "seq": 1,
               "is_head": false,
               "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
               "actor": {
                 "kind": "user",
                 "login_id": "owner"
@@ -207,12 +222,14 @@
               "has_original": true
             },
             {
-              "id": "244aa74",
+              "id": "1463e41",
               "document_id": 2,
               "document_title": "통밀빵 굽는 법",
               "seq": 2,
               "is_head": true,
               "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
               "actor": {
                 "kind": "ai",
                 "login_id": "owner"
@@ -262,6 +279,8 @@
               "seq": 1,
               "is_head": false,
               "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
               "actor": {
                 "kind": "user",
                 "login_id": "owner"
@@ -282,6 +301,8 @@
               "seq": 2,
               "is_head": false,
               "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
               "actor": {
                 "kind": "ai",
                 "login_id": "owner"
@@ -307,6 +328,8 @@
               "seq": 3,
               "is_head": false,
               "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
               "actor": {
                 "kind": "ai",
                 "login_id": "owner"
@@ -327,6 +350,8 @@
               "seq": 4,
               "is_head": true,
               "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
               "actor": {
                 "kind": "ai",
                 "login_id": "owner"
@@ -356,12 +381,14 @@
           "total_commits": 2,
           "commits": [
             {
-              "id": "6639e53",
+              "id": "e165c14",
               "document_id": 5,
               "document_title": "교착 상태와 해결",
               "seq": 1,
               "is_head": false,
               "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
               "actor": {
                 "kind": "user",
                 "login_id": "owner"
@@ -376,12 +403,14 @@
               "has_original": true
             },
             {
-              "id": "93d5881",
+              "id": "49a4a89",
               "document_id": 5,
               "document_title": "교착 상태와 해결",
               "seq": 2,
               "is_head": true,
               "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
               "actor": {
                 "kind": "ai",
                 "login_id": "owner"
@@ -422,6 +451,8 @@
               "seq": 1,
               "is_head": false,
               "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
               "actor": {
                 "kind": "user",
                 "login_id": "owner"
@@ -442,6 +473,8 @@
               "seq": 2,
               "is_head": true,
               "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
               "actor": {
                 "kind": "ai",
                 "login_id": "owner"
@@ -482,6 +515,8 @@
               "seq": 1,
               "is_head": false,
               "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
               "actor": {
                 "kind": "user",
                 "login_id": "owner"
@@ -489,7 +524,7 @@
               "action": "created",
               "fields": [],
               "version_no": null,
-              "added_lines": 7,
+              "added_lines": 5,
               "removed_lines": 0,
               "restore_version_no": 1,
               "document_language": "python",
@@ -502,6 +537,8 @@
               "seq": 2,
               "is_head": false,
               "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
               "actor": {
                 "kind": "ai",
                 "login_id": "owner"
@@ -527,6 +564,8 @@
               "seq": 3,
               "is_head": false,
               "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
               "actor": {
                 "kind": "user",
                 "login_id": "owner"
@@ -550,6 +589,8 @@
               "seq": 4,
               "is_head": false,
               "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
               "actor": {
                 "kind": "user",
                 "login_id": "owner"
@@ -573,6 +614,8 @@
               "seq": 5,
               "is_head": true,
               "at": "2026-12-01T09:00:00Z",
+              "recorded_at": null,
+              "note": null,
               "actor": {
                 "kind": "ai",
                 "login_id": "owner"
@@ -595,10 +638,10 @@
     "objects": 4,
     "full_objects": 3,
     "delta_objects": 1,
-    "raw_bytes": 956,
+    "raw_bytes": 1003,
     "stored_bytes": 406,
     "deduplicated": 2,
-    "saved_ratio": 0.575,
+    "saved_ratio": 0.595,
     "originals": {
       "files": 6,
       "bytes": 1675

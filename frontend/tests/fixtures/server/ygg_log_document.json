@@ -7,6 +7,8 @@
       "seq": 5,
       "is_head": true,
       "at": "2026-12-01T09:00:00Z",
+      "recorded_at": null,
+      "note": null,
       "actor": {
         "kind": "ai",
         "login_id": "owner"
@@ -27,6 +29,8 @@
       "seq": 4,
       "is_head": false,
       "at": "2026-12-01T09:00:00Z",
+      "recorded_at": null,
+      "note": null,
       "actor": {
         "kind": "user",
         "login_id": "owner"
@@ -50,6 +54,8 @@
       "seq": 3,
       "is_head": false,
       "at": "2026-12-01T09:00:00Z",
+      "recorded_at": null,
+      "note": null,
       "actor": {
         "kind": "user",
         "login_id": "owner"
@@ -73,6 +79,8 @@
       "seq": 2,
       "is_head": false,
       "at": "2026-12-01T09:00:00Z",
+      "recorded_at": null,
+      "note": null,
       "actor": {
         "kind": "ai",
         "login_id": "owner"
@@ -98,6 +106,8 @@
       "seq": 1,
       "is_head": false,
       "at": "2026-12-01T09:00:00Z",
+      "recorded_at": null,
+      "note": null,
       "actor": {
         "kind": "user",
         "login_id": "owner"
@@ -105,7 +115,7 @@
       "action": "created",
       "fields": [],
       "version_no": null,
-      "added_lines": 7,
+      "added_lines": 5,
       "removed_lines": 0,
       "restore_version_no": 1,
       "document_language": "python",

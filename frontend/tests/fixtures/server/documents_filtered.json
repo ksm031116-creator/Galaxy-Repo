@@ -16,13 +16,17 @@
       ],
       "partial_summary": false,
       "category": {
-        "id": 4,
-        "name": "컴퓨터",
-        "color_index": 2,
+        "id": 6,
+        "name": "운영체제",
+        "color_index": 3,
         "path": [
           {
-            "id": 4,
+            "id": 5,
             "name": "컴퓨터"
+          },
+          {
+            "id": 6,
+            "name": "운영체제"
           }
         ]
       },
@@ -50,13 +54,17 @@
       ],
       "partial_summary": false,
       "category": {
-        "id": 3,
-        "name": "요리",
+        "id": 4,
+        "name": "제빵",
         "color_index": 1,
         "path": [
           {
             "id": 3,
             "name": "요리"
+          },
+          {
+            "id": 4,
+            "name": "제빵"
           }
         ]
       },

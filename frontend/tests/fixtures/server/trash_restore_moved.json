@@ -14,13 +14,13 @@
   ],
   "partial_summary": false,
   "category": {
-    "id": 1,
-    "name": "미분류",
-    "color_index": 0,
+    "id": 3,
+    "name": "요리",
+    "color_index": 1,
     "path": [
       {
-        "id": 1,
-        "name": "미분류"
+        "id": 3,
+        "name": "요리"
       }
     ]
   },
@@ -47,7 +47,7 @@
   "quality_note": "convert.short",
   "restore_detail": {
     "category_changed": true,
-    "reason": "uncategorized",
-    "original_category_id": 3
+    "reason": "ancestor",
+    "original_category_id": 4
   }
 }

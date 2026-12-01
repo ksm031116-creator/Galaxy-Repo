@@ -1,7 +1,7 @@
 {
   "items": [
     {
-      "id": 38,
+      "id": 40,
       "at": "2026-12-01T09:00:00Z",
       "actor": {
         "kind": "user",
@@ -15,13 +15,13 @@
       },
       "detail": {
         "stars": 5,
-        "job_id": 33,
-        "categories": 2,
+        "job_id": 35,
+        "categories": 4,
         "layout_version": 2
       }
     },
     {
-      "id": 37,
+      "id": 39,
       "at": "2026-12-01T09:00:00Z",
       "actor": {
         "kind": "ai",
@@ -35,7 +35,7 @@
         "title": "교착 상태와 해결"
       },
       "detail": {
-        "job_id": 30,
+        "job_id": 32,
         "changed": [
           "category_id",
           "category_reason",
@@ -43,13 +43,13 @@
           "summary",
           "title"
         ],
-        "category_id": 4,
+        "category_id": 6,
         "skipped_locked": [],
         "partial_summary": false
       }
     },
     {
-      "id": 36,
+      "id": 38,
       "at": "2026-12-01T09:00:00Z",
       "actor": {
         "kind": "ai",
@@ -63,7 +63,7 @@
         "title": "교착 상태와 해결"
       },
       "detail": {
-        "job_id": 29,
+        "job_id": 31,
         "changed": [
           "category_id",
           "category_reason",
@@ -71,11 +71,11 @@
           "summary",
           "title"
         ],
-        "category_id": 4,
+        "category_id": 6,
         "skipped_locked": [],
         "partial_summary": false
       }
     }
   ],
-  "next_cursor": "YTozNg=="
+  "next_cursor": "YTozOA=="
 }

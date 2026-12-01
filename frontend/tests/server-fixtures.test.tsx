@@ -158,7 +158,7 @@ describe("server responses match the client types", () => {
     const restored = await httpApi.restoreVersion(1, 1);
     expect(restored.restore_notes).toEqual(["version.category_missing"]);
     const moved = fx("trash_restore_moved") as DocumentDetail;
-    expect(moved.restore_detail).toMatchObject({ category_changed: true, reason: "uncategorized" });
+    expect(moved.restore_detail).toMatchObject({ category_changed: true, reason: "ancestor" }); // 제빵이 없어져 상위 요리로
     check("RestoreDetail", moved.restore_detail, ["category_changed", "reason", "original_category_id"]);
     (await httpApi.listChangeSets()).items.forEach((c) => check<ChangeSet>("ChangeSet", c, CHANGE_SET));
     (await httpApi.listAudit()).items.forEach((e) => check<AuditEntry>("AuditEntry", e, AUDIT));

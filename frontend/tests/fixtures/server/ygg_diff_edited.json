@@ -7,6 +7,8 @@
     "seq": 2,
     "is_head": false,
     "at": "2026-12-01T09:00:00Z",
+    "recorded_at": null,
+    "note": null,
     "actor": {
       "kind": "ai",
       "login_id": "owner"
@@ -32,6 +34,8 @@
     "seq": 3,
     "is_head": false,
     "at": "2026-12-01T09:00:00Z",
+    "recorded_at": null,
+    "note": null,
     "actor": {
       "kind": "user",
       "login_id": "owner"
@@ -60,38 +64,38 @@
     "added": 1,
     "removed": 1,
     "truncated": false,
-    "old_total_lines": 7,
-    "new_total_lines": 7,
+    "old_total_lines": 5,
+    "new_total_lines": 5,
     "hunks": [
       {
         "old_start": 1,
-        "old_lines": 6,
+        "old_lines": 5,
         "new_start": 1,
-        "new_lines": 6,
+        "new_lines": 5,
         "lines": [
           {
             "op": " ",
             "old_no": 1,
             "new_no": 1,
-            "text": "```python"
-          },
-          {
-            "op": " ",
-            "old_no": 2,
-            "new_no": 2,
             "text": "def greet(name):"
           },
           {
             "op": "-",
-            "old_no": 3,
+            "old_no": 2,
             "new_no": null,
             "text": "    return 'hi ' + name"
           },
           {
             "op": "+",
             "old_no": null,
-            "new_no": 3,
+            "new_no": 2,
             "text": "    return 'hello ' + name"
+          },
+          {
+            "op": " ",
+            "old_no": 3,
+            "new_no": 3,
+            "text": ""
           },
           {
             "op": " ",
@@ -103,12 +107,6 @@
             "op": " ",
             "old_no": 5,
             "new_no": 5,
-            "text": ""
-          },
-          {
-            "op": " ",
-            "old_no": 6,
-            "new_no": 6,
             "text": "print(greet('a'))"
           }
         ]
