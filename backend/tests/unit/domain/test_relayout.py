@@ -2,7 +2,7 @@
 import math
 
 from app.domain.galaxy_layout import star_position
-from app.domain.galaxy_hierarchy import star_radius
+from app.domain.galaxy_hierarchy import MAX_UNIT_OFFSET, star_radius
 from app.domain.relayout import StarInput, plan_categories, plan_stars
 
 
@@ -31,8 +31,11 @@ def test_stars_follow_their_category_and_orphans_go_to_uncategorized():
     placed = plan_categories({1: 1, 5: 2}, uncategorized_id=1)
     stars = plan_stars([StarInput(10, 5, [1.0, 0.0]), StarInput(11, 99, None), StarInput(12, None, None)],
                        placed, uncategorized_id=1)
-    assert stars[10] == star_position(placed[5].center, 10, [1.0, 0.0], placed[5].radius)
-    assert stars[11] == star_position((0.0, 0.0, 0.0), 11, None, placed[1].radius)
+    # 별은 별 원(radius) 안에 들도록 radius / MAX_UNIT_OFFSET 로 퍼진다
+    assert stars[10] == star_position(placed[5].center, 10, [1.0, 0.0], placed[5].radius / MAX_UNIT_OFFSET)
+    assert stars[11] == star_position((0.0, 0.0, 0.0), 11, None, placed[1].radius / MAX_UNIT_OFFSET)
+    for doc, cid in ((10, 5), (11, 1), (12, 1)):
+        assert math.dist(stars[doc], placed[cid].center) <= placed[cid].radius
     assert set(stars) == {10, 11, 12}
 
 

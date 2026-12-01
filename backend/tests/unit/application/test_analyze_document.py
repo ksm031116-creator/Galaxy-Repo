@@ -16,6 +16,7 @@ from app.application.ports.ai_runner import (
     AiUsage,
 )
 from app.domain import galaxy_layout
+from app.domain.galaxy_hierarchy import next_center, star_spread
 from tests.unit.application.ai_fakes import NOW, UNCAT, FakeAi, MemoryAiJobs, MemoryAnalysisStore, cat, doc
 from tests.unit.application.search_fakes import FakeUow
 
@@ -58,7 +59,7 @@ def test_normal_analysis_writes_fields_and_everything_around_it():
     assert d.category_id == 3 and d.category_reason == "브랜드 사례를 다룬다"
     assert d.status == "done" and d.status_detail is None and d.row_version == 4
     # 별: 카테고리 중심 + 대표 숫자 (한 번 저장)
-    assert store.stars[10] == galaxy_layout.star_position((1.0, 0.0, 0.0), 10, (0.1, 0.2, 0.3))
+    assert store.stars[10] == galaxy_layout.star_position((1.0, 0.0, 0.0), 10, (0.1, 0.2, 0.3), star_spread(1, 1))
     # 작업 묶음, 버전, 사용량, 로그, 계수기, reindex(meta)
     assert store.change_sets == [("analyze", "ai", 7, 50, "document.analyzed")]
     assert {i[3] for i in store.change_items} >= {"title", "summary", "keywords", "category_id"}
@@ -81,10 +82,13 @@ def test_new_category_is_created_flat_with_slot_center_and_color():
     new_id = store.docs[10].category_id
     c = store.categories[new_id]
     assert c.name == "요리" and c.slot_index == 3
-    assert c.center == galaxy_layout.category_center(3) and c.color_index is not None
+    # 맨 위 카테고리 둘레의 다음 자리(FR118). 기존 카테고리의 중심은 그대로다
+    assert c.center == next_center({UNCAT: 0, 3: 0, 4: 0}, UNCAT, {3: None, 4: None}, None, (0.0, 0.0, 0.0))
+    assert c.color_index is not None
+    assert (store.categories[3].center, store.categories[4].center) == ((1.0, 0.0, 0.0), (2.0, 0.0, 0.0))
     assert any(a.action == "category.created" for a in store.audit)
     assert any(i[1] == "category" and i[3] == "created" for i in store.change_items)
-    assert store.stars[10] == galaxy_layout.star_position(galaxy_layout.category_center(3), 10, (0.1, 0.2, 0.3))
+    assert store.stars[10] == galaxy_layout.star_position(c.center, 10, (0.1, 0.2, 0.3), star_spread(1, 1))
 
 
 def test_star_is_not_moved_on_reanalysis():
@@ -97,14 +101,14 @@ def test_star_is_not_moved_on_reanalysis():
 def test_without_embedding_the_star_uses_the_hash_fallback():
     svc, store, _, _ = setup([GOOD], d=doc(embedding=None))
     run(svc)
-    assert store.stars[10] == galaxy_layout.star_position((1.0, 0.0, 0.0), 10, None)
+    assert store.stars[10] == galaxy_layout.star_position((1.0, 0.0, 0.0), 10, None, star_spread(1, 1))
 
 
 def test_uncategorized_document_star_sits_around_the_origin_slot():
     svc, store, _, _ = setup([dict(GOOD, category_id=None, new_category_path=None)])
     run(svc)
     assert store.docs[10].category_id == UNCAT
-    assert store.stars[10] == galaxy_layout.star_position(galaxy_layout.category_center(0), 10, (0.1, 0.2, 0.3))
+    assert store.stars[10] == galaxy_layout.star_position((0.0, 0.0, 0.0), 10, (0.1, 0.2, 0.3), star_spread(1, 1))
 
 
 # --- 보내는 것 ---
@@ -213,7 +217,7 @@ def test_locked_fields_are_skipped():
     assert after.title == "내 제목" and after.category_id == 4
     assert after.summary == GOOD["summary"]
     assert set(store.audit[0].detail["skipped_locked"]) == {"title", "category"}
-    assert store.stars[10] == galaxy_layout.star_position((2.0, 0.0, 0.0), 10, (0.1, 0.2, 0.3))
+    assert store.stars[10] == galaxy_layout.star_position((2.0, 0.0, 0.0), 10, (0.1, 0.2, 0.3), star_spread(1, 1))
 
 
 def test_user_edit_between_read_and_write_wins():

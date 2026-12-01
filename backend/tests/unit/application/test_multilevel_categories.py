@@ -3,7 +3,7 @@ import json
 
 from app.application.analyze.analyze_document import AnalyzeDocument
 from app.application.analyze.category_review import ReviewCategories
-from app.domain.category_path import child_center
+from app.domain.galaxy_hierarchy import next_center
 from tests.unit.application.ai_fakes import NOW, UNCAT, FakeAi, MemoryAiJobs, MemoryAnalysisStore, cat, doc
 from tests.unit.application.search_fakes import FakeUow
 
@@ -93,7 +93,10 @@ def test_child_inherits_the_colour_of_its_top_level_ancestor():
 def test_child_centre_is_near_the_parent_and_deterministic():
     store, _ = setup(["마케팅", "브랜드", "로고"])
     (n,) = created(store)
-    assert n.center == child_center((10.0, 0.0, 5.0), n.slot_index, 3)
+    counts = {c.id: c.document_count for c in tree()}
+    parents = {c.id: c.parent_id for c in tree()}
+    # 부모(브랜드, 저장된 중심 (10, 0, 5)) 둘레의 다음 자리, 형제(사례) 다음(FR118)
+    assert n.center == next_center(counts, UNCAT, parents, 3, (10.0, 0.0, 5.0))
     d = ((n.center[0] - 10.0) ** 2 + (n.center[2] - 5.0) ** 2) ** 0.5
     assert d < 70.0  # 깊을수록 부모에 더 가깝다
 
@@ -179,7 +182,11 @@ def test_oversized_category_is_split_into_new_children_in_one_change_set_and_sta
     assert svc.run(60, {}) == "done"
     kids = [c for c in store.categories.values() if c.parent_id == 3]
     assert [(k.name, k.depth, k.color_index) for k in kids] == [("로고", 2, 2), ("광고", 2, 2)]
-    assert kids[0].center == child_center((100.0, 0.0, 0.0), kids[0].slot_index, 2)
+    counts = {UNCAT: 0, 3: 25, 4: 3}
+    parents = {3: None, 4: None}
+    assert kids[0].center == next_center(counts, UNCAT, parents, 3, (100.0, 0.0, 0.0))
+    assert kids[1].center == next_center({**counts, kids[0].id: 0}, UNCAT, {**parents, kids[0].id: 3}, 3,
+                                         (100.0, 0.0, 0.0))
     assert store.moved == [(3, kids[0].id, [100, 101, 102]), (3, kids[1].id, [103, 104])]
     assert len(store.change_sets) == 1 and store.change_sets[0][0] == "category_review"
     moves = [i for i in store.change_items if i[1] == "document"]

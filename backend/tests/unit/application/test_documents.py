@@ -257,6 +257,20 @@ def test_galaxy_places_unplaced_in_pending_ring(env):
     assert {c["name"] for c in g["categories"]} == {"미분류", "브랜드"}
 
 
+def test_galaxy_reports_cluster_radius_and_totals_with_descendants(env):
+    store, _, intake, svc, uow = env
+    a, b, c = make(intake, 3)
+    for d in (a, b, c):
+        svc.patch(ACTOR, d, {"row_version": 1, "category_id": 2})
+    store.stars[a] = (1.0, 0.0, 0.0, 1)
+    g = GalaxyQueries(uow).get()
+    cats = {x["name"]: x for x in g["categories"]}
+    brand = cats["브랜드"]
+    assert brand["document_count"] == 3 and brand["total_document_count"] == 3
+    assert brand["radius"] > 0
+    assert cats["미분류"]["total_document_count"] == 0
+
+
 def test_galaxy_excludes_trash_and_defaults_layout_version(env):
     store, _, intake, svc, uow = env
     (a,) = make(intake)
