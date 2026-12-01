@@ -174,11 +174,17 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
     return () => ro.disconnect();
   }, [measure]);
 
-  // 데이터나 선택이 바뀌면 정지 그림을 다시 만든다(확대·이동은 유지)
+  // 데이터나 선택이 바뀌면 정지 그림을 다시 만든다(확대·이동은 유지). 다른 카테고리로 들어가 곁가지가 바뀌었으면 처음 위치로 맞춘다
+  const boughKey = useRef<string | null>(null);
   useEffect(() => {
-    if (!fitted.current && size.current.w > 0) {
+    const key = layout.boughs.map((b) => b.categoryId).join(",");
+    const entered = boughKey.current !== null && boughKey.current !== key;
+    boughKey.current = key;
+    if ((!fitted.current || entered) && size.current.w > 0) {
       view.current = fitView(layout.bounds, size.current.w, size.current.h);
       fitted.current = true;
+      touched.current = false;
+      setTick((n) => n + 1); // 이름표 자리도 새 위치로
     }
     dirty.current = true;
     redraw.current();
