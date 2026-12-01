@@ -1062,14 +1062,21 @@ export class FakeApi implements Api {
     this.record("getYggTree", query);
     const perDoc = Math.min(query.limit_per_document ?? 30, 100);
     const max = query.max_documents ?? 200;
-    const live = this.documents.filter((d) => !d.deleted_at);
+    const anchor = query.category_id;
+    if (anchor !== undefined && !this.categories.some((c) => c.id === anchor)) throw new ApiError(404, "category.not_found");
+    const inside = anchor !== undefined ? this.descendantIds(anchor) : null;
+    const live = this.documents.filter((d) => !d.deleted_at && (!inside || (d.category !== null && inside.has(d.category.id))));
+    const count = (d: DocumentDetail) => this.commitLog.get(d.id)?.length ?? 0;
     const lastOrder = (d: DocumentDetail) => this.commitLog.get(d.id)?.at(-1)?.order ?? 0;
-    const shown = new Set([...live].sort((a, b) => lastOrder(b) - lastOrder(a)).slice(0, max).map((d) => d.id));
+    // 서버 규칙(FR106): 변경이 많은 자료부터, 같으면 최근에 바뀐 것부터
+    const shown = new Set([...live].sort((a, b) => count(b) - count(a) || lastOrder(b) - lastOrder(a)).slice(0, max).map((d) => d.id));
     const byTop = new Map<number, YggTreeBranch>();
     for (const d of [...live].sort((a, b) => a.id - b.id)) {
       if (!shown.has(d.id)) continue;
       const ref = d.category ?? this.refOf(1);
-      const top = ref.path[0] ?? { id: ref.id, name: ref.name };
+      // 큰 가지: 필터가 없으면 맨 위 카테고리, 있으면 그 카테고리의 바로 아래(바로 든 자료는 그 카테고리)
+      const at = anchor !== undefined ? ref.path.findIndex((p) => p.id === anchor) : -1;
+      const top = (at >= 0 ? ref.path[Math.min(at + 1, ref.path.length - 1)] : ref.path[0]) ?? { id: ref.id, name: ref.name };
       const topCat = this.categories.find((c) => c.id === top.id);
       let branch = byTop.get(top.id);
       if (!branch) {

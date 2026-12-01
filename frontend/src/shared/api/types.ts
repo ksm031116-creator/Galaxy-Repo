@@ -381,6 +381,8 @@ export interface YggTree {
 export interface YggTreeQuery {
   limit_per_document?: number;
   max_documents?: number;
+  /** 그 카테고리와 아래의 자료만. 큰 가지는 그 카테고리의 바로 아래 카테고리들 */
+  category_id?: number;
 }
 
 export interface YggLogQuery {

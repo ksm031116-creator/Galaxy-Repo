@@ -55,14 +55,28 @@ export function createDemoTree(documents: number): YggTree {
 }
 
 /** ?demo 모드용 가짜 창구: 같은 가짜 나무로 목록·차이·저장 공간까지 답한다. 서버를 부르지 않는다. */
-export function createDemoMethods(documents: number): Pick<Api, "getYggTree" | "getYggLog" | "getYggDiff" | "getYggStorage" | "restoreVersion" | "revisionOriginalUrl"> {
+export function createDemoMethods(documents: number): Pick<Api, "getYggTree" | "getYggLog" | "getYggDiff" | "getYggStorage" | "restoreVersion" | "revisionOriginalUrl" | "listCategories"> {
   const tree = createDemoTree(documents);
   const all = tree.branches.flatMap((b) => b.documents.flatMap((d) => d.commits)).sort((a, b) => b.at.localeCompare(a.at) || b.seq - a.seq);
+  const branchOf = (categoryId: number) => {
+    const b = tree.branches.find((x) => x.category.id === categoryId);
+    if (!b) throw new ApiError(404, "category.not_found");
+    return b;
+  };
   return {
-    getYggTree: async () => tree,
+    // 데모의 카테고리는 한 단계뿐이라, 고르면 그 가지 하나만 남는다(서버 규칙: 바로 든 자료는 그 카테고리 가지)
+    getYggTree: async (q = {}) => {
+      if (q.category_id === undefined) return tree;
+      const b = branchOf(q.category_id);
+      return { ...tree, total_documents: b.documents.length, shown_documents: b.documents.length, branches: [b] };
+    },
+    listCategories: async () => ({
+      items: tree.branches.map((b) => ({ id: b.category.id, parent_id: null, name: b.category.name, description: null, depth: 1, color_index: b.category.color_index, document_count: b.documents.length, is_new: false, is_uncategorized: false })),
+    }),
     getYggStorage: async () => tree.storage,
     getYggLog: async (q = {}) => {
-      const rows = all.filter((c) => (q.document_id === undefined || c.document_id === q.document_id) && (!q.actor || c.actor.kind === q.actor));
+      const inside = q.category_id === undefined ? null : new Set(branchOf(q.category_id).documents.map((d) => d.document.id));
+      const rows = all.filter((c) => (q.document_id === undefined || c.document_id === q.document_id) && (!inside || inside.has(c.document_id)) && (!q.actor || c.actor.kind === q.actor));
       const start = q.cursor ? Number(q.cursor) : 0;
       const end = start + (q.limit ?? 50);
       return { items: rows.slice(start, end), next_cursor: end < rows.length ? String(end) : null };
