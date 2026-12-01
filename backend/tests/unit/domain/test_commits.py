@@ -1,7 +1,7 @@
 """Yggdrasil Diff 커밋 목록 규칙 (순수)."""
 from datetime import datetime, timedelta, timezone
 
-from app.domain.commits import build_commits
+from app.domain.commits import build_commits, diff_texts
 
 T0 = datetime(2026, 12, 1, 1, 0, 0, tzinfo=timezone.utc)
 
@@ -148,3 +148,24 @@ def test_document_language_from_the_original_name_at_that_commit():
     assert [c["document_language"] for c in commits] == ["javascript", "python"]
     assert build_commits(doc(kind="memo", content_hash=None), [], [CREATED])[0]["document_language"] is None
     assert build_commits(doc(original_name="a.pdf"), [], [CREATED])[0]["document_language"] is None
+
+
+def test_code_file_counts_code_lines_not_the_fence_lines():
+    code1, code2 = "```python\na = 1\nb = 2\n```\n", "```python\na = 1\nb = 3\nc = 4\n```\n"
+    versions = [ver(1, snap(body_markdown=code1), 5)]
+    first, second = build_commits(doc(markdown=code2), versions, [CREATED, entry("document.updated", 5)])
+    assert (first["added_lines"], first["removed_lines"]) == (2, 0)  # 울타리 두 줄은 세지 않는다
+    assert (second["added_lines"], second["removed_lines"]) == (2, 1)
+    assert diff_texts(None, first) == (None, "a = 1\nb = 2\n")
+    assert diff_texts(first, second) == ("a = 1\nb = 2\n", "a = 1\nb = 3\nc = 4\n")
+
+
+def test_fence_is_kept_when_either_side_is_not_a_single_code_fence():
+    code, mixed = "```python\na = 1\n```\n", "```python\na = 1\n```\n덧붙인 글\n"
+    first, second = build_commits(doc(markdown=mixed), [ver(1, snap(body_markdown=code), 5)],
+                                  [CREATED, entry("document.updated", 5)])
+    assert diff_texts(first, second) == (code, mixed)  # 한쪽이 코드 하나가 아니면 본문 그대로 견준다
+    assert (second["added_lines"], second["removed_lines"]) == (1, 0)
+    # 코드 파일이 아닌 자료는 본문이 울타리 하나여도 그대로 둔다
+    plain = build_commits(doc(markdown=code, original_name="a.md"), [], [CREATED])[0]
+    assert plain["added_lines"] == 3 and diff_texts(None, plain) == (None, code)

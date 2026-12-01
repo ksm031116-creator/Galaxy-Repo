@@ -304,7 +304,10 @@ def test_diff_of_first_commit_is_all_added_and_unknown_commit_is_404(env):
     store, blobs, docs, revisions, versions, q, i, advance = env
     first = q.log(document_id=i)["items"][0]
     d = q.diff(i, first["id"])
-    assert d["from"] is None and d["fields"] == [] and d["body"]["removed"] == 0 and d["body"]["added"] == 3
+    assert d["from"] is None and d["fields"] == [] and d["body"]["removed"] == 0
+    # 코드 파일은 울타리 줄을 빼고 견준다: 줄 수와 줄 번호가 실제 파일과 같다
+    assert d["body"]["added"] == 1 and d["body"]["new_total_lines"] == 1 and first["added_lines"] == 1
+    assert d["body"]["hunks"][0]["lines"] == [{"op": "+", "old_no": None, "new_no": 1, "text": "print(1)"}]
     for call in (lambda: q.diff(i, "abcdefg"), lambda: q.diff(i, first["id"], "abcdefg")):
         with pytest.raises(AppError) as e:
             call()

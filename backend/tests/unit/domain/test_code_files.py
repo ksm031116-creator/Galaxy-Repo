@@ -5,7 +5,7 @@ import pytest
 
 from app.domain.chunking import chunk_markdown
 from app.domain.code_files import (
-    LANGUAGES, code_to_markdown, decode_text, extension, fence, is_code_file, notebook_to_markdown,
+    LANGUAGES, code_to_markdown, decode_text, extension, fence, is_code_file, notebook_to_markdown, unfence,
 )
 from app.domain.file_rules import detect_format
 
@@ -80,3 +80,18 @@ def test_chunker_handles_one_very_long_line():
 
 def test_extension_helper():
     assert extension("a.b.PY") == "py" and extension("none") == ""
+
+
+def test_unfence_returns_the_code_inside_a_single_fence():
+    assert unfence(fence("a = 1\nb = 2\n", "python")) == "a = 1\nb = 2\n"
+    assert unfence(code_to_markdown("a.sh", "echo hi")) == "echo hi\n"  # 끝 줄바꿈은 변환 때 붙은 그대로
+    assert unfence(code_to_markdown("a.json", "")) == ""
+    assert unfence(fence("a = '```'\n", "python")) == "a = '```'\n"  # 안에 백틱이 있어 울타리가 길어진 경우
+
+
+def test_unfence_is_none_when_the_text_is_not_exactly_one_fence():
+    notebook = notebook_to_markdown(json.dumps({"cells": [{"cell_type": "markdown", "source": "설명"},
+                                                          {"cell_type": "code", "source": "x = 1"}]}))
+    for text in (None, "", "그냥 글\n", "# 제목\n\n```python\na\n```\n", "```python\na\n```\nmore\n",
+                 "```python\na\n", "```python\na\n````\n", "```python\na\n```\n\n```python\nb\n```\n", notebook):
+        assert unfence(text) is None, text
