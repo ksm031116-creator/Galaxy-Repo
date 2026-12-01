@@ -242,6 +242,7 @@ export function OverviewCanvas({ categories, onEnterCategory, reducedMotion }: O
           />
         );
       })}
+      {layout.tops.length === 0 && <p className="absolute inset-0 z-10 grid place-items-center text-sm text-t3">{t("yggdrasil.tree.empty")}</p>}
     </div>
   );
 }

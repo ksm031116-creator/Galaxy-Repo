@@ -203,7 +203,9 @@ export function layoutOverview(categories: YggOverviewCategory[], box: { width: 
   // ---- 자료 → 맨 위 카테고리와 구슬 ----
   const live = categories.filter((c) => c.documents > 0);
   const byId = [...live].sort((a, b) => a.id - b.id);
-  const topCats = byId.filter((c) => c.parent_id === null);
+  // 부모가 목록에 없으면(지워진 부모 등) 맨 위로 취급한다
+  const liveIds = new Set(byId.map((c) => c.id));
+  const topCats = byId.filter((c) => c.parent_id === null || !liveIds.has(c.parent_id));
   const kidsOf = (id: number) => byId.filter((c) => c.parent_id === id);
   const maxC = Math.max(1, ...topCats.map((c) => c.commits));
   const tops: OverviewTop[] = topCats.map((c) => ({
