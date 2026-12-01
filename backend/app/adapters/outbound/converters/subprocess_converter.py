@@ -1,4 +1,8 @@
-"""Converter 구현: 변환은 매번 자식 프로그램으로 돌린다(설계 §7). 시간 60초, 메모리 1GB."""
+"""Converter 구현: 변환은 매번 자식 프로그램으로 돌린다(설계 §7). 시간 180초, 메모리 2GB.
+
+처음에는 60초·1GB 였다. 실제 논문 PDF 31개를 돌려 보니 3개가 1GB 에서 실패하고(2GB 에서는 모두 성공)
+가장 오래 걸린 것이 80초여서 올렸다(BUGFIX_LOG 2026-12-01).
+"""
 import json
 import os
 import sys
@@ -9,8 +13,8 @@ from pathlib import Path
 from app.application.ports.ingest import ConversionError, ConversionResult, ProcessRunner
 from app.domain.file_rules import ZipEntry, detect_format, zip_is_safe, zip_xml_is_safe
 
-TIMEOUT_SECONDS = 60
-MEMORY_LIMIT_BYTES = 1024 * 1024 * 1024
+TIMEOUT_SECONDS = 180
+MEMORY_LIMIT_BYTES = 2 * 1024 * 1024 * 1024
 NODE_HEAP_MB = 900
 _OLE = b"\xd0\xcf\x11\xe0"
 _BACKEND_ROOT = str(Path(__file__).resolve().parents[4])  # .../backend
