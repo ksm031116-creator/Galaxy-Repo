@@ -5,6 +5,7 @@
   보고, true가 아니면 503 `ai.unavailable`로 답한다. 한도로 멈춘 동안에는 받아 두고 기다린다.
 - 질문은 1~1000자. 답에는 메타 조각(요약)을 빼고 본문 조각 위 6개만 보낸다(원문 인용만 근거로 삼기 위해).
 - 보낼 조각이 하나도 없으면 Claude를 부르지 않고 "찾지 못했다"를 저장한다.
+- 답이 인용한 조각 밖의 말을 눈에 띄게 덧붙였으면(`domain.grounding`) 답을 통과한 인용 글로 줄여 저장한다(인용은 그대로).
 - 인용이 하나도 통과하지 못하면 found=false, answer="", citations=[].
 - 작업 보기의 error_code는 last_error 앞의 코드(`ai.timeout` 등). 코드가 없는 실패는 `job.failed`.
 """
@@ -31,6 +32,7 @@ from app.application.search.search_documents import SearchDocuments
 from app.domain import quota as quota_rules
 from app.domain.ai_output import InvalidAiOutput, validate_answer
 from app.domain.citations import Citation, filter_valid_citations
+from app.domain.grounding import is_grounded
 
 MAX_QUESTION_LEN = 1000
 PASSAGE_COUNT = 6
@@ -191,4 +193,8 @@ class AnswerQuestion:
              "quote": c.quote.strip(), "heading_path": by_id[c.chunk_id].heading_path}
             for c in valid
         ]
-        return self._store_result(job_id, {"found": True, "answer": answer.answer, "citations": citations})
+        text = answer.answer
+        sources = [by_id[c.chunk_id].text for c in valid] + [question]
+        if not is_grounded(text, sources):  # 문서에 없는 설명이 섞였다: 문서가 말한 것(인용 글)만 남긴다
+            text = " ".join(c["quote"] for c in citations)[: prompts.MAX_ANSWER_LEN]
+        return self._store_result(job_id, {"found": True, "answer": text, "citations": citations})
