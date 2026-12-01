@@ -2,6 +2,18 @@
 
 단계가 끝날 때마다 한 것, 확인한 것, 남은 것을 적는다. 새 기록은 위에 쌓는다.
 
+## 되돌리기가 전체 모습으로 (fix/restore-full-state)
+
+### 한 것
+- "이 버전으로 되돌리기"가 제목·요약·핵심 단어·카테고리·분류 이유·잠금에 더해 **본문과 원본 파일**까지 그 변경 직후 모습으로 돌아간다. 본문·원본 칸이 없는 스냅샷은 뒤 스냅샷 중 가장 가까운 값으로 채운다(`domain/versions.py` 의 `fill_snapshots`/`snapshot_at`, 변경 목록 `commits._states` 와 같은 함수를 쓴다).
+- 되돌리기 직전 스냅샷에 `original` 을 넣고, 원본이 바뀌면 `set_original(..., reconvert=False)` 로 원본 정보를 되돌린다. 바뀐 항목에 `original` 이 들어가며 글이 같고 파일만 달라도 건너뛰지 않는다.
+
+### 확인한 것
+- 단위 1,233 통과, lint 4개 유지, 통합 148개 통과(새 흐름 시험 포함). 옛 원본 파일은 자료가 살아 있는 동안 어떤 스냅샷이 가리켜 지워지지 않음을 코드로 확인(`gc.py`, `guarded_blobs.py`, `purge.py`).
+
+### 남은 것
+- 파일이 디스크에서 사라진 경우의 `version.original_missing` 은 만들지 않았다(보존이 보장되므로).
+
 ## Yggdrasil Diff 서버 (feature/yggdrasil-backend)
 
 ### 한 것

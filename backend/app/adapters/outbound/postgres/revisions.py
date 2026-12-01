@@ -11,13 +11,14 @@ class PgRevisionRepository:
     def __init__(self, conn) -> None:
         self._c = conn
 
-    def set_original(self, doc_id: int, content_hash: str, original_name: str, mime: str | None,
-                     size_bytes: int) -> None:
-        """자료의 원본을 새 파일로 바꾸고 다시 변환하도록 대기 상태로 둔다."""
+    def set_original(self, doc_id: int, content_hash: str, original_name: str | None, mime: str | None,
+                     size_bytes: int | None, *, reconvert: bool = True) -> None:
+        """자료의 원본을 다른 파일로 바꾼다. reconvert 면 다시 변환하도록 대기 상태로 둔다(새 버전 올리기).
+        되돌리기는 글을 스냅샷에서 그대로 쓰므로 reconvert=False 로 상태와 row_version 을 건드리지 않는다."""
+        again = ", status = 'queued', status_detail = NULL, row_version = row_version + 1" if reconvert else ""
         self._c.execute(
             "UPDATE documents SET content_hash = %s, original_name = %s, mime = %s, size_bytes = %s, "
-            "status = 'queued', status_detail = NULL, updated_at = now(), row_version = row_version + 1 "
-            "WHERE id = %s", (content_hash, original_name, mime, size_bytes, doc_id))
+            f"updated_at = now(){again} WHERE id = %s", (content_hash, original_name, mime, size_bytes, doc_id))
 
     def referenced_originals(self) -> set[str]:
         return {r[0] for r in self._c.execute(_REFERENCED).fetchall()}

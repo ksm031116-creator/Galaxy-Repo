@@ -264,8 +264,8 @@ def test_end_to_end_code_file_history(ygg):
     assert [x["id"] for x in again] == [x["id"] for x in log["items"]]  # 같은 이력은 같은 번호
     assert items[2]["fields"] == ["body_markdown"] and (items[2]["added_lines"], items[2]["removed_lines"]) == (1, 1)
     assert "original" in items[3]["fields"] and "body_markdown" in items[3]["fields"]
-    # 첫 버전은 AI 정리 직전 모습이라 본문이 없다: 되돌려도 제목·요약·핵심 단어·카테고리만 돌아온다
-    assert items[-1]["fields"] == ["title", "summary", "keywords", "category"] and items[-1]["added_lines"] == 0
+    # 첫 버전은 AI 정리 직전 모습이라 스냅샷에 본문·원본이 없다: 뒤 스냅샷의 값으로 채워 본문과 원본 파일도 돌아온다
+    assert items[-1]["fields"] == ["title", "summary", "keywords", "category", "body_markdown", "original"]
 
     # 되돌릴 버전 번호와 언어 (계약 보충)
     assert [x["restore_version_no"] for x in items] == [1, 2, 3, 4, 5, None]
@@ -318,7 +318,7 @@ def test_end_to_end_code_file_history(ygg):
         assert r.headers["x-content-type-options"] == "nosniff" and r.headers["content-security-policy"] == "sandbox"
         return r.content
 
-    assert [original(x) for x in items] == [V1, V1, V1, V2, V2, V2]
+    assert [original(x) for x in items] == [V1, V1, V1, V2, V2, V1]  # 되돌린 변경은 첫 버전의 원본으로 돌아왔다
     assert c.get(f"/api/documents/{doc}/revisions/0000000/original", headers=GET).status_code == 404
 
     # 본문이 든 두 번째 버전으로 되돌리면 처음 본문이 바이트까지 같게 돌아온다
