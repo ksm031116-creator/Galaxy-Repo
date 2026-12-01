@@ -369,3 +369,37 @@ def test_backup_round_trip_brings_objects_and_versions_back(ygg):
         assert ygg.client.get(f"/api/documents/{doc}/versions/{v}", headers=GET).json() == before
     log = ygg.client.get("/api/yggdrasil/log", params={"document_id": doc}, headers=GET).json()["items"]
     assert len(log) == len(seen) + 1
+
+
+# --- 되돌리기는 그 변경 직후의 전체 모습으로 (본문과 원본 파일 포함) ---
+
+def test_restore_first_change_returns_to_the_state_right_after_upload(ygg):
+    c = ygg.client
+    doc = ygg.upload("greet.py", V1)
+    first_title = c.get(f"/api/documents/{doc}", headers=GET).json()["title"]  # 파일 이름
+    ygg.settle()  # 변환 + AI 정리
+    assert c.post(f"/api/documents/{doc}/revisions", headers=POST, files={"file": ("greet.py", V2)}).status_code == 200
+    ygg.settle()
+    assert c.get(f"/api/documents/{doc}/original", headers=GET).content == V2
+    items = list(reversed(c.get("/api/yggdrasil/log", params={"document_id": doc}, headers=GET).json()["items"]))
+    assert [x["action"] for x in items] == ["created", "analyzed", "revision_uploaded", "analyzed"]
+    assert "print('end')" in c.get(f"/api/documents/{doc}", headers=GET).json()["body_markdown"]
+
+    restored = c.post(f"/api/documents/{doc}/versions/{items[0]['restore_version_no']}/restore", headers=POST)
+    assert restored.status_code == 200
+    body = restored.json()
+    assert body["title"] == first_title and "print(greet('a'))" in body["body_markdown"]
+    assert "print('end')" not in body["body_markdown"]
+    assert body["category_reason"] is None
+    assert c.get(f"/api/documents/{doc}/original", headers=GET).content == V1
+
+    after = list(reversed(c.get("/api/yggdrasil/log", params={"document_id": doc}, headers=GET).json()["items"]))
+    assert after[-1]["action"] == "restored" and {"body_markdown", "original"} <= set(after[-1]["fields"])
+    old_rev = c.get(f"/api/documents/{doc}/revisions/{after[2]['id']}/original", headers=GET)
+    assert old_rev.status_code == 200 and old_rev.content == V2  # 옛 변경은 그 시점 파일 그대로
+    assert c.get(f"/api/documents/{doc}/revisions/{after[0]['id']}/original", headers=GET).content == V1
+
+    # 반대 방향: 새 버전 변경 직후 모습으로 되돌리면 본문·원본이 다시 V2
+    again = c.post(f"/api/documents/{doc}/versions/{after[2]['restore_version_no']}/restore", headers=POST)
+    assert again.status_code == 200 and "print('end')" in again.json()["body_markdown"]
+    assert c.get(f"/api/documents/{doc}/original", headers=GET).content == V2
