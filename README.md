@@ -122,3 +122,37 @@ docker compose start worker
 - 자료가 많을 때의 모습은 `http://127.0.0.1:8000/yggdrasil?demo=200` 으로 미리 볼 수 있습니다(가짜 자료, 저장되지 않음).
 
 설계는 `docs/YGGDRASIL_DIFF.md`, 요청 모양은 `docs/API_CONTRACT.md`의 "Yggdrasil Diff" 절에 있습니다.
+
+## 폴더의 자료를 한꺼번에 넣기 (가져오기 도구)
+
+이미 가지고 있는 폴더의 문서·논문·코드·발표 자료를 한 번에 넣고, 이름과 날짜로 남은 여러 버전을 한 자료의 변경 이력으로 가져옵니다. 설계는 `docs/IMPORT.md`에 있습니다.
+
+1. 가져오기 목록(JSON)을 만듭니다. 실제 경로가 들어가므로 **저장소 밖**에 둡니다.
+
+   ```json
+   {
+     "base": "C:/내 폴더",
+     "items": [
+       { "path": "문서/계획.md" },
+       { "title": "control.py", "versions": [ { "path": "코드/control_ORIG.py" }, { "path": "코드/control_fix1.py" }, { "path": "코드/control_fix2.py" } ] }
+     ]
+   }
+   ```
+
+   - `path`만 있으면 파일 하나, `versions`가 있으면 버전 사슬(앞이 오래된 것)입니다. 사슬은 자료 하나가 되고 버전마다 변경 하나가 생깁니다.
+   - 변경의 시각은 파일을 고친 시각, 메모는 폴더와 파일 이름입니다. 항목에 `"authored_at"`(시간대가 붙은 ISO 8601)과 `"note"`를 적어 바꿀 수 있습니다.
+
+2. 서버가 켜진 상태에서 돌립니다(단일 소유자 모드).
+
+   ```bash
+   py -X utf8 scripts/import_folder.py 목록.json --dry-run   # 무엇을 올릴지만 본다
+   py -X utf8 scripts/import_folder.py 목록.json             # 올린다
+   ```
+
+   - 사슬의 중간 버전은 AI가 정리하지 않고 마지막 버전만 정리합니다(구독 사용량을 아낍니다).
+   - 끝난 항목은 목록 옆의 상태 파일(`.state.json`)에 적혀, 다시 돌리면 건너뜁니다. 내용이 같은 자료는 서버가 받지 않습니다.
+   - 가져온 변경은 Yggdrasil Diff에 원래 시각과 메모로 보이고, 변경 로그에는 실제로 넣은 시각으로 남습니다.
+
+- 받는 형식: PDF, MD, TXT, HWP·HWPX, Word(`.docx`), 발표 자료(`.pptx`), 엑셀(`.xlsx`), 코드·설정 파일, 실행 기록(`.log`). 파일 하나는 200MB까지입니다.
+- 사진·영상·센서 기록은 넣어도 찾을 글이 없어 받지 않습니다. 비밀번호나 키가 든 파일은 넣기 전에 빼세요(넣은 자료는 요약을 위해 Claude로 보내지고 팀원도 볼 수 있습니다).
+
