@@ -11,7 +11,7 @@ import { useApi } from "../../shared/api/context";
 import { codeOf, errorKey } from "../../shared/api/errors";
 import { useLoad } from "../../shared/hooks";
 import type { DiffLine, YggDiff, YggOriginalValue } from "../../shared/api/types";
-import { actorName, commitSentence, fieldLabel } from "../core/commitText";
+import { commitSentence, fieldLabel } from "../core/commitText";
 import { splitRows, unifiedRows } from "../core/diffRows";
 import { NodeMark } from "./Legend";
 
@@ -196,7 +196,7 @@ export function DiffPanel({ documentId, commitId, onRestored }: PanelProps) {
           {c.is_head && <span className="ygg-head">HEAD</span>}
         </div>
         <p className="text-[13px] text-t2">
-          {commitSentence(t, c)} <span className="text-t3">({actorName(t, c)})</span>
+          {commitSentence(t, c)}
         </p>
         <time dateTime={c.at} className="font-mono text-xs text-t3">
           {formatExact(c.at, i18n.language)}

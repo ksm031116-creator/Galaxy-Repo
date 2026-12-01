@@ -830,12 +830,12 @@
       "system": "시스템"
     },
     "action": {
-      "created": "{{who}}이(가) 자료를 처음 넣었습니다",
-      "edited": "{{who}}이(가) 고쳤습니다",
-      "analyzed": "{{who}}이(가) 요약·분류했습니다",
-      "revision_uploaded": "{{who}}이(가) 새 버전 파일을 올렸습니다",
-      "restored": "{{who}}이(가) 이전 버전으로 되돌렸습니다",
-      "reverted": "{{who}}이(가) AI 작업을 되돌렸습니다"
+      "created": "{{who}} · 자료를 처음 넣었습니다",
+      "edited": "{{who}} · 고쳤습니다",
+      "analyzed": "{{who}} · 요약·분류했습니다",
+      "revision_uploaded": "{{who}} · 새 버전 파일을 올렸습니다",
+      "restored": "{{who}} · 이전 버전으로 되돌렸습니다",
+      "reverted": "{{who}} · AI 작업을 되돌렸습니다"
     },
     "field": {
       "title": "제목",
