@@ -19,6 +19,8 @@ export interface TreeCanvasProps {
   reducedMotion: boolean;
   /** 1초마다 초당 프레임 수를 알린다(?demo 시험용) */
   onFps?: (fps: number) => void;
+  /** 큰 가지 이름표(카테고리)를 누르면 그 카테고리 안으로 들어간다(FR118) */
+  onEnterCategory?: (categoryId: number) => void;
 }
 
 type Hover = { kind: "node"; commit: Commit; x: number; y: number; at: Pt } | { kind: "branch"; branch: LaidBranch; x: number; y: number } | null;
@@ -48,7 +50,7 @@ export function findHit(layout: TreeLayout, view: View, screen: Pt): Hover {
 }
 
 /** 나무 그림(2D 캔버스). 확대·이동은 이 안에서만 다뤄 화면 전체가 다시 그려지지 않게 한다. */
-export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit, onSelectDocument, reducedMotion, onFps }: TreeCanvasProps) {
+export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit, onSelectDocument, reducedMotion, onFps, onEnterCategory }: TreeCanvasProps) {
   const { t } = useTranslation();
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -265,7 +267,7 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
         onKeyDown={onKeyDown}
       />
       {layout.boughs.map((b) => (
-        <BoughLabel key={b.categoryId} bough={b} view={view.current} />
+        <BoughLabel key={b.categoryId} bough={b} view={view.current} onEnter={onEnterCategory} />
       ))}
       {tip && hover && (
         <div role="tooltip" data-testid="ygg-tooltip" className="ygg-tip" style={{ left: hover.x + 14, top: hover.y + 14 }}>
@@ -288,13 +290,29 @@ export function TreeCanvas({ layout, selectedDoc, selectedCommit, onSelectCommit
   );
 }
 
-/** 큰 가지 끝의 카테고리 이름표(HTML 이라 글자가 또렷하다). 위치는 확대·이동에 따라 바뀐다. */
-function BoughLabel({ bough, view: v }: { bough: TreeLayout["boughs"][number]; view: View }) {
+/** 큰 가지 끝의 카테고리 이름표(HTML 이라 글자가 또렷하다). 위치는 확대·이동에 따라 바뀐다. 누르면 그 카테고리로 들어간다. */
+function BoughLabel({ bough, view: v, onEnter }: { bough: TreeLayout["boughs"][number]; view: View; onEnter?: (categoryId: number) => void }) {
+  const { t } = useTranslation();
   const x = bough.tip.x * v.k + v.tx;
   const y = bough.tip.y * v.k + v.ty;
+  if (!onEnter) {
+    return (
+      <span className="ygg-label" data-testid="ygg-bough-label" style={{ left: x, top: y - 10 }}>
+        {bough.name}
+      </span>
+    );
+  }
   return (
-    <span className="ygg-label" data-testid="ygg-bough-label" style={{ left: x, top: y - 10 }}>
+    <button
+      type="button"
+      className="ygg-label is-link"
+      data-testid="ygg-bough-label"
+      style={{ left: x, top: y - 10 }}
+      aria-label={t("yggdrasil.tree.enterCategory", { name: bough.name })}
+      title={t("yggdrasil.tree.enterCategory", { name: bough.name })}
+      onClick={() => onEnter(bough.categoryId)}
+    >
       {bough.name}
-    </span>
+    </button>
   );
 }

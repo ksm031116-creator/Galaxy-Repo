@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Info } from "lucide-react";
+import { CategoryTrail, trailOf } from "../components/category-trail";
 import { ApiProvider, useApi } from "../shared/api/context";
 import { codeOf, errorKey } from "../shared/api/errors";
 import { httpApi } from "../shared/api/http";
@@ -158,6 +159,15 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
     return tree.data ? tree.data.branches.map((b) => ({ id: b.category.id, name: b.category.name })) : []; // 카테고리 목록을 못 받았을 때
   }, [categoryList.data, tree.data]);
   const partial = !!tree.data && tree.data.shown_documents < tree.data.total_documents;
+  // 들어가기(FR118): 큰 가지 이름표와 길 표시는 카테고리 고르기(select)와 같은 상태를 바꾼다
+  const enter = (id: number | null) => changeFilters({ ...filters, categoryId: id });
+  const trail = useMemo(() => {
+    const items = categoryList.data?.items ?? [];
+    const known = categoryId === null || items.some((c) => c.id === categoryId);
+    if (known) return trailOf(items, categoryId, t("categoryTrail.all"));
+    const name = cats.find((c) => c.id === categoryId)?.name ?? String(categoryId); // 카테고리 목록을 못 받았을 때
+    return [{ id: null, name: t("categoryTrail.all") }, { id: categoryId, name }];
+  }, [categoryList.data, categoryId, cats, t]);
 
   return (
     <div className="ygg-page" data-testid="ygg-page">
@@ -180,6 +190,7 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
 
       <div className="ygg-grid">
           <div className="ygg-treebox">
+            <CategoryTrail items={trail} onSelect={enter} className="ygg-trail" />
             {!!tree.error && !tree.data && (
               <p role="alert" className="absolute inset-x-0 top-4 z-10 text-center text-sm text-danger">
                 {t(errorKey(codeOf(tree.error)))}
@@ -198,6 +209,7 @@ function YggdrasilBody({ demo }: { demo: number | null }) {
                 onSelectDocument={(id) => select(id, headOf(id))}
                 reducedMotion={reduced}
                 onFps={demo ? setFps : undefined}
+                onEnterCategory={(id) => enter(id)}
               />
             )}
             <Legend />
