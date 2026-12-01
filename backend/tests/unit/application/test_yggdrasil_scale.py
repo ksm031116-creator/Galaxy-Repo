@@ -10,9 +10,10 @@ from app.application.yggdrasil.queries import YggdrasilQueries
 from tests.unit.domain import commits_reference as reference
 
 T0 = datetime(2026, 9, 1, tzinfo=timezone.utc)
-# 카테고리: 1 학습 › 2 생성형 AI › 3 기말 과제, 1 › 4 다른 과목, 5 연구
+# 카테고리: 1 학습 › 2 생성형 AI › 3 기말 과제, 1 › 4 다른 과목, 5 연구 › 6 빈 칸(자료 없음), 5 › 7 지운 카테고리
 CATS = {1: (None, "학습", 0), 2: (1, "생성형 AI와 서비스개발", 1), 3: (2, "기말 과제", 2), 4: (1, "다른 과목", 3),
-        5: (None, "연구", 4)}
+        5: (None, "연구", 4), 6: (5, "빈 칸", 5), 7: (5, "지운 카테고리", 6)}
+DELETED_CATS = {7}
 
 
 def h(text):
@@ -68,7 +69,8 @@ class FakeYgg:
         self.reads = 0
 
     def live_documents(self, *, document_id=None, category_ids=None, limit=None, order="recent"):
-        docs = [d for d in self.d.docs.values() if (document_id is None or d["id"] == document_id)
+        docs = [d for d in self.d.docs.values() if not d.get("deleted_at")
+                and (document_id is None or d["id"] == document_id)
                 and (category_ids is None or d["category_id"] in category_ids)]
         docs.sort(key=lambda d: (d["updated_at"], d["id"]), reverse=True)
         if order == "commits":
@@ -89,6 +91,10 @@ class FakeYgg:
 
     def audit_for(self, ids):
         return list(self.d.audit)
+
+    def live_categories(self):
+        return [{"id": i, "parent_id": p, "name": n, "color_index": c} for i, (p, n, c) in sorted(CATS.items())
+                if i not in DELETED_CATS]
 
     def texts_for(self, hashes):
         self.reads += len(set(hashes))
@@ -114,7 +120,7 @@ class FakeTree:
         while todo:
             c = todo.pop()
             out.append(c)
-            todo += [k for k, v in CATS.items() if v[0] == c]
+            todo += [k for k, v in CATS.items() if v[0] == c and k not in DELETED_CATS]
         return out if cid in CATS else []
 
     def exists(self, cid):
@@ -301,3 +307,47 @@ def test_diff_reads_only_the_two_bodies(world):
                                                                                          head["removed_lines"])
     first = world.q.diff(1, commits[-1]["id"])
     assert first["from"] is None and first["body"]["added"] == 5
+
+
+# ---- 첫 화면(카테고리가 가지인 나무)의 카테고리별 자료 수·변경 수 ----
+def overview_rows(world):
+    return {c["id"]: (c["documents"], c["commits"]) for c in world.q.overview()["categories"]}
+
+
+def test_overview_lists_every_live_category_in_id_order_with_its_shape(world):
+    out = world.q.overview()
+    assert out["generated_at"] == "2026-09-01T00:00:00Z"
+    assert [c["id"] for c in out["categories"]] == [1, 2, 3, 4, 5, 6]  # 지운 카테고리 7 은 없다
+    assert out["categories"][1] == {"id": 2, "parent_id": 1, "name": "생성형 AI와 서비스개발", "color_index": 1,
+                                    "documents": 2, "commits": 6}
+
+
+def test_overview_adds_up_three_levels_of_categories(world):
+    # 1번(변경 4, 분류 3), 2번(2, 분류 2), 3번(2, 분류 4), 4번(1, 분류 5), 5번(3, 분류 5)
+    assert overview_rows(world) == {1: (3, 8), 2: (2, 6), 3: (1, 4), 4: (1, 2), 5: (2, 4), 6: (0, 0)}
+
+
+def test_overview_leaves_out_trashed_documents(world):
+    world.data.add(6, 3, [code(1), code(2), code(3)], 5)
+    assert overview_rows(world)[1] == (4, 11)
+    world.data.docs[6]["deleted_at"] = T0
+    assert overview_rows(world) == {1: (3, 8), 2: (2, 6), 3: (1, 4), 4: (1, 2), 5: (2, 4), 6: (0, 0)}
+
+
+def test_overview_with_no_documents_gives_zeros():
+    w = World(Data())
+    assert overview_rows(w) == {i: (0, 0) for i in (1, 2, 3, 4, 5, 6)}
+
+
+def test_overview_commits_equal_the_tree_totals_and_the_full_log(world):
+    for cid, (documents, commits) in overview_rows(world).items():
+        tree = world.q.tree(category_id=cid, max_documents=1000)
+        totals = [d["total_commits"] for b in tree["branches"] for d in b["documents"]]
+        assert (documents, commits) == (tree["total_documents"], sum(totals))
+        assert commits == len(world.q.log(category_id=cid, limit=200)["items"])
+
+
+def test_overview_reads_no_body(world):
+    world.ygg.reads = 0
+    world.q.overview()
+    assert world.ygg.reads == 0 and world.stats.puts == 0

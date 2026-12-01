@@ -445,6 +445,7 @@ def test_single_owner_sequence(owner_db, tmp_path, monkeypatch):
     rec.put("ygg_diff_analyzed", client.get("/api/yggdrasil/diff", params={"document_id": code_id, "to": by_action["analyzed"]["id"]}, headers=GET), expect=200)
     rec.put("ygg_diff_head", client.get("/api/yggdrasil/diff", params={"document_id": code_id, "to": log[0]["id"]}, headers=GET), expect=200)
     rec.put("ygg_storage", client.get("/api/yggdrasil/storage", headers=GET), expect=200)
+    rec.put("ygg_overview", client.get("/api/yggdrasil/overview", headers=GET), expect=200)
     rec.put("ygg_error_commit_not_found", client.get("/api/yggdrasil/diff", params={"document_id": code_id, "to": "0000000"}, headers=GET), expect=404)
     rec.finish()
 
