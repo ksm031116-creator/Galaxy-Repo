@@ -6,6 +6,8 @@
 - 본문이나 원본 칸이 없는 스냅샷(AI 정리는 본문을 모르고, 원본은 새 버전을 올릴 때만 적는다)은 뒤쪽에서 가장 가까운
   값을 이어받는다. 본문과 원본은 그런 변경이 일어날 때만 스냅샷에 적히기 때문에 이렇게 하면 그 시점의 값이 된다.
 - 커밋 번호 = sha256(앞 커밋의 전체 번호 + 그 시점 상태)의 앞 7글자. 한 자료 안에서 겹치면 모두 더 길게 보여 준다.
+- 가져온 이력(FR114): `marks`(version_no -> {authored_at, note}; 처음 넣은 변경은 0)가 있으면 `at` 을 `authored_at` 으로 바꿔
+  보여 주고 실제 시각은 `recorded_at` 에 둔다. 번호·순서(`seq`)·종류 맞춤은 모두 실제 시각과 내용만으로 정한다.
 - 변경의 종류는 같은 묶음에서 쓰인 변경 로그(같은 시각)로 알아낸다. 로그가 없으면 변경 묶음이 있거나 AI가 한 것은 analyzed,
   아니면 edited 로 본다.
 """
@@ -131,8 +133,16 @@ def diff_texts(old: dict | None, new: dict) -> tuple[str | None, str | None]:
                   new["state"]["body"], new["document_language"], has_old=old is not None)
 
 
-def build_commits(doc: dict, versions: list[dict], audit: list[dict]) -> list[dict]:
+def _marked(real_at: str, mark: dict | None) -> dict:
+    mark = mark or {}
+    when = mark.get("authored_at")
+    return {"at": _iso(when) if when else real_at, "recorded_at": real_at if when else None,
+            "note": mark.get("note")}
+
+
+def build_commits(doc: dict, versions: list[dict], audit: list[dict], marks: dict | None = None) -> list[dict]:
     """오래된 것부터. 항목마다 API 의 Commit 필드와, 차이 보기에 쓸 `state`(본문 포함)를 담는다."""
+    marks = marks or {}
     versions = sorted(versions, key=lambda v: v["version_no"])
     states = _states(doc, versions)
     entries = sorted((e for e in audit if _relevant(e, doc["id"])), key=lambda e: _utc(e["at"]))
@@ -152,7 +162,7 @@ def build_commits(doc: dict, versions: list[dict], audit: list[dict]) -> list[di
                      else {"kind": "user", "login_id": uploader.get("login_id")})
             text = _texts(None, None, state["body"], languages[0], has_old=False)[1]
             added, removed = (len(split_lines(text)), 0) if text else (0, 0)
-            view = {"at": _iso(doc["created_at"]), "actor": actor, "action": "created", "fields": [],
+            view = {**_marked(_iso(doc["created_at"]), marks.get(0)), "actor": actor, "action": "created", "fields": [],
                     "version_no": None, "added_lines": added, "removed_lines": removed}
         else:
             row = versions[k - 1]
@@ -160,7 +170,7 @@ def build_commits(doc: dict, versions: list[dict], audit: list[dict]) -> list[di
             fields = _changed(prev, state)
             before, after = _texts(prev["body"], languages[k - 1], state["body"], languages[k], has_old=True)
             added, removed = count_changes(before or "", after or "") if "body_markdown" in fields else (0, 0)
-            view = {"at": _iso(row["created_at"]),
+            view = {**_marked(_iso(row["created_at"]), marks.get(row["version_no"])),
                     "actor": {"kind": row["changed_by_kind"], "login_id": row.get("changed_by_login")},
                     "action": _classify(row, entries, used), "fields": fields, "version_no": row["version_no"],
                     "added_lines": added, "removed_lines": removed}
