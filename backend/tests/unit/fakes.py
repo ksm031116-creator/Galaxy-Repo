@@ -20,6 +20,7 @@ class Store:
         self.docs: dict[int, dict] = {}
         self.texts: dict[int, dict] = {}
         self.versions: list[dict] = []
+        self.marks: dict[tuple[int, int], dict] = {}
         self.chunks: dict[int, list] = {}
         self.chunk_model: dict[int, str] = {}
         self.doc_embeddings: dict[int, list] = {}
@@ -51,6 +52,7 @@ class FakeUow:
         self.chunks = _Chunks(store)
         self.jobs = _Jobs(store)
         self.audit = _Audit(store)
+        self.change_marks = _ChangeMarks(store)
         self.categories_read = _Cats(store)
         self.settings_read = _Settings(store)
 
@@ -176,6 +178,21 @@ class _Versions:
         n = 1 + sum(v["document_id"] == doc_id for v in self.s.versions)
         self.s.versions.append(dict(document_id=doc_id, version_no=n, snapshot=snapshot, kind=changed_by_kind))
         return n
+
+
+class _ChangeMarks:
+    def __init__(self, s):
+        self.s = s
+
+    def add(self, doc_id, version_no, authored_at, note):
+        self.s.marks[(doc_id, version_no)] = {"authored_at": authored_at, "note": note}
+
+    def for_documents(self, ids):
+        out = {i: {} for i in ids}
+        for (doc_id, version_no), mark in self.s.marks.items():
+            if doc_id in out:
+                out[doc_id][version_no] = dict(mark)
+        return out
 
 
 class _Chunks:
