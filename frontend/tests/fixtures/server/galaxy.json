@@ -98,7 +98,8 @@
       ],
       "pending": false,
       "status": "done",
-      "created_at": "2026-12-01T09:00:00Z"
+      "created_at": "2026-12-01T09:00:00Z",
+      "born_at": "2026-12-01T09:00:00Z"
     },
     {
       "document_id": 2,
@@ -111,7 +112,8 @@
       ],
       "pending": false,
       "status": "done",
-      "created_at": "2026-12-01T09:00:00Z"
+      "created_at": "2026-12-01T09:00:00Z",
+      "born_at": "2026-12-01T09:00:00Z"
     },
     {
       "document_id": 3,
@@ -124,7 +126,8 @@
       ],
       "pending": false,
       "status": "done",
-      "created_at": "2026-12-01T09:00:00Z"
+      "created_at": "2026-12-01T09:00:00Z",
+      "born_at": "2026-12-01T09:00:00Z"
     },
     {
       "document_id": 4,
@@ -137,7 +140,8 @@
       ],
       "pending": false,
       "status": "done",
-      "created_at": "2026-12-01T09:00:00Z"
+      "created_at": "2026-12-01T09:00:00Z",
+      "born_at": "2026-12-01T09:00:00Z"
     }
   ]
 }
