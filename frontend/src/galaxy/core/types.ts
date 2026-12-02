@@ -24,6 +24,8 @@ export interface GalaxyStar {
   pending: boolean;
   status: string;
   created_at: string;
+  /** 별이 태어난 때(FR119): 가져온 자료는 원래 처음 기록된 시각. 주지 않던 서버·기록에서는 created_at 을 쓴다. */
+  born_at?: string;
 }
 
 export interface Galaxy {

@@ -12,6 +12,7 @@ import { buildStarModel } from "./core/model";
 import { parseGalaxyParams, withQueryParam } from "./core/params";
 import { readView, saveView, type GalaxyView } from "./core/viewPref";
 import { CATEGORY_COLORS } from "./core/palette";
+import { bornCount, buildTimelapse, cutoffAt, freshMask, orMasks, unbornMask } from "./core/timelapse";
 import { descendantIdsOf, pathOf } from "./core/tree";
 import type { Galaxy, GalaxyLabel } from "./core/types";
 import type { EngineCallbacks, GalaxyEngine } from "./engine";
@@ -22,6 +23,7 @@ import { GalaxyCanvas, type EngineFactory } from "./ui/GalaxyCanvas";
 import { Legend } from "./ui/Legend";
 import { ListView } from "./ui/ListView";
 import { Panel } from "./ui/Panel";
+import { TimelapseBar } from "./ui/TimelapseBar";
 import "./galaxy.css";
 
 export interface GalaxyPageProps {
@@ -42,6 +44,15 @@ export interface GalaxyPageProps {
 }
 
 const FPS_WINDOW = 30;
+/** 타임랩스 한 번 재생 시간(처음 별 → 마지막 별) */
+const TIMELAPSE_MS = 12_000;
+/** 전체 기간 중 이만큼 안에 태어난 별을 "막 태어난 별"로 반짝인다 */
+const FRESH_SHARE = 1 / 24;
+
+const nextFrame = (cb: (now: number) => void): number =>
+  typeof window.requestAnimationFrame === "function" ? window.requestAnimationFrame(cb) : window.setTimeout(() => cb(performance.now()), 16);
+const cancelFrame = (id: number) =>
+  typeof window.cancelAnimationFrame === "function" ? window.cancelAnimationFrame(id) : window.clearTimeout(id);
 
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(prefersReducedMotion);
@@ -78,7 +89,7 @@ function useFocusCategory(): [number | null, (id: number | null, replace?: boole
 }
 
 export function GalaxyPage({ demo: demoProp, initialQuery, onOpenDocument, documentHref, api: apiProp, forceList, createEngine }: GalaxyPageProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const params = useMemo(() => parseGalaxyParams(typeof window === "undefined" ? "" : window.location.search), []);
   const demo = demoProp === undefined ? params.demo : demoProp;
   const api = useMemo(() => apiProp ?? (demo ? createDemoApi(demo) : realApi), [apiProp, demo]);
@@ -115,6 +126,8 @@ export function GalaxyPage({ demo: demoProp, initialQuery, onOpenDocument, docum
   const [detailState, setDetailState] = useState<"idle" | "loading" | "error">("idle");
   const [fps, setFps] = useState<FpsReading>({ now: 0, average: 0, min: 0, samples: 0, meets: false });
   const [gpu, setGpu] = useState("");
+  // 타임랩스(FR119): null = 꺼짐. progress 0~1 은 처음 별 → 마지막 별.
+  const [lapse, setLapse] = useState<{ progress: number; playing: boolean } | null>(null);
 
   const statsRef = useRef(new FpsStats(FPS_WINDOW));
   const framedTick = useRef(0);
@@ -125,6 +138,28 @@ export function GalaxyPage({ demo: demoProp, initialQuery, onOpenDocument, docum
   const model = useMemo(() => (galaxy ? buildStarModel(galaxy, Date.now()) : null), [galaxy]);
   const modelRef = useRef(model);
   modelRef.current = model;
+  const timelapse = useMemo(() => (galaxy ? buildTimelapse(galaxy) : null), [galaxy]);
+  const cutoff = lapse && timelapse ? cutoffAt(timelapse, lapse.progress) : null;
+  const lapseRunning = !!lapse && lapse.progress < 1;
+  // 재생: 한 화면마다 진행을 늘리고, 끝에 닿으면 멈춘다
+  const playing = !!lapse?.playing;
+  useEffect(() => {
+    if (!playing) return;
+    let id = 0;
+    let last = performance.now();
+    const step = (now: number) => {
+      const dt = Math.max(0, now - last);
+      last = now;
+      setLapse((cur) => {
+        if (!cur || !cur.playing) return cur;
+        const progress = Math.min(1, cur.progress + dt / TIMELAPSE_MS);
+        return { progress, playing: progress < 1 };
+      });
+      id = nextFrame(step);
+    };
+    id = nextFrame(step);
+    return () => cancelFrame(id);
+  }, [playing]);
   // 다시 받아 온 자료에 초점 카테고리가 없으면(지워졌거나 주소가 틀림) 전체로
   const focus = galaxy && focusId !== null ? (galaxy.categories.find((c) => c.id === focusId) ?? null) : null;
   useEffect(() => {
@@ -177,10 +212,15 @@ export function GalaxyPage({ demo: demoProp, initialQuery, onOpenDocument, docum
       selected: selectedIndex,
       matchMask: matchIds ? matchMaskFromIds(model, matchIds) : null,
       focusMask: null,
-      hiddenMask: hiddenIds.size ? maskForCategories(model, hiddenIds) : null,
+      // 범례에서 숨긴 카테고리 + 타임랩스에서 아직 태어나지 않은 별
+      hiddenMask: orMasks(
+        hiddenIds.size ? maskForCategories(model, hiddenIds) : null,
+        timelapse && cutoff !== null && cutoff < timelapse.end ? unbornMask(timelapse, cutoff) : null,
+      ),
       dimMask,
+      freshMask: timelapse && cutoff !== null && lapseRunning ? freshMask(timelapse, cutoff, (timelapse.end - timelapse.start) * FRESH_SHARE) : null,
     };
-  }, [model, legend, hover.i, selectedIndex, matchIds, hiddenKeys, dimMask]);
+  }, [model, legend, hover.i, selectedIndex, matchIds, hiddenKeys, dimMask, timelapse, cutoff, lapseRunning]);
   useEffect(() => {
     if (engine && model) engine.setHighlight(highlight);
   }, [engine, model, highlight]);
@@ -429,6 +469,16 @@ export function GalaxyPage({ demo: demoProp, initialQuery, onOpenDocument, docum
   const path = galaxy && selectedStar ? pathOf(galaxy.categories, selectedStar.category_id) : [];
   const showList = listMode;
   const show2d = !showList && view === "2d";
+  // 타임랩스는 3D 에서만 돈다. 2D·목록으로 바꾸면 끈다.
+  useEffect(() => {
+    if (show2d || showList) setLapse(null);
+  }, [show2d, showList]);
+  const startLapse = () => {
+    setLapse({ progress: 0, playing: true });
+    engine?.frameAll();
+  };
+  const lapseDate = cutoff !== null ? new Intl.DateTimeFormat(i18n.language, { year: "numeric", month: "long" }).format(cutoff) : "";
+  const lapseCount = timelapse && cutoff !== null ? bornCount(timelapse, cutoff).toLocaleString(i18n.language) : "";
   const now2d = useMemo(() => Date.now(), [galaxy]); // eslint-disable-line react-hooks/exhaustive-deps
   const categoryIdsOf = (keys: ReadonlySet<string>) => {
     const ids = new Set<number>();
@@ -538,6 +588,19 @@ export function GalaxyPage({ demo: demoProp, initialQuery, onOpenDocument, docum
 
       {galaxy && load === "ready" && <CategoryTrail items={trail} onSelect={(id) => setFocusId(id)} className="galaxy-trail" />}
 
+      {lapse && timelapse && !showList && !show2d && (
+        <TimelapseBar
+          playing={lapse.playing}
+          progress={lapse.progress}
+          date={lapseDate}
+          count={lapseCount}
+          onPlay={() => setLapse((cur) => ({ progress: cur && cur.progress < 1 ? cur.progress : 0, playing: true }))}
+          onPause={() => setLapse((cur) => (cur ? { ...cur, playing: false } : cur))}
+          onSeek={(progress) => setLapse({ progress, playing: false })}
+          onClose={() => setLapse(null)}
+        />
+      )}
+
       {listReason && (
         <p className="galaxy-banner" role="status">
           {listReason}
@@ -593,6 +656,16 @@ export function GalaxyPage({ demo: demoProp, initialQuery, onOpenDocument, docum
             </button>
             <button type="button" className="galaxy-btn" onClick={() => engine?.frameAll()}>
               {t("galaxy.controls.reset")}
+            </button>
+            <button
+              type="button"
+              className="galaxy-btn"
+              aria-pressed={!!lapse}
+              disabled={!timelapse || load !== "ready"}
+              title={t("galaxy.timelapse.startHelp")}
+              onClick={() => (lapse ? setLapse(null) : startLapse())}
+            >
+              {t("galaxy.timelapse.start")}
             </button>
             <label className="galaxy-check" title={t("galaxy.controls.bloomHelp")}>
               <input type="checkbox" checked={bloom} onChange={(e) => setBloom(e.target.checked)} />

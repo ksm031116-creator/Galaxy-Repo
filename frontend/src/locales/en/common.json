@@ -494,6 +494,17 @@
       "bloomHelp": "Looks richer when on but can be slower",
       "bloomAutoOff": "The view got slow, so glow was turned off"
     },
+    "timelapse": {
+      "start": "Timelapse",
+      "startHelp": "Replays the galaxy growing in the order your documents were first written",
+      "label": "Timelapse",
+      "play": "Play",
+      "pause": "Pause",
+      "replay": "Replay",
+      "slider": "Date",
+      "status": "{{date}} · {{n}} stars",
+      "close": "Close timelapse"
+    },
     "tooltip": {
       "pending": "Processing"
     },

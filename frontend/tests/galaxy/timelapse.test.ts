@@ -90,7 +90,7 @@ describe("fresh stars in the highlight", () => {
     const out = createHighlightOutput(model.count);
     computeHighlight(model, { ...base, freshMask: Uint8Array.from([0, 1]) }, out);
     expect(out.brightness[1]).toBe(1);
-    expect(out.scale[1]).toBe(MATCH_SCALE);
+    expect(out.scale[1]).toBeCloseTo(MATCH_SCALE, 5); // Float32Array 에 담겨 1.4 가 조금 달라진다
     expect(out.scale[0]).toBe(1);
   });
 

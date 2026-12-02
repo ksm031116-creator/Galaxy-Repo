@@ -623,3 +623,32 @@
   top: 12px;
   z-index: 3;
 }
+
+/* 타임랩스(FR119): 별 그림 위 가운데(오른쪽 판 왼쪽 영역의 가운데). 아래는 범례·버튼과 겹친다. */
+.galaxy-timelapse {
+  position: absolute;
+  left: 50%;
+  top: 60px; /* 길 표시(전체 › 연구 …) 줄 아래 */
+  transform: translateX(calc(-50% - var(--g-panel-w) / 2));
+  width: min(600px, calc(100% - var(--g-panel-w) - 48px));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: color-mix(in srgb, var(--g-bg1) 88%, transparent);
+  border: 1px solid var(--g-border);
+  border-radius: var(--g-radius-md);
+  z-index: 3;
+}
+.galaxy-timelapse input[type="range"] {
+  flex: 1;
+  min-width: 80px;
+  accent-color: var(--g-accent);
+}
+.galaxy-timelapse-status {
+  min-width: 150px;
+  color: var(--g-text1);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

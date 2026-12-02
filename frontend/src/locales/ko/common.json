@@ -494,6 +494,17 @@
       "bloomHelp": "켜면 더 화려하지만 느려질 수 있습니다",
       "bloomAutoOff": "화면이 느려져 빛 번짐을 껐습니다"
     },
+    "timelapse": {
+      "start": "타임랩스",
+      "startHelp": "자료가 처음 기록된 날짜 순서로 은하가 자라는 모습을 재생합니다",
+      "label": "타임랩스",
+      "play": "재생",
+      "pause": "멈춤",
+      "replay": "다시 재생",
+      "slider": "날짜",
+      "status": "{{date}} · 별 {{n}}개",
+      "close": "타임랩스 끄기"
+    },
     "tooltip": {
       "pending": "처리 중"
     },

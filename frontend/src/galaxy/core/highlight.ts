@@ -9,6 +9,8 @@ export interface HighlightState {
   hiddenMask: Uint8Array | null; // 범례에서 숨긴 카테고리
   /** 초점 카테고리 밖의 별(1 = 흐리게, FR118). 초점이 없으면 null. 없애지는 않는다. */
   dimMask?: Uint8Array | null;
+  /** 타임랩스에서 막 태어난 별(1 = 가장 밝고 크게, FR119). 숨김이 이긴다. */
+  freshMask?: Uint8Array | null;
 }
 
 /** flag: 0 보통, 1 흰 링(호버/검색 일치), 2 선택 링, 3 처리 중(속 빈 링) */
@@ -61,6 +63,10 @@ export function computeHighlight(model: StarModel, st: HighlightState, out: High
       } else {
         b = DIM_SEARCH;
       }
+    }
+    if (st.freshMask && st.freshMask[i]) {
+      b = 1;
+      s = Math.max(s, MATCH_SCALE);
     }
     if (hoverCat >= 0 && model.categoryId[i] !== hoverCat) b *= DIM_OTHER_CATEGORY;
     if (i === st.hover) {
