@@ -69,6 +69,24 @@ def test_relayout_nests_children_and_galaxy_reports_radius_and_totals(own_db_url
         assert math.dist(s["position"], cat["center"]) <= cat["radius"] + 1e-3
 
 
+def test_star_born_at_is_the_first_authored_date_or_else_when_it_was_saved(own_db_url):
+    """타임랩스(FR119): 가져온 자료는 원래 처음 기록된 날짜, 직접 올린 자료는 저장한 날짜에 별이 태어난다."""
+    with psycopg.connect(own_db_url) as c:
+        owner_id(c)
+        cat = _cat(c, "연구")
+        imported, uploaded = _docs(c, cat, 2)
+        c.execute("UPDATE documents SET created_at = '2026-12-01T05:00:00Z' WHERE id = ANY(%s)", ([imported, uploaded],))
+        # 두 번째 기록이 먼저 쓰였어도 가장 이른 날짜를 쓴다. 날짜가 없는 기록은 건너뛴다.
+        c.execute("INSERT INTO change_marks (document_id, version_no, authored_at) VALUES"
+                  " (%s, 1, '2025-10-02T03:00:00Z'), (%s, 2, '2025-09-10T07:09:59Z'), (%s, 3, NULL)",
+                  (imported, imported, imported))
+        c.commit()
+    stars = {s["document_id"]: s for s in GalaxyQueries(_factory(own_db_url)).get()["stars"]}
+    assert stars[imported]["born_at"].startswith("2025-09-10T07:09:59")
+    assert stars[uploaded]["born_at"] == stars[uploaded]["created_at"]
+    assert stars[uploaded]["born_at"].startswith("2026-12-01T05:00:00")
+
+
 def test_pending_ring_sits_outside_the_whole_galaxy(own_db_url):
     with psycopg.connect(own_db_url) as c:
         owner_id(c)
