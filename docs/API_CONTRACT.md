@@ -196,10 +196,11 @@
 {
   "layout_version": 1,
   "categories": [ { "id": 3, "parent_id": 1, "name": "브랜드", "color_index": 2, "center": [12.5, 0.0, -40.1], "document_count": 14, "total_document_count": 31, "radius": 58.2 } ],
-  "stars": [ { "document_id": 12, "title": "브랜드 리뉴얼 사례 모음", "category_id": 3, "position": [14.1, 2.3, -38.0], "pending": false, "status": "done", "created_at": "2026-11-30T12:00:00Z" } ]
+  "stars": [ { "document_id": 12, "title": "브랜드 리뉴얼 사례 모음", "category_id": 3, "position": [14.1, 2.3, -38.0], "pending": false, "status": "done", "created_at": "2026-11-30T12:00:00Z", "born_at": "2025-09-10T07:09:59Z" } ]
 }
 ```
 
+- `born_at`은 별이 태어난 때다(타임랩스, FR119). Git 이력 등에서 가져온 자료는 원래 처음 기록된 시각, 직접 올린 자료는 `created_at`과 같다.
 - `pending`이 `true`인 별은 아직 분류 전이라 "처리 중" 자리에 임시로 놓인 것이다.
 - `document_count`는 그 카테고리에 **바로** 든 자료 수, `total_document_count`는 아래 카테고리까지 합친 자료 수다(휴지통 제외, FR118).
 - `radius`는 그 카테고리 묶음(자기 별과 아래 카테고리 전부)을 감싸는 공의 반지름이다. 저장된 별 자리와 아래 카테고리 중심에서 계산하므로 화면은 `center`와 `radius`로 카메라를 맞춘다. 별이 없어도 0보다 크다.

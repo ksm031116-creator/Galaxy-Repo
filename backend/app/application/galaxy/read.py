@@ -60,4 +60,6 @@ class GalaxyQueries:
             "document_id": s["document_id"], "title": s["title"], "category_id": s["category_id"],
             "position": [float(v) for v in pos], "pending": pending, "status": s["status"],
             "created_at": iso(s["created_at"]),
+            # 타임랩스(FR119). 이 칸을 주지 않는 저장소(가짜 등)에서는 저장한 시각으로 둔다.
+            "born_at": iso(s.get("born_at") or s["created_at"]),
         }

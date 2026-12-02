@@ -28,6 +28,9 @@ class PgCategoriesReadRepository:
     def star_rows(self) -> list[dict]:
         return self._q(
             "SELECT d.id AS document_id, d.title, d.category_id, d.status, d.created_at, "
+            # 별이 태어난 때(FR119): 가져온 자료의 가장 이른 원래 작성 시각, 없으면 저장한 시각
+            "coalesce((SELECT min(m.authored_at) FROM change_marks m WHERE m.document_id = d.id), d.created_at)"
+            " AS born_at, "
             "s.x, s.y, s.z, s.layout_version FROM documents d LEFT JOIN star_positions s ON s.document_id = d.id "
             "WHERE d.deleted_at IS NULL ORDER BY d.id").fetchall()
 
