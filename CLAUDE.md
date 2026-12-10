@@ -27,7 +27,7 @@ export PATH="/c/Program Files/Docker/Docker/resources/bin:$PATH" MSYS_NO_PATHCON
 ```
 
 - 빌드와 테스트는 **컨테이너 안에서** 돌린다. 이 폴더에 `node_modules`나 `.venv`를 만들지 않는다(OneDrive 동기화 문제).
-- 정확한 테스트·실행 명령은 `README.md`의 "개발" 절에 적고, 바뀌면 그곳을 고친다.
+- 정확한 테스트 명령은 `docs/DEVELOPMENT.md`에, 실행 방법은 `README.md`의 "실행하기"에 적고, 바뀌면 그곳을 고친다.
 - 데이터는 도커 볼륨에 둔다. 이 폴더 안에 데이터베이스 파일을 두지 않는다.
 
 ## 절대 하지 않는 것
