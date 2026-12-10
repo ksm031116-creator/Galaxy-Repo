@@ -59,7 +59,7 @@
 
 필요한 것은 [Docker Desktop](https://www.docker.com/products/docker-desktop/)과 Claude 구독(Pro 이상) 계정입니다.
 
-1. Claude 로그인 토큰을 만듭니다. [Claude Code](https://docs.anthropic.com/en/docs/claude-code)를 설치한 터미널에서 `claude setup-token`을 실행하고 브라우저에서 로그인하면 토큰이 나옵니다.
+1. Claude 로그인 토큰을 만듭니다. [Claude Code](https://docs.anthropic.com/en/docs/claude-code)를 설치하고(Node.js가 있으면 `npm install -g @anthropic-ai/claude-code`), 터미널에서 `claude setup-token`을 실행해 브라우저에서 로그인하면 토큰이 나옵니다.
 2. `.env.example`을 복사해 `.env`를 만들고 `CLAUDE_CODE_OAUTH_TOKEN=` 뒤에 토큰을 붙여 넣습니다. `.env`는 Git에 올라가지 않습니다.
 3. 이 폴더에서 켭니다. 처음에는 이미지를 만드느라 몇 분 걸립니다.
 
@@ -69,6 +69,7 @@
 
 4. 브라우저에서 <http://127.0.0.1:8000>을 엽니다.
 
+- 처음 자료를 정리하거나 검색할 때 검색용 모델(약 750MB)을 한 번 내려받습니다. 첫 정리와 첫 검색이 오래 걸리는 것은 이 때문이며, 모델은 도커 볼륨(`models`)에 남아 다음부터는 바로 씁니다.
 - 끄기: `docker compose down` (자료는 도커 볼륨에 남습니다). 자료까지 지우려면 `docker compose down -v`.
 - 토큰이 없어도 켜지지만, 그때는 AI 정리가 시작되지 않고 기다리기만 합니다.
 - 포트를 바꾸려면 `.env`에 `API_PUBLIC_PORT=8123`처럼 적습니다. 상태 확인 주소는 `/api/health`입니다.
